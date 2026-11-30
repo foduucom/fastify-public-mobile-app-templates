@@ -9,6 +9,7 @@ Future<void> showCartAuthBottomSheet({
   String? title,
   String? message,
   String? buttonText,
+  IconData? icon,
   VoidCallback? onLoginSuccess,
 }) async {
   if (Get.isBottomSheetOpen == true) return;
@@ -50,7 +51,7 @@ Future<void> showCartAuthBottomSheet({
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Icons.shopping_bag_outlined,
+                icon ?? Icons.shopping_bag_outlined,
                 size: 32,
                 color: colorScheme.primary,
               ),

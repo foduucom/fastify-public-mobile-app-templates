@@ -66,6 +66,10 @@ class ProductController extends GetxController
   RxInt selectedColorIndex = 0.obs;
   var selectedImageIndex = 0.obs;
 
+  // ── Recommended / Related Products ──
+  var relatedProducts = [].obs;
+  var isRelatedLoading = false.obs;
+
   @override
   Future<void> onInit() async {
     super.onInit();
@@ -96,7 +100,22 @@ class ProductController extends GetxController
       cateogries.add("${element['_id']}");
     });
 
-    getSimilarProduct(cateogries);
+    final slug = productDetials['slug']?.toString() ?? '';
+    if (slug.isNotEmpty) {
+      getRelatedProducts(slug);
+    }
+    getSimilarProduct(cateogries).then((_) {
+      if (relatedProducts.isEmpty &&
+          !isRelatedLoading.value &&
+          similarProduct.isNotEmpty) {
+        final fallback = similarProduct
+            .where((p) =>
+                p is Map &&
+                (p['_id'] ?? p['id']).toString() != productId.toString())
+            .toList();
+        relatedProducts.addAll(fallback);
+      }
+    });
     extractAttributes();
     // ✅ ADD THIS: Initialize selectors after extracting attributes
     initializeSelectors();
@@ -230,6 +249,43 @@ class ProductController extends GetxController
       similarProduct.addAll(response['data']);
     } catch (e) {
       print('similar product error $e');
+    }
+  }
+
+  /// Fetch recommended products via the related-products API (matches vIsioninfra).
+  /// Falls back to [similarProduct] if the endpoint returns nothing.
+  Future<void> getRelatedProducts(String slug) async {
+    isRelatedLoading.value = true;
+    try {
+      relatedProducts.clear();
+      var response = await BasicProvider("products/related/$slug")
+          .getRequest()
+          .catchError((e) {
+        print("⚠️ Related products endpoint not available: $e");
+        return null;
+      });
+      if (response != null && response is Map && response['data'] != null) {
+        final items = (response['data'] as List)
+            .where((p) =>
+                p is Map &&
+                (p['_id'] ?? p['id']).toString() != productId.toString())
+            .toList();
+        relatedProducts.addAll(items);
+      }
+
+      // Fallback: use category-based similar products if related is empty
+      if (relatedProducts.isEmpty && similarProduct.isNotEmpty) {
+        final fallback = similarProduct
+            .where((p) =>
+                p is Map &&
+                (p['_id'] ?? p['id']).toString() != productId.toString())
+            .toList();
+        relatedProducts.addAll(fallback);
+      }
+    } catch (e) {
+      print('related product error $e');
+    } finally {
+      isRelatedLoading.value = false;
     }
   }
 

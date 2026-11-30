@@ -28,6 +28,17 @@ subprojects {
     }
 }
 
+// Stripe's optional issuing push-provisioning SDK declares Google's private
+// Tap and Pay artifact as a runtime dependency. AGP 9 release lint attempts to
+// resolve it even when the app does not use push provisioning.
+subprojects {
+    if (name == "stripe_android") {
+        configurations.configureEach {
+            exclude(group = "com.google.android.gms", module = "play-services-tapandpay")
+        }
+    }
+}
+
 subprojects {
     project.evaluationDependsOn(":app")
 }

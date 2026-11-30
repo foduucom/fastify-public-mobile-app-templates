@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/app/modules/auth/otp/provider/otp_provider.dart';
+import 'package:foduu_ecommerce/app/modules/auth/register/provider/register_provider.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/constants/app_exceptions.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
@@ -31,12 +32,10 @@ class OtpController extends GetxController with BaseController {
 
   // Context-specific variables
   var email = "".obs;
+  var name = "".obs;
   var mobile = "".obs;
   var countryCode = "".obs;
   var otpContext = OtpContext.login.obs;
-
-  //final AuthProvider authProvider = AuthProvider();
-  //final RegisterProvider registerProvider = RegisterProvider();
 
   final OtpProvider otpProvider = OtpProvider();
 
@@ -47,6 +46,7 @@ class OtpController extends GetxController with BaseController {
     final args = Get.arguments;
     if (args != null) {
       email.value = args['email'] ?? '';
+      name.value = args['name'] ?? '';
       mobile.value = args['mobile'] ?? '';
       countryCode.value = args['country_code'] ?? '';
 
@@ -100,7 +100,7 @@ class OtpController extends GetxController with BaseController {
 
   Future<void> verifyOtp({required String otp}) async {
     if (otp.isEmpty || otp.length < 6) {
-      HelperFunctions().showSnackBarError("Please enter 4-digit OTP");
+      HelperFunctions().showSnackBarError("Please enter the 6-digit OTP");
       return;
     }
 
@@ -115,6 +115,8 @@ class OtpController extends GetxController with BaseController {
       // Different endpoints based on context
       if (otpContext.value == OtpContext.forgotPassword) {
         await _verifyForgotPasswordOtp(otp);
+      } else if (otpContext.value == OtpContext.register) {
+        await _verifyRegisterOtp(otp);
       } else {
         await _verifyAuthOtp(otp);
       }
@@ -123,6 +125,22 @@ class OtpController extends GetxController with BaseController {
       print('OTP verification error: $error');
       HelperFunctions()
           .showSnackBarError("OTP verification failed. Please try again.");
+    }
+  }
+
+  /// Complete OTP-based registration using POST auth/register with email + name + otp
+  Future<void> _verifyRegisterOtp(String otp) async {
+    final response = await RegisterProvider().otpRegister(
+      email.value.trim(),
+      otp,
+      name: name.value.trim(),
+    );
+    final statusCode = int.tryParse(response['statusCode']?.toString() ?? '');
+    if (statusCode == 200 || statusCode == 201) {
+      await _handleSuccessResponse(response);
+    } else {
+      isLoading(false);
+      // Error snackbar already shown by RegisterProvider
     }
   }
 
@@ -375,12 +393,21 @@ class OtpController extends GetxController with BaseController {
       isLoading(true);
 
       try {
-        await otpProvider.resendOtp(
-          email: email.value.isNotEmpty ? email.value : null,
-          mobile: mobile.value.isNotEmpty ? mobile.value : null,
-          countryCode: countryCode.value.isNotEmpty ? countryCode.value : null,
-        );
-        HelperFunctions().showSnackBarSuccess('OTP resent successfully');
+        if (otpContext.value == OtpContext.register) {
+          final result = await RegisterProvider()
+              .sendOtp(email.value.trim(), name.value.trim());
+          if (result != null) {
+            HelperFunctions().showSnackBarSuccess('OTP resent successfully');
+          }
+        } else {
+          await otpProvider.resendOtp(
+            email: email.value.isNotEmpty ? email.value : null,
+            mobile: mobile.value.isNotEmpty ? mobile.value : null,
+            countryCode:
+                countryCode.value.isNotEmpty ? countryCode.value : null,
+          );
+          HelperFunctions().showSnackBarSuccess('OTP resent successfully');
+        }
         isLoading(false);
       } catch (error) {
         isLoading(false);

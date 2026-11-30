@@ -41,6 +41,11 @@ class AuthDetails with BaseController {
     }
   }
 
+  /// Marks onboarding as completed so returning users skip straight to login.
+  static void markIntroViewed() {
+    box.write('isIntroViewed', true);
+  }
+
   /// Reactive mirror of the persisted `isLogin` flag so UI (Profile, etc.)
   /// flips to the signed-out state the moment a session is torn down.
   static final RxBool loggedIn = _createLoggedIn();

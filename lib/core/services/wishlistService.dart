@@ -1,6 +1,8 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '/app/data/basic_provider.dart';
+import '/app/modules/auth/auth_details.dart';
+import '/components/cart_auth_bottom_sheet.dart';
 import '/constants/helper_functions.dart';
 import '/constants/resilience_strings.dart';
 import '/app/controllers/api_exception_handle_controller.dart';
@@ -25,6 +27,9 @@ class WishListService extends GetxService with BaseController {
 
   // ── Fetch full cart ──────────────────────────────────────
   Future<void> fetchWishList() async {
+    // Guest users have no server-side wishlist — skip the call.
+    if (!AuthDetails.isUserLogin()) return;
+
     try {
       var response = await BasicProvider("wishlist/list")
           .getRequest()
@@ -108,6 +113,18 @@ class WishListService extends GetxService with BaseController {
     String? variantId,
     Map<String, dynamic>? productData,
   }) async {
+    // ── Guest guard: show friendly sign-in prompt instead of 401 ──
+    if (!AuthDetails.isUserLogin()) {
+      showCartAuthBottomSheet(
+        title: 'Sign in to Save Items',
+        message:
+            'Save your favorite items to your wishlist and sync them across all your devices.',
+        buttonText: 'LOG IN / SIGN UP',
+        icon: Icons.favorite_border_rounded,
+      );
+      return;
+    }
+
     final bool currentlyInWishlist = isInWishlist(productId);
 
     // --- Optimistic Update: Update UI instantly ---

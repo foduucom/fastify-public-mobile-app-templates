@@ -19,6 +19,7 @@ import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:foduu_ecommerce/constants/product_helper.dart';
 import 'package:foduu_ecommerce/constants/theme.dart';
 import 'package:foduu_ecommerce/core/services/wishlistService.dart';
+import 'package:foduu_ecommerce/components/parent_web_product_card.dart';
 import 'package:get/get.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -53,27 +54,22 @@ class ProductView extends GetView<ProductController> {
                   onPressed: () => controller.shareContent(context),
                 ),
               ],
-              rightIcon: isInWishlist
-                  ? Icons.favorite
-                  : Icons.favorite_outline,
+              rightIcon: isInWishlist ? Icons.favorite : Icons.favorite_outline,
               onRightIconTap: () async {
                 String? variantId;
                 if (controller.productDetials['type'] == 'variable') {
-                  final variants =
-                      controller.productDetials['variants'];
+                  final variants = controller.productDetials['variants'];
                   if (variants != null &&
                       variants is List &&
-                      controller.selectedVariantIndex.value <
-                          variants.length) {
-                    variantId = variants[
-                        controller.selectedVariantIndex.value]['_id'];
+                      controller.selectedVariantIndex.value < variants.length) {
+                    variantId =
+                        variants[controller.selectedVariantIndex.value]['_id'];
                   }
                 }
 
                 await WishListService.to.toggleWishlist(
                   productId: controller.productId,
-                  variantSlug:
-                      controller.productDetials['variant_slug'] ?? '',
+                  variantSlug: controller.productDetials['variant_slug'] ?? '',
                   variantId: variantId,
                 );
               },
@@ -555,8 +551,10 @@ class ProductView extends GetView<ProductController> {
                                               BorderRadius.circular(4),
                                           border: Border.all(
                                               color: inStock
-                                                  ? Colors.green.withOpacity(0.5)
-                                                  : Colors.red.withOpacity(0.5)),
+                                                  ? Colors.green
+                                                      .withOpacity(0.5)
+                                                  : Colors.red
+                                                      .withOpacity(0.5)),
                                         ),
                                         child: Text(
                                           inStock ? 'In Stock' : 'Out of Stock',
@@ -595,14 +593,16 @@ class ProductView extends GetView<ProductController> {
                                         Text('SKU: $sku',
                                             style: TextStyle(
                                                 fontSize: 11,
-                                                color: colorScheme.onSurfaceVariant)),
+                                                color: colorScheme
+                                                    .onSurfaceVariant)),
                                       if (sku.isNotEmpty && barcode.isNotEmpty)
                                         const SizedBox(width: 16),
                                       if (barcode.isNotEmpty)
                                         Text('Barcode: $barcode',
                                             style: TextStyle(
                                                 fontSize: 11,
-                                                color: colorScheme.onSurfaceVariant)),
+                                                color: colorScheme
+                                                    .onSurfaceVariant)),
                                     ],
                                   ),
                                 );
@@ -966,11 +966,14 @@ class ProductView extends GetView<ProductController> {
                                             name,
                                             style: TextStyle(
                                                 fontSize: 12,
-                                                color: colorScheme.onSurfaceVariant),
+                                                color: colorScheme
+                                                    .onSurfaceVariant),
                                           ),
-                                          backgroundColor: colorScheme.surfaceVariant,
+                                          backgroundColor:
+                                              colorScheme.surfaceVariant,
                                           side: BorderSide(
-                                              color: colorScheme.outlineVariant),
+                                              color:
+                                                  colorScheme.outlineVariant),
                                           padding: EdgeInsets.zero,
                                           materialTapTargetSize:
                                               MaterialTapTargetSize.shrinkWrap,
@@ -981,6 +984,9 @@ class ProductView extends GetView<ProductController> {
                                 );
                               }),
 
+                              // ── More Like This (Recommended Products) ──
+                              //_buildMoreLikeThisSection(context),
+
                               const SizedBox(height: 50),
                             ],
                           ),
@@ -990,6 +996,19 @@ class ProductView extends GetView<ProductController> {
                   ],
                 ),
               ),
+            ),
+
+            // ── Floating "More Like This" pill ──
+            Positioned(
+              bottom: 12,
+              right: 16,
+              child: Obx(() {
+                final products = controller.relatedProducts.isNotEmpty
+                    ? controller.relatedProducts
+                    : controller.similarProduct;
+                if (products.isEmpty) return const SizedBox.shrink();
+                return _buildMoreLikeThisPill(context);
+              }),
             ),
           ],
         ),
@@ -1305,6 +1324,303 @@ class ProductView extends GetView<ProductController> {
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                         color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // ── More Like This — Inline Section
+  // ═══════════════════════════════════════════════════════════
+  Widget _buildMoreLikeThisSection(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Obx(() {
+      final products = controller.relatedProducts.isNotEmpty
+          ? controller.relatedProducts
+          : controller.similarProduct;
+
+      // Show shimmer while loading
+      if (controller.isRelatedLoading.value) {
+        return _buildRecommendedShimmer(context);
+      }
+
+      if (products.isEmpty) return const SizedBox.shrink();
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 20),
+          Divider(
+              height: 1,
+              thickness: 1,
+              color: cs.outlineVariant.withValues(alpha: 0.3)),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Icon(Icons.lightbulb_outline, size: 18, color: cs.primary),
+                const SizedBox(width: 8),
+                Text(
+                  'More Like This',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Plus Jakarta Sans',
+                    color: cs.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 260,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              itemCount: products.length > 10 ? 10 : products.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final product = products[index];
+                if (product is! Map) return const SizedBox.shrink();
+                return SizedBox(
+                  width: 160,
+                  child: ParentWebProductCard(
+                    product: Map<String, dynamic>.from(product),
+                    onTap: () {
+                      Get.toNamed(
+                        Routes.PRODUCTDETAILS,
+                        arguments: {
+                          'productId':
+                              (product['_id'] ?? product['id']).toString(),
+                        },
+                        preventDuplicates: false,
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      );
+    });
+  }
+
+  Widget _buildRecommendedShimmer(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 20),
+        Divider(
+            height: 1,
+            thickness: 1,
+            color: cs.outlineVariant.withValues(alpha: 0.3)),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Shimmer.fromColors(
+            baseColor: cs.surfaceContainerHighest,
+            highlightColor: cs.surface,
+            child: Container(
+              height: 18,
+              width: 140,
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 220,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: 3,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (_, __) => Shimmer.fromColors(
+              baseColor: cs.surfaceContainerHighest,
+              highlightColor: cs.surface,
+              child: Container(
+                width: 160,
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // ── More Like This — Floating Pill + Bottom Sheet
+  // ═══════════════════════════════════════════════════════════
+  Widget _buildMoreLikeThisPill(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: () => _showRecommendedBottomSheet(context),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: cs.primary,
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: [
+            BoxShadow(
+              color: cs.primary.withValues(alpha: 0.4),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.lightbulb_outline, color: cs.onPrimary, size: 18),
+            const SizedBox(width: 6),
+            Text(
+              'More Like This',
+              style: TextStyle(
+                color: cs.onPrimary,
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showRecommendedBottomSheet(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final products = controller.relatedProducts.isNotEmpty
+        ? controller.relatedProducts
+        : controller.similarProduct;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: true,
+      enableDrag: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.5),
+      builder: (context) {
+        return FractionallySizedBox(
+          heightFactor: 0.75,
+          child: Container(
+            decoration: BoxDecoration(
+              color: cs.surface,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(24),
+                topRight: Radius.circular(24),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Drag Handle
+                const SizedBox(height: 12),
+                Center(
+                  child: Container(
+                    width: 45,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: cs.outlineVariant,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                // Header
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  child: Text(
+                    'You May Also Like',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                ),
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: cs.outlineVariant.withValues(alpha: 0.3),
+                ),
+
+                // Grid
+                Expanded(
+                  child: GridView.builder(
+                    padding: const EdgeInsets.all(16),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      childAspectRatio: 0.65,
+                      crossAxisSpacing: 16,
+                      mainAxisSpacing: 16,
+                    ),
+                    itemCount: products.length,
+                    itemBuilder: (context, index) {
+                      final product = products[index];
+                      if (product is! Map) return const SizedBox.shrink();
+                      return ParentWebProductCard(
+                        product: Map<String, dynamic>.from(product),
+                        onTap: () {
+                          Get.back(); // close bottom sheet
+                          Get.toNamed(
+                            Routes.PRODUCTDETAILS,
+                            arguments: {
+                              'productId':
+                                  (product['_id'] ?? product['id']).toString(),
+                            },
+                            preventDuplicates: false,
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+
+                // Footer
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: () => Get.back(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: cs.primary,
+                        foregroundColor: cs.onPrimary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'Close',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
                   ),

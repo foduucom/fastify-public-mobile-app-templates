@@ -19,18 +19,22 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox(
       width: Get.width,
       height: 42,
       child: ElevatedButton(
         onPressed: keypressEvent,
         child: Text(itemText.toUpperCase(),
-            style: const TextStyle(
-                color: Colors.white,
+            style: TextStyle(
+                color: colorScheme.onPrimary,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
                 fontFamily: 'Lato')),
-        style: themeButton,
+        style: themeButton.copyWith(
+          backgroundColor: WidgetStateProperty.all(colorScheme.primary),
+          foregroundColor: WidgetStateProperty.all(colorScheme.onPrimary),
+        ),
       ),
     );
   }

@@ -60,9 +60,7 @@ Future<void> main() async {
   // cannot leave iOS sitting on its blank native launch screen.
   final box = GetStorage();
   final isLogin = box.read('isLogin') == true || box.read('isLogin') == 'true';
-  final initialRoute = isLogin
-      ? Routes.BOTTOMBAR
-      : (isOtpLogin ? Routes.MOBILELOGIN : Routes.LOGIN);
+  final initialRoute = isLogin ? Routes.BOTTOMBAR : Routes.ONBOARDING;
 
   runApp(MyApp(initialRoute: initialRoute));
   FlutterNativeSplash.remove();
@@ -116,9 +114,8 @@ Future<void> _validateSessionAfterLaunch() async {
 }
 
 Future<void> _refreshPublicSettings(GetStorage box) async {
-  final themeController = Get.isRegistered<ThemeController>()
-      ? Get.find<ThemeController>()
-      : null;
+  final themeController =
+      Get.isRegistered<ThemeController>() ? Get.find<ThemeController>() : null;
   themeController?.setThemeLoading(true);
   try {
     final response = await BasicProvider('public-settings').getRequest();
@@ -138,12 +135,11 @@ Future<void> _refreshPublicSettings(GetStorage box) async {
         themeController?.setThemeError(null);
         themeController?.refreshTheme();
       } else if (!DynamicThemeManager().hasTheme) {
-        themeController?.setThemeError(
-            'Backend returned an unusable theme palette.');
+        themeController
+            ?.setThemeError('Backend returned an unusable theme palette.');
       }
     } else if (!DynamicThemeManager().hasTheme) {
-      themeController?.setThemeError(
-          'Backend did not return app_theme_color.');
+      themeController?.setThemeError('Backend did not return app_theme_color.');
     }
   } catch (e) {
     print('Error during initApp: $e');

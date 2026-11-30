@@ -62,7 +62,9 @@ class OTPView extends GetView<OtpController> {
                         ),
                         const SizedBox(height: 8),
                         AppText(
-                          "Verify your account and get access to exclusive travel features",
+                          controller.email.value.isNotEmpty
+                              ? "We sent a verification code to ${controller.email.value}"
+                              : "Enter the 6-digit verification code sent to you",
                           fontSize: height * 0.018,
                           height: 1.4,
                           letterSpacing: 0,
@@ -111,10 +113,7 @@ class OTPView extends GetView<OtpController> {
                               ),
                               SizedBox(width: width * 0.01),
                               InkWell(
-                                onTap: () {
-                                  //print('CLICKED ON CREATE AN ACCOUNT');
-                                  //Get.toNamed(Routes.SIGNUP);
-                                },
+                                onTap: () => controller.resendOtp(),
                                 child: Text(
                                   'Send Code Again',
                                   style: TextStyle(

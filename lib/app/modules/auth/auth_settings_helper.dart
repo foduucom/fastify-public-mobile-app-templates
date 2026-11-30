@@ -34,21 +34,21 @@ class AuthSettingsHelper {
   /// Check if email OTP authentication is enabled
   static bool isEmailOtpEnabled() {
     final authPref = getAuthPreference();
-    if (authPref == null) return false;
+    if (authPref == null) return true;
     final authMethod = authPref['auth_method']?.toString().toLowerCase().trim();
     if (authMethod == 'email_otp' || authMethod == 'otp') return true;
     if (authMethod != null && authMethod.isNotEmpty) return false;
-    return _toBool(authPref['email_otp'], false);
+    return _toBool(authPref['email_otp'], true);
   }
 
   /// Check if email/password authentication is enabled
   static bool isEmailPasswordEnabled() {
     final authPref = getAuthPreference();
-    if (authPref == null) return true;
+    if (authPref == null) return false;
     final authMethod = authPref['auth_method']?.toString().toLowerCase().trim();
     if (authMethod == 'password' || authMethod == 'email_password') return true;
     if (authMethod != null && authMethod.isNotEmpty) return false;
-    return _toBool(authPref['email_password'], true);
+    return _toBool(authPref['email_password'], false);
   }
 
   /// Check if mobile authentication is enabled
@@ -56,9 +56,9 @@ class AuthSettingsHelper {
     final authPref = getAuthPreference();
     if (authPref == null) return false;
     final authMethod = authPref['auth_method']?.toString().toLowerCase().trim();
-    if (authMethod == 'mobile_otp') return true;
+    if (authMethod == 'mobile_otp' || authMethod == 'phone_otp') return true;
     if (authMethod != null && authMethod.isNotEmpty) return false;
-    return _toBool(authPref['mobile_otp'], false);
+    return _toBool(authPref['phone_otp'] ?? authPref['mobile_otp'], false);
   }
 
   /// Get the current authentication type: 'otp', 'mobile_otp', or 'password'
@@ -67,15 +67,19 @@ class AuthSettingsHelper {
     final authMethod = authPref?['auth_method']?.toString().toLowerCase().trim();
 
     if (authMethod == 'email_otp' || authMethod == 'otp') return 'otp';
-    if (authMethod == 'mobile_otp') return 'mobile_otp';
-    if (authMethod == 'password' || authMethod == 'email_password') return 'password';
+    if (authMethod == 'mobile_otp' || authMethod == 'phone_otp') {
+      return 'mobile_otp';
+    }
+    if (authMethod == 'password' || authMethod == 'email_password') {
+      return 'password';
+    }
 
     // Fallback based on individual flags
     if (isEmailOtpEnabled()) return 'otp';
     if (isMobileOtpEnabled()) return 'mobile_otp';
     if (isEmailPasswordEnabled()) return 'password';
 
-    return 'password'; // default fallback
+    return 'otp'; // safe passwordless default
   }
 
   /// Save auth preference to storage

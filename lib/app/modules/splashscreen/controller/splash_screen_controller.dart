@@ -57,7 +57,7 @@ class SplashScreenController extends GetxController with BaseController {
           // User is logged in, go to bottom bar
           Get.offAllNamed(Routes.BOTTOMBAR);
         } else {
-          // User not logged in, go to onboarding/login
+          // Route unauthenticated users to onboarding
           Get.offAllNamed(Routes.ONBOARDING);
         }
 
