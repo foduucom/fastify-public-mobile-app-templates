@@ -8,7 +8,7 @@ plugins {
 
 android {
 namespace = "com.foduu.foduu_ecommerce"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

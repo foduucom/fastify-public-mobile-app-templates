@@ -16,6 +16,18 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
+
+// Older Flutter plugins pin compileSdk below the minimum required by their AndroidX dependencies.
+subprojects {
+    afterEvaluate {
+        val androidLibrary =
+            extensions.findByType(com.android.build.gradle.LibraryExtension::class.java)
+        if (androidLibrary != null && (androidLibrary.compileSdk ?: 0) < 37) {
+            androidLibrary.compileSdk = 37
+        }
+    }
+}
+
 subprojects {
     project.evaluationDependsOn(":app")
 }
