@@ -14,9 +14,6 @@ class LoginController extends GetxController with BaseController {
   var obsecuretext = true.obs;
   var isLoading = false.obs;
 
-  // Use a unique key to prevent Duplicate GlobalKey errors during navigation/rebuilds
-  // Use a unique key to prevent Duplicate GlobalKey errors during navigation/rebuilds
-  final GlobalKey<FormState> loginFormKey = GlobalKey<FormState>();
   late TextEditingController emailController;
   late TextEditingController passwordController;
   late TextEditingController mobileController;
@@ -63,14 +60,23 @@ class LoginController extends GetxController with BaseController {
 
   Future<void> refreshAuthSettings() async {
     authSettingsReady.value = false;
-    customerAuthAvailable.value =
-        await AuthSettingsHelper.refreshFromBackend();
-    loadAuthSettings();
+    final refreshed = await AuthSettingsHelper.refreshFromBackend();
+    customerAuthAvailable.value = refreshed.available;
+    if (refreshed.authType != null) {
+      _applyAuthType(refreshed.authType!);
+    }
+    debugPrint(
+      'Login auth settings resolved from storefront/public-settings: '
+      '${refreshed.authType ?? 'unavailable'}; available=${refreshed.available}',
+    );
     authSettingsReady.value = true;
   }
 
   void loadAuthSettings() {
-    final authType = AuthSettingsHelper.getAuthType();
+    _applyAuthType(AuthSettingsHelper.getAuthType());
+  }
+
+  void _applyAuthType(String authType) {
     if (authType == 'mobile_otp') {
       isMobileOtpMode.value = true;
       isOtpMode.value = true;
@@ -102,17 +108,19 @@ class LoginController extends GetxController with BaseController {
   }
 
   /// Main submit handler - routes to OTP or password flow
-  Future<void> onSubmit() async {
+  Future<void> onSubmit(GlobalKey<FormState> formKey) async {
     if (!authSettingsReady.value) {
-      HelperFunctions().showSnackBarError('Authentication settings are still loading. Please try again.');
+      HelperFunctions().showSnackBarError(
+          'Authentication settings are still loading. Please try again.');
       return;
     }
     if (!customerAuthAvailable.value) {
-      HelperFunctions().showSnackBarError('Customer login is unavailable for this store. Please contact the store admin.');
+      HelperFunctions().showSnackBarError(
+          'Customer login is unavailable for this store. Please contact the store admin.');
       return;
     }
     // Validate form
-    if (!loginFormKey.currentState!.validate()) return;
+    if (!(formKey.currentState?.validate() ?? false)) return;
 
     // Show loading state
     isLoading(true);

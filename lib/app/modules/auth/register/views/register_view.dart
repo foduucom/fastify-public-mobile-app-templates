@@ -9,8 +9,18 @@ import 'package:get/get.dart';
 
 import '../controllers/register_controller.dart';
 
-class RegisterView extends GetView<RegisterController> {
+class RegisterView extends StatefulWidget {
   const RegisterView({Key? key}) : super(key: key);
+
+  @override
+  State<RegisterView> createState() => _RegisterViewState();
+}
+
+class _RegisterViewState extends State<RegisterView> {
+  // Keep the key scoped to this mounted route so overlapping navigation frames
+  // cannot mount the same controller-owned GlobalKey twice.
+  final GlobalKey<FormState> _registerFormKey = GlobalKey<FormState>();
+  RegisterController get controller => Get.find<RegisterController>();
 
   ColorScheme get colorScheme => Theme.of(Get.context!).colorScheme;
 
@@ -89,202 +99,237 @@ class RegisterView extends GetView<RegisterController> {
                         ),
                       )
                     : Form(
-              key: controller.formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Full Name Field
-                  AppText(
-                    "Full Name",
-                    fontSize: height * 0.016,
-                    height: 1.5,
-                    letterSpacing: 0,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
-                  ),
-                  const SizedBox(height: 4),
-                  AppTextField(
-                    controller: controller.nameController,
-                    hintText: "John Doe",
-                    keyboardType: TextInputType.name,
-                    prefixIcon: Icons.person_outline,
-                    fontSize: height * 0.0165,
-                    textColor: colorScheme.onSurface,
-                    hintColor: colorScheme.onSurfaceVariant,
-                    borderColor: colorScheme.primary,
-                    focusColor: colorScheme.primary,
-                    disabledColor: colorScheme.outline,
-                    fillColor: colorScheme.surface,
-                    validator: controller.validName,
-                  ),
+                        key: _registerFormKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Full Name Field
+                            AppText(
+                              "Full Name",
+                              fontSize: height * 0.016,
+                              height: 1.5,
+                              letterSpacing: 0,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.onSurface,
+                            ),
+                            const SizedBox(height: 4),
+                            AppTextField(
+                              controller: controller.nameController,
+                              hintText: "John Doe",
+                              keyboardType: TextInputType.name,
+                              prefixIcon: Icons.person_outline,
+                              fontSize: height * 0.0165,
+                              textColor: colorScheme.onSurface,
+                              hintColor: colorScheme.onSurfaceVariant,
+                              borderColor: colorScheme.primary,
+                              focusColor: colorScheme.primary,
+                              disabledColor: colorScheme.outline,
+                              fillColor: colorScheme.surface,
+                              validator: controller.validName,
+                            ),
 
-                  SizedBox(height: height * 0.02),
+                            SizedBox(height: height * 0.02),
 
-                  Obx(() => controller.isMobileOtpMode.value
-                      ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          AppText('Phone Number', fontSize: height * 0.016, height: 1.5, letterSpacing: 0, fontWeight: FontWeight.w600, color: colorScheme.onSurface),
-                          const SizedBox(height: 4),
-                          IntlPhoneField(
-                            controller: controller.mobileController,
-                            initialCountryCode: 'IN',
-                            languageCode: 'en',
-                            decoration: InputDecoration(hintText: 'Phone Number', border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
-                            onCountryChanged: (country) => controller.countryCode.value = country.dialCode,
-                            onChanged: (phone) => controller.countryCode.value = phone.countryCode,
-                            validator: (phone) => phone == null || phone.number.isEmpty ? 'Please enter your phone number' : null,
-                          ),
-                        ])
-                      : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  // Email Address Field
-                  AppText(
-                    "Email Address",
-                    fontSize: height * 0.016,
-                    height: 1.5,
-                    letterSpacing: 0,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
-                  ),
-                  const SizedBox(height: 4),
-                  AppTextField(
-                    controller: controller.emailController,
-                    hintText: "name@example.com",
-                    keyboardType: TextInputType.emailAddress,
-                    prefixIcon: Icons.email_outlined,
-                    fontSize: height * 0.0165,
-                    textColor: colorScheme.onSurface,
-                    hintColor: colorScheme.onSurfaceVariant,
-                    borderColor: colorScheme.primary,
-                    focusColor: colorScheme.primary,
-                    disabledColor: colorScheme.outline,
-                    fillColor: colorScheme.surface,
-                    validator: controller.validEmail,
-                  ),
-                      ])),
+                            Obx(() => controller.isMobileOtpMode.value
+                                ? Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                        AppText('Phone Number',
+                                            fontSize: height * 0.016,
+                                            height: 1.5,
+                                            letterSpacing: 0,
+                                            fontWeight: FontWeight.w600,
+                                            color: colorScheme.onSurface),
+                                        const SizedBox(height: 4),
+                                        IntlPhoneField(
+                                          controller:
+                                              controller.mobileController,
+                                          initialCountryCode: 'IN',
+                                          languageCode: 'en',
+                                          decoration: InputDecoration(
+                                              hintText: 'Phone Number',
+                                              border: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          8))),
+                                          onCountryChanged: (country) =>
+                                              controller.countryCode.value =
+                                                  country.dialCode,
+                                          onChanged: (phone) => controller
+                                              .countryCode
+                                              .value = phone.countryCode,
+                                          validator: (phone) => phone == null ||
+                                                  phone.number.isEmpty
+                                              ? 'Please enter your phone number'
+                                              : null,
+                                        ),
+                                      ])
+                                : Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                        // Email Address Field
+                                        AppText(
+                                          "Email Address",
+                                          fontSize: height * 0.016,
+                                          height: 1.5,
+                                          letterSpacing: 0,
+                                          fontWeight: FontWeight.w600,
+                                          color: colorScheme.onSurface,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        AppTextField(
+                                          controller:
+                                              controller.emailController,
+                                          hintText: "name@example.com",
+                                          keyboardType:
+                                              TextInputType.emailAddress,
+                                          prefixIcon: Icons.email_outlined,
+                                          fontSize: height * 0.0165,
+                                          textColor: colorScheme.onSurface,
+                                          hintColor:
+                                              colorScheme.onSurfaceVariant,
+                                          borderColor: colorScheme.primary,
+                                          focusColor: colorScheme.primary,
+                                          disabledColor: colorScheme.outline,
+                                          fillColor: colorScheme.surface,
+                                          validator: controller.validEmail,
+                                        ),
+                                      ])),
 
-                  SizedBox(height: height * 0.02),
+                            SizedBox(height: height * 0.02),
 
-                  Obx(() => controller.isPasswordMode.value
-                      ? TextFormField(
-                          controller: controller.passwordController,
-                          obscureText: true,
-                          decoration: const InputDecoration(labelText: 'Password', hintText: 'Enter your password'),
-                          validator: controller.validPassword,
-                        )
-                      : const SizedBox.shrink()),
+                            Obx(() => controller.isPasswordMode.value
+                                ? TextFormField(
+                                    controller: controller.passwordController,
+                                    obscureText: true,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Password',
+                                        hintText: 'Enter your password'),
+                                    validator: controller.validPassword,
+                                  )
+                                : const SizedBox.shrink()),
 
-                  // Terms & Privacy Policy Checkbox
-                  Obx(() => Row(
-                        children: [
-                          Checkbox(
-                            value: controller.isChecked.value,
-                            onChanged: (_) => controller.toggleCheckbox(),
-                            activeColor: colorScheme.primary,
-                            checkColor: colorScheme.onPrimary,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          Expanded(
-                            child: Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  "I agree to the ",
-                                  style: TextStyle(
-                                    fontFamily: 'Plus Jakarta Sans',
-                                    fontWeight: FontWeight.w500,
-                                    fontSize: width * 0.035,
-                                    color: context.onSurfaceVariantColor,
-                                  ),
-                                ),
-                                InkWell(
-                                  onTap: () =>
-                                      Get.toNamed(Routes.TERMS_CONDITIONS),
-                                  child: Text(
-                                    'Terms',
+                            // Terms & Privacy Policy Checkbox
+                            Obx(() => Row(
+                                  children: [
+                                    Checkbox(
+                                      value: controller.isChecked.value,
+                                      onChanged: (_) =>
+                                          controller.toggleCheckbox(),
+                                      activeColor: colorScheme.primary,
+                                      checkColor: colorScheme.onPrimary,
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    Expanded(
+                                      child: Wrap(
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          Text(
+                                            "I agree to the ",
+                                            style: TextStyle(
+                                              fontFamily: 'Plus Jakarta Sans',
+                                              fontWeight: FontWeight.w500,
+                                              fontSize: width * 0.035,
+                                              color:
+                                                  context.onSurfaceVariantColor,
+                                            ),
+                                          ),
+                                          InkWell(
+                                            onTap: () => Get.toNamed(
+                                                Routes.TERMS_CONDITIONS),
+                                            child: Text(
+                                              'Terms',
+                                              style: TextStyle(
+                                                fontFamily: 'Plus Jakarta Sans',
+                                                fontSize: width * 0.035,
+                                                fontWeight: FontWeight.bold,
+                                                color: colorScheme.primary,
+                                              ),
+                                            ),
+                                          ),
+                                          Text(
+                                            " & ",
+                                            style: TextStyle(
+                                              fontFamily: 'Plus Jakarta Sans',
+                                              fontWeight: FontWeight.w500,
+                                              fontSize: width * 0.035,
+                                              color:
+                                                  context.onSurfaceVariantColor,
+                                            ),
+                                          ),
+                                          InkWell(
+                                            onTap: () => Get.toNamed(
+                                                Routes.PRIVACY_POLICY),
+                                            child: Text(
+                                              'Privacy Policy',
+                                              style: TextStyle(
+                                                fontFamily: 'Plus Jakarta Sans',
+                                                fontSize: width * 0.035,
+                                                fontWeight: FontWeight.bold,
+                                                color: colorScheme.primary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                )),
+
+                            SizedBox(height: height * 0.03),
+
+                            // Register & Send OTP Button
+                            Obx(() => PrimaryActionButton(
+                                  text: controller.isPasswordMode.value
+                                      ? 'Create Account'
+                                      : 'Register & Send OTP',
+                                  backgroundColor: colorScheme.primary,
+                                  textColor: colorScheme.onPrimary,
+                                  isLoading: controller.isLoading.value,
+                                  onPressed: controller.isLoading.value
+                                      ? null
+                                      : () =>
+                                          controller.onSubmit(_registerFormKey),
+                                )),
+
+                            SizedBox(height: height * 0.035),
+
+                            // Sign In Link
+                            Center(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'Already have an account?',
                                     style: TextStyle(
                                       fontFamily: 'Plus Jakarta Sans',
-                                      fontSize: width * 0.035,
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.primary,
+                                      fontSize: width * 0.038,
+                                      color: context.onSurfaceVariantColor,
                                     ),
                                   ),
-                                ),
-                                Text(
-                                  " & ",
-                                  style: TextStyle(
-                                    fontFamily: 'Plus Jakarta Sans',
-                                    fontWeight: FontWeight.w500,
-                                    fontSize: width * 0.035,
-                                    color: context.onSurfaceVariantColor,
-                                  ),
-                                ),
-                                InkWell(
-                                  onTap: () =>
-                                      Get.toNamed(Routes.PRIVACY_POLICY),
-                                  child: Text(
-                                    'Privacy Policy',
-                                    style: TextStyle(
-                                      fontFamily: 'Plus Jakarta Sans',
-                                      fontSize: width * 0.035,
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.primary,
+                                  SizedBox(width: width * 0.015),
+                                  InkWell(
+                                    onTap: () => Get.offNamed(Routes.LOGIN,
+                                        arguments: Get.arguments),
+                                    child: Text(
+                                      'Sign in',
+                                      style: TextStyle(
+                                        fontFamily: 'Plus Jakarta Sans',
+                                        fontSize: width * 0.038,
+                                        fontWeight: FontWeight.bold,
+                                        color: colorScheme.primary,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      )),
-
-                  SizedBox(height: height * 0.03),
-
-                  // Register & Send OTP Button
-                  Obx(() => PrimaryActionButton(
-                        text: controller.isPasswordMode.value
-                            ? 'Create Account'
-                            : 'Register & Send OTP',
-                        backgroundColor: colorScheme.primary,
-                        textColor: colorScheme.onPrimary,
-                        isLoading: controller.isLoading.value,
-                        onPressed: controller.isLoading.value
-                            ? null
-                            : () => controller.onSubmit(),
-                      )),
-
-                  SizedBox(height: height * 0.035),
-
-                  // Sign In Link
-                  Center(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'Already have an account?',
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
-                            fontSize: width * 0.038,
-                            color: context.onSurfaceVariantColor,
-                          ),
+                          ],
                         ),
-                        SizedBox(width: width * 0.015),
-                        InkWell(
-                          onTap: () => Get.offNamed(Routes.LOGIN, arguments: Get.arguments),
-                          child: Text(
-                            'Sign in',
-                            style: TextStyle(
-                              fontFamily: 'Plus Jakarta Sans',
-                              fontSize: width * 0.038,
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            )),
+                      )),
           ],
         ),
       ),

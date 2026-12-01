@@ -8,7 +8,6 @@ import 'package:get_storage/get_storage.dart';
 import '../provider/register_provider.dart';
 
 class RegisterController extends GetxController {
-  final GlobalKey<FormState> formKey = GlobalKey<FormState>();
   final box = GetStorage();
 
   late TextEditingController emailController;
@@ -42,9 +41,14 @@ class RegisterController extends GetxController {
 
   Future<void> refreshAuthSettings() async {
     authSettingsReady.value = false;
-    customerAuthAvailable.value =
-        await AuthSettingsHelper.refreshFromBackend();
-    loadAuthSettings();
+    final refreshed = await AuthSettingsHelper.refreshFromBackend();
+    customerAuthAvailable.value = refreshed.available;
+    final type = refreshed.authType;
+    if (type != null) {
+      isMobileOtpMode.value = type == 'mobile_otp';
+      isPasswordMode.value = type == 'password';
+      isOtpMode.value = type != 'password';
+    }
     authSettingsReady.value = true;
   }
 
@@ -63,7 +67,8 @@ class RegisterController extends GetxController {
     if (value == null || value.trim().isEmpty) {
       return 'Please enter your full name';
     }
-    if (value.trim().length < 3 || !RegExp(r'^[A-Za-z ]+$').hasMatch(value.trim())) {
+    if (value.trim().length < 3 ||
+        !RegExp(r'^[A-Za-z ]+$').hasMatch(value.trim())) {
       return 'Enter a valid name (at least 3 letters)';
     }
     return null;
@@ -103,13 +108,15 @@ class RegisterController extends GetxController {
     super.onClose();
   }
 
-  Future<void> onSubmit() async {
+  Future<void> onSubmit(GlobalKey<FormState> formKey) async {
     if (!authSettingsReady.value) {
-      HelperFunctions().showSnackBarError('Authentication settings are still loading. Please try again.');
+      HelperFunctions().showSnackBarError(
+          'Authentication settings are still loading. Please try again.');
       return;
     }
     if (!customerAuthAvailable.value) {
-      HelperFunctions().showSnackBarError('Customer registration is unavailable for this store. Please contact the store admin.');
+      HelperFunctions().showSnackBarError(
+          'Customer registration is unavailable for this store. Please contact the store admin.');
       return;
     }
     if (!(formKey.currentState?.validate() ?? false)) {
@@ -131,7 +138,8 @@ class RegisterController extends GetxController {
       final payload = <String, dynamic>{'name': name};
       if (isMobileOtpMode.value) {
         if (mobile.length != 10) {
-          HelperFunctions().showSnackBarError('Please enter a valid 10-digit phone number');
+          HelperFunctions()
+              .showSnackBarError('Please enter a valid 10-digit phone number');
           return;
         }
         payload.addAll({'mobile': mobile, 'country_code': countryCode.value});
@@ -143,7 +151,8 @@ class RegisterController extends GetxController {
 
       if (result != null) {
         if (isPasswordMode.value) {
-          HelperFunctions().showSnackBarSuccess('Account created. Please sign in.');
+          HelperFunctions()
+              .showSnackBarSuccess('Account created. Please sign in.');
           Get.offNamed(Routes.LOGIN, arguments: Get.arguments);
           return;
         }

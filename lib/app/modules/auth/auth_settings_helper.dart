@@ -1,6 +1,7 @@
 import 'package:get_storage/get_storage.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
 import 'package:foduu_ecommerce/core/config/app_config.dart';
+import 'package:http/http.dart' as http;
 
 /// Helper class to manage authentication settings from API
 class AuthSettingsHelper {
@@ -23,29 +24,96 @@ class AuthSettingsHelper {
   /// Refresh the preference from the same public-settings endpoint used at
   /// startup. Auth screens call this with cache disabled so a saved admin
   /// change is applied before the customer submits the form.
-  static Future<bool> refreshFromBackend() async {
+  static Future<AuthPreferenceRefreshResult> refreshFromBackend() async {
     try {
-      final response = await BasicProvider('public-settings')
-          .getRequest(useCache: false);
+      final response =
+          await BasicProvider('public-settings').getRequest(useCache: false);
       final settings = AppConfig.instance.applyPublicSettings(response);
       final preference = settings?['auth_preference'];
-      if (preference is! Map) return false;
-      // AppConfig also mirrors public settings into storage for legacy readers.
-      // Await this write explicitly: auth controllers read the same key as soon
-      // as this refresh completes, and must not observe the previous method.
-      final normalizedPreference = Map<String, dynamic>.from(preference);
+      final storefrontMode = await _readRenderedStorefrontAuth();
+      final apiMethod = preference is Map
+          ? _normalizeAuthType(preference['auth_method']?.toString())
+          : null;
+      final method = storefrontMode?.authType ?? apiMethod;
+      if (method == null) {
+        return const AuthPreferenceRefreshResult.unavailable();
+      }
+
+      // Save the mode rendered by the customer-facing storefront. The API
+      // settings cache can lag behind that page after an admin save.
+      final normalizedPreference = preference is Map
+          ? Map<String, dynamic>.from(preference)
+          : <String, dynamic>{};
+      normalizedPreference.addAll({
+        'auth_method': method == 'password'
+            ? 'email_password'
+            : method == 'otp'
+                ? 'email_otp'
+                : 'mobile_otp',
+        'email_otp': method == 'otp',
+        'email_password': method == 'password',
+        'mobile_otp': method == 'mobile_otp',
+      });
       await _box.write('auth_preference', normalizedPreference);
-      final method = preference['auth_method']?.toString().trim().toLowerCase();
-      final supported = method == 'mobile_otp' ||
-          method == 'email_otp' ||
-          method == 'email_password';
-      return supported &&
-          settings?['customer_auth_allowed'] != false &&
+      final apiAllowsAuth = settings?['customer_auth_allowed'] != false &&
           settings?['provider_ready'] != false;
+      return AuthPreferenceRefreshResult(
+        authType: method,
+        available: storefrontMode?.available ?? apiAllowsAuth,
+      );
     } catch (e) {
       print('Could not refresh customer auth preference: $e');
-      return false;
+      return const AuthPreferenceRefreshResult.unavailable();
     }
+  }
+
+  /// Read the customer sign-in form as rendered by the parent storefront.
+  /// This is used to bridge the backend's stale public-settings cache until
+  /// its cache-key bug is corrected.
+  static Future<AuthPreferenceRefreshResult?>
+      _readRenderedStorefrontAuth() async {
+    try {
+      final uri = Uri.https(AppConfig.instance.websiteDomain, '/');
+      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return null;
+      final html = response.body;
+      if (html.contains('Customer Logins Disabled')) {
+        return const AuthPreferenceRefreshResult.unavailable();
+      }
+
+      final formStart = html.indexOf('id="customerLoginForm"');
+      if (formStart < 0) return null;
+      final formEnd = html.indexOf('</form>', formStart);
+      if (formEnd < 0) return null;
+      final form = html.substring(formStart, formEnd);
+      final isMobile = RegExp(r'<input[^>]+name="mobile"', caseSensitive: false)
+          .hasMatch(form);
+      final hasPassword = RegExp(
+        r'<input[^>]+(?:id="loginPassword"|name="password")',
+        caseSensitive: false,
+      ).hasMatch(form);
+      return AuthPreferenceRefreshResult(
+        authType: isMobile
+            ? 'mobile_otp'
+            : hasPassword
+                ? 'password'
+                : 'otp',
+        available: true,
+      );
+    } catch (e) {
+      print('Could not read storefront login mode: $e');
+      return null;
+    }
+  }
+
+  static String? _normalizeAuthType(String? value) {
+    final rawMethod = value?.trim().toLowerCase();
+    return switch (rawMethod) {
+      'mobile_otp' || 'phone_otp' => 'mobile_otp',
+      'email_otp' || 'otp' => 'otp',
+      'email_password' || 'password' => 'password',
+      _ => null,
+    };
   }
 
   /// Helper to safely parse dynamic boolean-like values
@@ -94,7 +162,8 @@ class AuthSettingsHelper {
   /// Get the current authentication type: 'otp', 'mobile_otp', or 'password'
   static String getAuthType() {
     final authPref = getAuthPreference();
-    final authMethod = authPref?['auth_method']?.toString().toLowerCase().trim();
+    final authMethod =
+        authPref?['auth_method']?.toString().toLowerCase().trim();
 
     if (authMethod == 'email_otp' || authMethod == 'otp') return 'otp';
     if (authMethod == 'mobile_otp' || authMethod == 'phone_otp') {
@@ -120,4 +189,18 @@ class AuthSettingsHelper {
       print('Error saving auth preference: $e');
     }
   }
+}
+
+class AuthPreferenceRefreshResult {
+  final String? authType;
+  final bool available;
+
+  const AuthPreferenceRefreshResult({
+    required this.authType,
+    required this.available,
+  });
+
+  const AuthPreferenceRefreshResult.unavailable()
+      : authType = null,
+        available = false;
 }
