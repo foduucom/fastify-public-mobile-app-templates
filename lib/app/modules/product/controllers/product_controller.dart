@@ -1,3 +1,4 @@
+import 'dart:async';
 import "package:share_plus/share_plus.dart";
 import "package:foduu_ecommerce/constants/constants.dart";
 import "package:foduu_ecommerce/constants/helper_functions.dart";
@@ -7,12 +8,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
-import 'package:foduu_ecommerce/app/modules/cart/controllers/cart_controller.dart';
-import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/core/services/cartServcie.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:intl/intl.dart';
+import 'package:foduu_ecommerce/services/recently_viewed_service.dart';
 
 class ProductController extends GetxController
     with BaseController, GetTickerProviderStateMixin {
@@ -38,6 +38,7 @@ class ProductController extends GetxController
   var isAlreadyInCart = false.obs;
   var getYourSize = "S".obs;
   var productReview = [].obs;
+  var isReviewSubmitting = false.obs;
   var categoriesId = [];
   List<String> cateogries = [];
   var reviewTextController = TextEditingController();
@@ -52,6 +53,47 @@ class ProductController extends GetxController
   var selectedVariantIndex = 0.obs;
   var selectedVariant = {}.obs;
   var productVariantOption = List<dynamic>.empty();
+
+  Map<String, dynamic>? get selectedVariantData {
+    final variants = productDetials['variants'];
+    final index = selectedVariantIndex.value;
+    if (variants is! List || index < 0 || index >= variants.length) return null;
+    final variant = variants[index];
+    return variant is Map ? Map<String, dynamic>.from(variant) : null;
+  }
+
+  int? get selectedVariantStockLimit {
+    final quantity = selectedVariantData?['quantity'];
+    if (quantity is num) return quantity.toInt();
+    return int.tryParse(quantity?.toString() ?? '');
+  }
+
+  bool get selectedVariantInStock {
+    final variant = selectedVariantData;
+    if (variant == null) return false;
+    final quantity = selectedVariantStockLimit;
+    if (quantity != null) return quantity > 0;
+
+    final status =
+        (variant['stock_status'] ?? productDetials['stock_status'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+    final inStockFlag = variant['in_stock'] ?? productDetials['in_stock'];
+    return inStockFlag != false &&
+        inStockFlag?.toString().toLowerCase() != 'false' &&
+        status != 'out_of_stock' &&
+        status != 'out of stock';
+  }
+
+  bool get canIncrementQuantity {
+    final stock = selectedVariantStockLimit;
+    final limit = stock != null && stock < 10 ? stock : 10;
+    return selectedVariantInStock && count.value < limit;
+  }
+
+  bool get canAddSelectedVariant =>
+      selectedVariantData != null && selectedVariantInStock && !isLoading.value;
 
   // var pinCodeController;
   final count = 1.obs;
@@ -120,7 +162,9 @@ class ProductController extends GetxController
     // ✅ ADD THIS: Initialize selectors after extracting attributes
     initializeSelectors();
     getVariantDetails();
-    getProductReview(productId);
+    if (productId != null && productId.toString().trim().isNotEmpty) {
+      unawaited(getProductReview(productId.toString()));
+    }
     controller = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: 300),
@@ -312,32 +356,65 @@ class ProductController extends GetxController
     return formattedDate;
   }
 
-  void postReview({required String summary, required int rating}) async {
+  Future<bool> postReview(
+      {required String summary, required int rating}) async {
+    final trimmedSummary = summary.trim();
+    if (trimmedSummary.isEmpty || rating < 1 || rating > 5) return false;
+    if (productId == null || productId.toString().trim().isEmpty) return false;
+    if (isReviewSubmitting.value) return false;
+
     var form = {
       'product': productId,
       'rating': rating,
-      'summary': summary,
+      'summary': trimmedSummary,
     };
-    var response = await BasicProvider("public/reviews/product")
-        .postRequest(form)
-        .catchError(handleError);
-    if (response == null) return;
-    productReview.clear();
-
-    productReview.addAll(response);
+    isReviewSubmitting.value = true;
+    try {
+      final response = await BasicProvider("public/reviews/product")
+          .postRequest(form)
+          .catchError(handleError);
+      if (response == null) return false;
+      if (response is Map) {
+        final status = response['status']?.toString().toLowerCase();
+        if (status == 'error' || status == 'failed' || status == 'fail') {
+          return false;
+        }
+      }
+      await getProductReview(productId.toString());
+      return true;
+    } catch (error) {
+      debugPrint('Product review submission failed: $error');
+      return false;
+    } finally {
+      isReviewSubmitting.value = false;
+    }
   }
 
-  void getProductReview(String productId) async {
-    var response = await BasicProvider("public/reviews/product-wise/$productId")
-        .getRequest()
-        .catchError((e) {
-      print("⚠️ Product reviews endpoint not available: $e");
-      return null;
-    });
-    if (response == null || response['data'] == null) return;
-    // productReview.addAll(response['data']);
-    productReview.clear();
-    productReview.addAll(response['data']);
+  Future<void> getProductReview(String productId) async {
+    try {
+      final response =
+          await BasicProvider("public/reviews/product-wise/$productId")
+              .getRequest(useCache: false)
+              .catchError((error) {
+        debugPrint('Product reviews endpoint unavailable: $error');
+        return null;
+      });
+      final List? reviews = response is List
+          ? response
+          : response is Map
+              ? response['reviews'] is List
+                  ? response['reviews'] as List
+                  : response['data'] is List
+                      ? response['data'] as List
+                      : response['data'] is Map &&
+                              response['data']['reviews'] is List
+                          ? response['data']['reviews'] as List
+                          : null
+              : null;
+      if (reviews != null) productReview.assignAll(reviews);
+    } catch (error) {
+      debugPrint('Product reviews load failed: $error');
+    }
   }
 
   Future<void> getProductDetials({required String id}) async {
@@ -352,6 +429,10 @@ class ProductController extends GetxController
     isLoading.value = false;
 
     productDetials.value = response;
+    if (Get.isRegistered<RecentlyViewedService>()) {
+      unawaited(RecentlyViewedService.to
+          .record(Map<String, dynamic>.from(productDetials)));
+    }
 
     if (productDetials['gallery'] != null) {
       productGallery.value = productDetials['gallery'];
@@ -479,12 +560,20 @@ class ProductController extends GetxController
   }
 
   void updateVariantIndex() {
-    for (int i = 0; i < productDetials['variant_ids'].length; i++) {
-      if (joinedVariants.value == productDetials['variant_ids'][i]['variant']) {
-        // selectedVariant.addAll(variantsProduct[i]);
-        selectedVariantIndex.value = i;
-      }
+    final variantIds = productDetials['variant_ids'];
+    final variants = productDetials['variants'];
+    if (variantIds is! List || variants is! List) return;
+
+    final matchedIndex = variantIds.indexWhere((entry) =>
+        entry is Map && entry['variant']?.toString() == joinedVariants.value);
+    if (matchedIndex < 0 || matchedIndex >= variants.length) return;
+
+    selectedVariantIndex.value = matchedIndex;
+    final stock = selectedVariantStockLimit;
+    if (stock != null && count.value > stock) {
+      count.value = stock > 0 ? stock : 1;
     }
+    if (selectedImageIndex.value != 0) selectedImageIndex.value = 0;
   }
 
   bool containsExactSize(String variants, String target) {
@@ -494,17 +583,59 @@ class ProductController extends GetxController
     return parts.contains(target);
   }
 
-  Future<void> addToCart() async {
-    final variants = productDetials['variants'];
-    if (variants == null || (variants as List).isEmpty) return;
+  Future<bool?> addToCart() async {
+    final variant = selectedVariantData;
+    if (variant == null) {
+      HelperFunctions().showSnackBarError(
+        'This product option is not available. Please choose another option.',
+      );
+      return null;
+    }
+    final productIdValue =
+        (productDetials['_id'] ?? productDetials['id'] ?? productId ?? '')
+            .toString()
+            .trim();
+    final variantIdValue =
+        (variant['_id'] ?? variant['id'] ?? '').toString().trim();
+    if (productIdValue.isEmpty || variantIdValue.isEmpty) {
+      HelperFunctions().showSnackBarError(
+        'This product option is missing its identifier. Please refresh the product and try again.',
+      );
+      return null;
+    }
+    if (!selectedVariantInStock) {
+      HelperFunctions()
+          .showSnackBarError('This option is currently out of stock.');
+      return null;
+    }
+    final stock = selectedVariantStockLimit;
+    if (stock != null && count.value > stock) {
+      count.value = stock;
+    }
 
+    final isGuestCart = !AuthDetails.isUserLogin();
     isLoading.value = true;
     try {
-      await CartService.to.manageCart(
-          productId: productId,
-          variantId: variants[selectedVariantIndex.value]['_id'],
+      final response = await CartService.to.manageCart(
+          productId: productIdValue,
+          variantId: variantIdValue,
           quantity: count.value,
           product: Map<String, dynamic>.from(productDetials));
+      // Guest cart writes are local and intentionally return null. For an
+      // authenticated cart, null or an explicit failure status means the
+      // server write was not confirmed. Capture mode before awaiting because
+      // an expired session may be cleared while the request is in flight.
+      if (isGuestCart) return true;
+      if (response == null) return false;
+      final status = response['status'];
+      if (status is num && status >= 400) return false;
+      final statusText = status?.toString().toLowerCase();
+      if (statusText == 'error' ||
+          statusText == 'failed' ||
+          statusText == 'fail') {
+        return false;
+      }
+      return true;
     } finally {
       isLoading.value = false;
     }
@@ -516,7 +647,7 @@ class ProductController extends GetxController
   }
 
   void increment() {
-    if (count.value != 10) {
+    if (canIncrementQuantity) {
       count.value++;
     }
   }

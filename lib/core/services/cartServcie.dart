@@ -23,6 +23,26 @@ class CartService extends GetxService with BaseController {
   /// True when the last fetch failed (e.g. backend unreachable). Items are
   /// kept as-is so a failure never looks like an empty cart.
   final loadError = false.obs;
+  final pendingGuestCartRevision = 0.obs;
+
+  /// Guest lines that remain on-device after account sync. These are separate
+  /// from the authenticated cart until the customer reviews or removes them.
+  List<Map<String, dynamic>> get pendingGuestCartItems => _readLocalCart();
+
+  int get pendingGuestCartCount => pendingGuestCartItems.length;
+
+  void discardPendingGuestCartItems() {
+    _box.remove(_localCartKey);
+    pendingGuestCartRevision.value++;
+  }
+
+  /// Restores on-device shopping state after auth storage has been cleared.
+  /// This keeps an expired session from turning a saved cart into an empty one.
+  void restoreGuestCartAfterSessionEnd() {
+    _loadLocalCart();
+    loadError.value = false;
+    pendingGuestCartRevision.value++;
+  }
 
   /// Number of distinct line-items in the cart
   int get cartItemCount => cartItems.length;
@@ -40,12 +60,10 @@ class CartService extends GetxService with BaseController {
     }
 
     try {
-      var response = await BasicProvider("cart")
-          .getRequest(
-            queryParams: {'populate': '*'},
-            useCache: useCache,
-          )
-          .catchError(handleError);
+      var response = await BasicProvider("cart").getRequest(
+        queryParams: {'populate': '*'},
+        useCache: useCache,
+      ).catchError(handleError);
 
       if (response == null) {
         // Keep what we have: a failed fetch must not look like an empty cart.
@@ -86,7 +104,6 @@ class CartService extends GetxService with BaseController {
       'quantity': quantity,
     };
 
-    print("manageCart form === $form");
     var response = await BasicProvider("cart/manage?populate=*")
         .postRequest(form)
         .catchError(handleError);
@@ -116,11 +133,9 @@ class CartService extends GetxService with BaseController {
       'product_id': productId,
       'variant_id': variantSlug,
     };
-    print("removeFromCart form === $form");
     var response = await BasicProvider("cart/remove?populate=*")
         .postRequest(form)
         .catchError(handleError);
-    print("removeFromCart response === $response");
     if (response != null) {
       parseCartResponse(response);
     }
@@ -138,34 +153,50 @@ class CartService extends GetxService with BaseController {
     try {
       for (final item in localItems) {
         final product = item['product_id'] ?? item['product'];
-        final pid = product is Map
-            ? (product['_id'] ?? product['id'] ?? '')
-            : (product?.toString() ?? '');
+        final pid = _cartId(product);
         final vid = item['variant_id'] ?? '';
         final qty = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
 
-        if (pid.toString().isNotEmpty) {
-          final form = {
-            'product_id': pid,
-            'variant_id': vid,
-            'quantity': qty,
-          };
-          try {
-            print("syncLocalCartToServer form === $form");
-            final response = await BasicProvider("cart/manage?populate=*")
-                .postRequest(form);
-            if (response != null && response is Map<String, dynamic>) {
-              parseCartResponse(response);
-            }
-          } catch (itemError) {
+        // A skipped or malformed line is not a successful sync. Keep the
+        // local cart intact so a bad entry cannot make valid guest items vanish.
+        if (pid.toString().isEmpty || qty <= 0) {
+          allSynced = false;
+          debugPrint('Skipped invalid local cart item during account sync');
+          continue;
+        }
+
+        final form = {
+          'product_id': pid,
+          'variant_id': vid,
+          'quantity': qty,
+        };
+        try {
+          final response =
+              await BasicProvider("cart/manage?populate=*").postRequest(form);
+          // BasicProvider unwraps the backend's {status, data} envelope. Only
+          // treat a cart-shaped response as an acknowledgement; a non-null
+          // error/status map must not cause local data to be cleared.
+          if (response is Map && response['items'] is List) {
+            parseCartResponse(Map<String, dynamic>.from(response));
+            _removeSyncedLocalCartLine(
+              productId: pid,
+              variantId: _cartId(vid),
+              quantity: qty,
+            );
+          } else {
             allSynced = false;
-            debugPrint('Failed to sync item $pid to server: $itemError');
+            debugPrint('Cart sync returned no cart acknowledgement for $pid');
           }
+        } catch (itemError) {
+          allSynced = false;
+          debugPrint('Failed to sync item $pid to server: $itemError');
         }
       }
 
-      // Only clear local cart if synchronization did not experience critical failure
-      if (allSynced) {
+      // Acknowledge lines individually above. Never clear newly added or
+      // unconfirmed local lines wholesale. Backend idempotency is still needed
+      // to make retrying an ambiguous timeout safe.
+      if (allSynced && _readLocalCart().isEmpty) {
         _clearLocalCart();
       }
       await fetchCart();
@@ -196,6 +227,47 @@ class CartService extends GetxService with BaseController {
     return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
+  String _cartId(dynamic value) {
+    if (value is Map) {
+      return (value['_id'] ?? value['id'] ?? '').toString();
+    }
+    return value?.toString() ?? '';
+  }
+
+  /// Remove only the line quantity the server explicitly acknowledged. Other
+  /// invalid or failed lines remain available for recovery after a partial sync.
+  void _removeSyncedLocalCartLine({
+    required String productId,
+    required String variantId,
+    required int quantity,
+  }) {
+    final localItems = _readLocalCart();
+    final index = localItems.indexWhere((item) {
+      final product = item['product_id'] ?? item['product'];
+      return _cartId(product) == productId &&
+          _cartId(item['variant_id']) == variantId;
+    });
+    if (index < 0) return;
+
+    final currentQuantity = int.tryParse(
+          localItems[index]['quantity']?.toString() ?? '1',
+        ) ??
+        1;
+    final remainingQuantity = currentQuantity - quantity;
+    if (remainingQuantity <= 0) {
+      localItems.removeAt(index);
+    } else {
+      localItems[index]['quantity'] = remainingQuantity;
+    }
+
+    if (localItems.isEmpty) {
+      _box.remove(_localCartKey);
+    } else {
+      _box.write(_localCartKey, localItems);
+    }
+    pendingGuestCartRevision.value++;
+  }
+
   /// Load local cart into reactive state
   void _loadLocalCart() {
     cartItems.value = _readLocalCart();
@@ -210,6 +282,7 @@ class CartService extends GetxService with BaseController {
   /// Clear local cart from storage and reactive state
   void _clearLocalCart() {
     _box.remove(_localCartKey);
+    pendingGuestCartRevision.value++;
   }
 
   /// Recalculate subtotal / total from local items
@@ -267,8 +340,9 @@ class CartService extends GetxService with BaseController {
         regularPrice = salePrice;
       }
 
-      final effectivePrice =
-          (salePrice > 0 && salePrice <= regularPrice) ? salePrice : regularPrice;
+      final effectivePrice = (salePrice > 0 && salePrice <= regularPrice)
+          ? salePrice
+          : regularPrice;
 
       sub += regularPrice * qty;
       tot += effectivePrice * qty;
@@ -333,6 +407,7 @@ class CartService extends GetxService with BaseController {
 
     _recalculateLocalTotals();
     _saveLocalCart();
+    pendingGuestCartRevision.value++;
     cartItems.refresh();
   }
 
@@ -353,6 +428,7 @@ class CartService extends GetxService with BaseController {
 
     _recalculateLocalTotals();
     _saveLocalCart();
+    pendingGuestCartRevision.value++;
     cartItems.refresh();
   }
 }

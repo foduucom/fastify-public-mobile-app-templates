@@ -33,7 +33,15 @@ class SessionService {
   static String? pendingNotice;
 
   /// Settings that are not user data and must survive a sign-out.
-  static const _keptKeys = ['auth_preference', 'store_name', 'isIntroViewed'];
+  static const _keptKeys = [
+    'auth_preference',
+    'store_name',
+    'isIntroViewed',
+    // Shopping state belongs to the customer, not the authenticated session.
+    // Keep unconfirmed guest-cart lines when a token expires or the customer
+    // signs out.
+    'local_cart',
+  ];
 
   static void showPendingNotice() {
     final notice = pendingNotice;
@@ -59,7 +67,7 @@ class SessionService {
         WishListService.to.wishListItems.clear();
       }
       if (Get.isRegistered<CartService>()) {
-        CartService.to.cartItems.clear();
+        CartService.to.restoreGuestCartAfterSessionEnd();
       }
       if (Get.isRegistered<ProfileController>()) {
         Get.find<ProfileController>().profiledata.clear();

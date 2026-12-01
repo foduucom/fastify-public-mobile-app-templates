@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:foduu_ecommerce/components/dialogs/out_of_stock_sheet.dart';
 import 'package:foduu_ecommerce/core/services/wishlistService.dart';
 import 'package:foduu_ecommerce/core/services/cartServcie.dart';
@@ -20,8 +22,6 @@ import '/components/paymentGateway/COD.dart';
 import '/components/paymentGateway/RazorPay.dart';
 import '/app/modules/address/controllers/address_list_controller.dart';
 import '/app/modules/auth/auth_details.dart';
-import '/constants/constants.dart';
-import '/constants/app_exceptions.dart';
 
 /// 'SANDBOX' for testing, 'PRODUCTION' for a real release build.
 const String kPhonePeEnvironment = 'SANDBOX';
@@ -45,6 +45,10 @@ class CheckOutController extends GetxController with BaseController {
   var secondaryPaymentGateway = ''.obs;
   var isPaymentLoading = true.obs;
   final isCreatingOrder = false.obs;
+  final isCheckoutProcessing = false.obs;
+  final isRefreshingAccountState = false.obs;
+  final isCheckoutReady = false.obs;
+  final isPreparingCheckout = false.obs;
 
   // Add these to CheckOutController
   var selectedAddressString = "".obs; // For displaying in UI
@@ -191,49 +195,89 @@ class CheckOutController extends GetxController with BaseController {
   // ── Lifecycle ─────────────────────────────────────────────────────────
 
   Worker? _authWorker;
+  Timer? _addressListenerTimer;
+  AddressListController? _addressListenerController;
+  final List<Worker> _addressWorkers = [];
 
   @override
   void onInit() async {
     super.onInit();
+    // Install this before the first awaits so a fast guest sign-in cannot
+    // complete before Checkout starts listening for the account transition.
+    _authWorker = ever<bool>(AuthDetails.loggedIn, (loggedIn) {
+      if (loggedIn && !isClosed) unawaited(_refreshCheckoutAccountState());
+    });
     await getPaymentOption();
+    if (isClosed) return;
     // Synchronize latest cart status (server for logged-in, local for guest)
     await CartService.to.fetchCart(useCache: false);
+    if (isClosed) return;
     // Use a short delay to ensure AddressListController has loaded data
-    Future.delayed(Duration(milliseconds: 100), () {
+    _addressListenerTimer = Timer(const Duration(milliseconds: 100), () {
       _attachAddressListeners();
       loadSelectedAddress();
     });
+    isCheckoutReady.value = true;
 
-    // When a guest signs in from Checkout and returns, hydrate addresses & cart
-    _authWorker = ever<bool>(AuthDetails.loggedIn, (loggedIn) async {
-      if (!loggedIn) return;
+    // Cover a login that completed while the controller was loading.
+    if (AuthDetails.isUserLogin()) await _refreshCheckoutAccountState();
+  }
+
+  Future<void> _refreshCheckoutAccountState() async {
+    if (isClosed || isRefreshingAccountState.value) return;
+    isRefreshingAccountState.value = true;
+    try {
       final addressController = Get.isRegistered<AddressListController>()
           ? Get.find<AddressListController>()
           : Get.put(AddressListController());
       _attachAddressListeners();
       await addressController.refreshAddresses();
+      if (isClosed || !AuthDetails.isUserLogin()) return;
       loadSelectedAddress();
       await CartService.to.fetchCart(useCache: false);
+      if (isClosed || !AuthDetails.isUserLogin()) return;
       await getPaymentOption();
-    });
+    } catch (error) {
+      debugPrint('Checkout account refresh failed: $error');
+    } finally {
+      if (!isClosed) isRefreshingAccountState.value = false;
+    }
   }
 
   void _attachAddressListeners() {
     if (Get.isRegistered<AddressListController>()) {
       final addressController = Get.find<AddressListController>();
-      ever(addressController.selectAddress, (_) => loadSelectedAddress());
-      ever(addressController.userAddressList, (_) => loadSelectedAddress());
+      if (identical(_addressListenerController, addressController)) return;
+
+      _disposeAddressListeners();
+      _addressListenerController = addressController;
+      _addressWorkers
+        ..add(
+            ever(addressController.selectAddress, (_) => loadSelectedAddress()))
+        ..add(ever(
+            addressController.userAddressList, (_) => loadSelectedAddress()));
     }
+  }
+
+  void _disposeAddressListeners() {
+    for (final worker in _addressWorkers) {
+      worker.dispose();
+    }
+    _addressWorkers.clear();
+    _addressListenerController = null;
   }
 
   /// Opens the appropriate login screen and returns the user back to Checkout.
   void openLoginForCheckout() {
-    final route = isOtpLogin ? Routes.MOBILELOGIN : Routes.LOGIN;
-    Get.toNamed(route, arguments: {'redirectRoute': Routes.CHECKOUT});
+    // LoginView resolves mobile OTP, email OTP, or password from live settings.
+    // The generated MOBILELOGIN route is not registered in this app.
+    Get.toNamed(Routes.LOGIN, arguments: {'redirectRoute': Routes.CHECKOUT});
   }
 
   @override
   void onClose() {
+    _addressListenerTimer?.cancel();
+    _disposeAddressListeners();
     _authWorker?.dispose();
     secondaryPaymentGateway.value = '';
     super.onClose();
@@ -622,7 +666,8 @@ class CheckOutController extends GetxController with BaseController {
         }
         final msg = error.toString().toLowerCase();
         if (msg.contains('cart is empty')) {
-          HelperFunctions().showSnackBarError('Your cart is empty. Please add items to proceed.');
+          HelperFunctions().showSnackBarError(
+              'Your cart is empty. Please add items to proceed.');
           Get.offAllNamed(Routes.CART);
           return null;
         }
@@ -671,9 +716,22 @@ class CheckOutController extends GetxController with BaseController {
     required String methodName,
     required double amount,
   }) async {
+    if (isCheckoutProcessing.value) return;
+    isCheckoutProcessing.value = true;
+    try {
+      await _runOrderPlacement(methodName: methodName, amount: amount);
+    } finally {
+      isCheckoutProcessing.value = false;
+    }
+  }
+
+  Future<void> _runOrderPlacement({
+    required String methodName,
+    required double amount,
+  }) async {
     if (cartController.cartItems.isEmpty) {
-      HelperFunctions()
-          .showSnackBarError('Your cart is empty. Please add items to proceed.');
+      HelperFunctions().showSnackBarError(
+          'Your cart is empty. Please add items to proceed.');
       Get.offAllNamed(Routes.BOTTOMBAR);
       return;
     }
@@ -694,8 +752,7 @@ class CheckOutController extends GetxController with BaseController {
 
     final String rawOrderId =
         (orderResponse['_id'] ?? orderResponse['id'] ?? "").toString();
-    final String orderNo =
-        (orderResponse['order_no'] ?? rawOrderId).toString();
+    final String orderNo = (orderResponse['order_no'] ?? rawOrderId).toString();
 
     try {
       await _processGatewayPayment(
@@ -722,8 +779,44 @@ class CheckOutController extends GetxController with BaseController {
   }
 
   Future<void> processOrder() async {
+    // Prevent rapid taps from opening duplicate confirmation dialogs or
+    // starting parallel cart refreshes while an order is being prepared.
+    if (isPreparingCheckout.value ||
+        isCheckoutProcessing.value ||
+        (Get.isDialogOpen ?? false)) {
+      return;
+    }
+    isPreparingCheckout.value = true;
+    try {
+      await _prepareAndProcessOrder();
+    } finally {
+      isPreparingCheckout.value = false;
+    }
+  }
+
+  Future<void> _prepareAndProcessOrder() async {
+    if (!isCheckoutReady.value) {
+      HelperFunctions().showSnackBarError(
+        'Checkout is still loading. Please try again in a moment.',
+      );
+      return;
+    }
+    if (isRefreshingAccountState.value) {
+      HelperFunctions().showSnackBarError(
+        'Refreshing your account details. Please try again in a moment.',
+      );
+      return;
+    }
     if (!AuthDetails.isUserLogin()) {
       openLoginForCheckout();
+      return;
+    }
+
+    if (CartService.to.pendingGuestCartCount > 0) {
+      HelperFunctions().showSnackBarError(
+        'Review or remove your saved guest cart items before placing the order.',
+      );
+      Get.offNamed(Routes.CART);
       return;
     }
 
@@ -736,8 +829,8 @@ class CheckOutController extends GetxController with BaseController {
     }
 
     if (cartController.cartItems.isEmpty) {
-      HelperFunctions()
-          .showSnackBarError('Your cart is empty. Please add items to proceed.');
+      HelperFunctions().showSnackBarError(
+          'Your cart is empty. Please add items to proceed.');
       Get.offAllNamed(Routes.CART);
       return;
     }
@@ -774,54 +867,62 @@ class CheckOutController extends GetxController with BaseController {
         showCodPrepaymentDialog(
           amount: prepaymentAmount,
           onMethodSelected: (selectedOnlineMethod) async {
-            secondaryPaymentGateway.value = selectedOnlineMethod;
-
-            HelperFunctions().showOverlayLoader();
-
-            Map<String, dynamic>? orderResponse;
+            if (isCheckoutProcessing.value) return;
+            isCheckoutProcessing.value = true;
             try {
-              orderResponse = await createOrder(
-                currency: selectedOnlineMethod == 'paypal' ? 'USD' : 'INR',
-              );
-            } finally {
-              HelperFunctions().hideOverlayLoader();
-            }
+              secondaryPaymentGateway.value = selectedOnlineMethod;
 
-            if (orderResponse == null) {
-              secondaryPaymentGateway.value = '';
-              return;
-            }
+              HelperFunctions().showOverlayLoader();
 
-            final String rawOrderId =
-                (orderResponse['_id'] ?? orderResponse['id'] ?? "").toString();
-            final String orderNo =
-                (orderResponse['order_no'] ?? rawOrderId).toString();
+              Map<String, dynamic>? orderResponse;
+              try {
+                orderResponse = await createOrder(
+                  currency: selectedOnlineMethod == 'paypal' ? 'USD' : 'INR',
+                );
+              } finally {
+                HelperFunctions().hideOverlayLoader();
+              }
 
-            try {
-              await _processGatewayPayment(
-                methodName: selectedOnlineMethod,
-                amount: prepaymentAmount,
-                orderResponse: orderResponse,
-                rawOrderId: rawOrderId,
-              );
+              if (orderResponse == null) {
+                secondaryPaymentGateway.value = '';
+                return;
+              }
 
-              await CODPayment().processPayment(amount: amount);
+              final String rawOrderId =
+                  (orderResponse['_id'] ?? orderResponse['id'] ?? "")
+                      .toString();
+              final String orderNo =
+                  (orderResponse['order_no'] ?? rawOrderId).toString();
 
-              Get.offAllNamed(
-                Routes.ORDERSUCCESS,
-                arguments: {'id': rawOrderId, 'order_no': orderNo},
-              );
-            } catch (e) {
-              if (e.toString().contains('cancelled') ||
-                  e.toString().contains('Cancelled') ||
-                  e.toString().contains('cancel')) {
-                HelperFunctions().showSnackBarError('Payment was cancelled');
-              } else {
-                HelperFunctions()
-                    .showSnackBarError('Prepayment failed: ${e.toString()}');
+              try {
+                await _processGatewayPayment(
+                  methodName: selectedOnlineMethod,
+                  amount: prepaymentAmount,
+                  orderResponse: orderResponse,
+                  rawOrderId: rawOrderId,
+                );
+
+                await CODPayment().processPayment(amount: amount);
+
+                Get.offAllNamed(
+                  Routes.ORDERSUCCESS,
+                  arguments: {'id': rawOrderId, 'order_no': orderNo},
+                );
+              } catch (e) {
+                if (e.toString().contains('cancelled') ||
+                    e.toString().contains('Cancelled') ||
+                    e.toString().contains('cancel')) {
+                  HelperFunctions().showSnackBarError('Payment was cancelled');
+                } else {
+                  HelperFunctions()
+                      .showSnackBarError('Prepayment failed: ${e.toString()}');
+                }
+              } finally {
+                secondaryPaymentGateway.value = '';
               }
             } finally {
               secondaryPaymentGateway.value = '';
+              isCheckoutProcessing.value = false;
             }
           },
         );
@@ -945,7 +1046,8 @@ class CheckOutController extends GetxController with BaseController {
   }
 
   bool _isOutOfStockError(dynamic err) {
-    final msg = (err is AppException ? (err.message ?? '') : err.toString()).toLowerCase();
+    final msg = (err is AppException ? (err.message ?? '') : err.toString())
+        .toLowerCase();
     return msg.contains('out of stock') ||
         msg.contains('sold out') ||
         msg.contains('insufficient stock');
@@ -954,7 +1056,8 @@ class CheckOutController extends GetxController with BaseController {
   Future<void> _handleOutOfStockError(dynamic err) async {
     if (Get.isDialogOpen ?? false) Get.back();
 
-    final rawMessage = err is AppException ? (err.message ?? '') : err.toString();
+    final rawMessage =
+        err is AppException ? (err.message ?? '') : err.toString();
     String detectedName = '';
 
     final match = RegExp(r'"([^"]+)"').firstMatch(rawMessage);
@@ -962,20 +1065,33 @@ class CheckOutController extends GetxController with BaseController {
       detectedName = match.group(1)?.trim() ?? '';
     }
 
-    final cartCtrl = Get.isRegistered<CartController>() ? Get.find<CartController>() : null;
+    final cartCtrl =
+        Get.isRegistered<CartController>() ? Get.find<CartController>() : null;
     final found = cartCtrl?.findCartItem(productName: detectedName);
     final cartItem = found?['item'] as Map<String, dynamic>?;
 
     final productObj = cartItem?['product_id'] is Map
         ? cartItem!['product_id'] as Map
         : (cartItem?['product'] is Map ? cartItem!['product'] as Map : null);
-    final productId = (productObj?['_id'] ?? productObj?['id'] ?? cartItem?['product_id'])?.toString() ?? '';
+    final productId =
+        (productObj?['_id'] ?? productObj?['id'] ?? cartItem?['product_id'])
+                ?.toString() ??
+            '';
     final variantObj = cartItem?['variant_id'] is Map
         ? cartItem!['variant_id'] as Map
         : (cartItem?['variant'] is Map ? cartItem!['variant'] as Map : null);
-    final variantSlug = (variantObj?['slug'] ?? variantObj?['name'] ?? cartItem?['variant_slug'] ?? cartItem?['variant_name'] ?? '')?.toString() ?? '';
-    final variantId = (variantObj?['_id'] ?? variantObj?['id'] ?? cartItem?['variant_id'])?.toString();
-    final displayName = productObj?['name']?.toString() ?? (detectedName.isNotEmpty ? detectedName : 'This product');
+    final variantSlug = (variantObj?['slug'] ??
+                variantObj?['name'] ??
+                cartItem?['variant_slug'] ??
+                cartItem?['variant_name'] ??
+                '')
+            ?.toString() ??
+        '';
+    final variantId =
+        (variantObj?['_id'] ?? variantObj?['id'] ?? cartItem?['variant_id'])
+            ?.toString();
+    final displayName = productObj?['name']?.toString() ??
+        (detectedName.isNotEmpty ? detectedName : 'This product');
 
     await showOutOfStockBottomSheet(
       productName: displayName,
@@ -999,7 +1115,8 @@ class CheckOutController extends GetxController with BaseController {
         );
       },
       onReturnToCart: () {
-        Get.until((route) => route.settings.name == Routes.CART || route.isFirst);
+        Get.until(
+            (route) => route.settings.name == Routes.CART || route.isFirst);
       },
     );
   }
@@ -1049,5 +1166,4 @@ class CheckOutController extends GetxController with BaseController {
       );
     }
   }
-
 }

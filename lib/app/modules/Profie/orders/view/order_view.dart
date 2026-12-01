@@ -34,7 +34,15 @@ class OrdersView extends GetView<OrdersController> {
           onRefresh: () async => controller.onRefresh(),
           child: Obx(
             () => controller.isLoading.isFalse && controller.orderList.isEmpty
-                ? const NoOrders()
+                ? controller.loadFailed.value
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          SizedBox(height: Get.height * 0.18),
+                          OrderLoadError(onRetry: controller.onRefresh),
+                        ],
+                      )
+                    : const NoOrders()
                 : ListView.separated(
                     controller: controller.scrollController,
                     padding: const EdgeInsets.symmetric(
@@ -42,16 +50,34 @@ class OrdersView extends GetView<OrdersController> {
                     itemCount: controller.isLoading.isTrue &&
                             controller.orderList.isEmpty
                         ? 6
-                        : controller.orderList.length,
+                        : controller.orderList.length +
+                            (controller.loadFailed.value &&
+                                    controller.orderList.isNotEmpty
+                                ? 1
+                                : 0),
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       if (controller.isLoading.isTrue &&
                           controller.orderList.isEmpty) {
                         return const OrderListShimmer();
                       }
+                      if (controller.loadFailed.value &&
+                          controller.orderList.isNotEmpty &&
+                          index == 0) {
+                        return OrderRefreshWarning(
+                            onRetry: controller.onRefresh);
+                      }
                       return OrderCard(
-                        item: controller.orderList[index],
-                        listIndex: index,
+                        item: controller.orderList[index -
+                            (controller.loadFailed.value &&
+                                    controller.orderList.isNotEmpty
+                                ? 1
+                                : 0)],
+                        listIndex: index -
+                            (controller.loadFailed.value &&
+                                    controller.orderList.isNotEmpty
+                                ? 1
+                                : 0),
                       );
                     },
                   ),
@@ -106,11 +132,15 @@ class OrderCard extends StatelessWidget {
 
     final orderId = (item['order_no'] ?? '').toString();
     final paymentMethod = (item['payment_method'] ?? '').toString();
-    final isCod = paymentMethod.toLowerCase() == 'cod';
-    final rawPaymentStatus = (item['payment_status'] ?? 'Pending').toString();
+    final isCod = ['cod', 'cash'].contains(paymentMethod.toLowerCase());
+    final rawPaymentStatus =
+        (item['payment_status'] ?? 'Payment status unavailable').toString();
     final paymentStatus = (isCod && rawPaymentStatus.toLowerCase() == 'pending')
         ? 'COD - Pending'
         : rawPaymentStatus;
+    final rawOrderStatus =
+        item['status'] is Map ? item['status']['name'] : item['status'];
+    final orderStatus = (rawOrderStatus ?? '').toString().trim();
     final currency = (item['currency'] ?? '₹').toString();
     final total = (item['total'] ?? '0').toString();
     final createdAt = item['created_at']?.toString();
@@ -212,6 +242,19 @@ class OrderCard extends StatelessWidget {
                           ),
                         ),
                       ],
+                      const SizedBox(height: 4),
+                      Text(
+                        orderStatus.isEmpty
+                            ? 'Order status unavailable'
+                            : 'Order: $orderStatus',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: theme.onSurfaceVariant,
+                          fontSize: 11,
+                          fontFamily: 'lato',
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       const SizedBox(height: 8),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -262,6 +305,77 @@ class OrderCard extends StatelessWidget {
                 ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class OrderLoadError extends StatelessWidget {
+  const OrderLoadError({super.key, required this.onRetry});
+
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.cloud_off_outlined,
+              size: 48, color: colors.onSurfaceVariant),
+          const SizedBox(height: 12),
+          Text(
+            'Your orders could not be loaded',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Check your connection and try again. Pull down to refresh too.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Try again'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class OrderRefreshWarning extends StatelessWidget {
+  const OrderRefreshWarning({super.key, required this.onRetry});
+
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: colors.errorContainer.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.info_outline, color: colors.onErrorContainer, size: 18),
+            const SizedBox(width: 8),
+            const Expanded(
+                child: Text('Refresh failed. Showing saved results.')),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
           ],
         ),
       ),

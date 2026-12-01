@@ -28,7 +28,14 @@ class ChatAttachmentWidget extends StatelessWidget {
     if (attachment is String) {
       final str = attachment.trim();
       if (str.isEmpty) return '';
-      if (str.startsWith('http://') || str.startsWith('https://')) return str;
+      if (str.startsWith('https://')) return str;
+      if (str.startsWith('http://')) {
+        final uri = Uri.tryParse(str);
+        final storeHost = Uri.tryParse(url)?.host;
+        return uri != null && uri.host == storeHost
+            ? uri.replace(scheme: 'https').toString()
+            : '';
+      }
       if (str.startsWith('/images/')) return '$url${str.substring(1)}';
       if (str.startsWith('images/')) return '$url$str';
       if (str.startsWith('/')) return '$url${str.substring(1)}';
@@ -37,6 +44,7 @@ class ChatAttachmentWidget extends StatelessWidget {
     if (attachment is Map) {
       final raw = attachment['download_url'] ??
           attachment['downloadUrl'] ??
+          attachment['resolved_url'] ??
           attachment['url'] ??
           attachment['file_url'] ??
           attachment['filePath'] ??
@@ -617,7 +625,6 @@ class _DocumentAttachmentTileState extends State<_DocumentAttachmentTile> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.primaryColor;
 
     return Padding(

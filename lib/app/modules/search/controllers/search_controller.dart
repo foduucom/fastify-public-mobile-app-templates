@@ -10,6 +10,7 @@ import '/app/controllers/api_exception_handle_controller.dart';
 import '/app/data/basic_provider.dart';
 import '/core/foduuStudio/foduu_studio_layout_mixin.dart';
 import '/models/blog_model.dart';
+import '../models/filter_model.dart';
 import '../services/product_service.dart';
 
 /// Defines the three primary UI states for the Search screen
@@ -33,6 +34,7 @@ class SearchsController extends GetxController
       0.obs; // 0: All, 1: Products, 2: Categories, 3: Blogs
   final selectedSort =
       'relevance'.obs; // relevance, price_asc, price_desc, newest
+  final activeFilter = const FilterModel.empty().obs;
 
   // ── Results Data ──
   var searchProduct = [].obs;
@@ -71,6 +73,7 @@ class SearchsController extends GetxController
   Timer? _autocompleteDebounce;
   int _searchToken = 0;
   int _autocompleteToken = 0;
+  int _paginationToken = 0;
   List<BlogModel>? _blogCache;
 
   // ── Computed Properties ──
@@ -205,6 +208,7 @@ class SearchsController extends GetxController
     final trimmed = text.trim();
     queryText.value = text;
     _autocompleteDebounce?.cancel();
+    ++_autocompleteToken;
 
     if (trimmed.isEmpty) {
       autocompleteProducts.clear();
@@ -233,23 +237,30 @@ class SearchsController extends GetxController
     if (q.isEmpty) return;
 
     // Match products from pre-hydrated CMS layout
-    final matchedProducts = searchProduct.where((p) {
-      if (p is Map) {
-        final name = (p['name'] ?? p['title'] ?? '').toString().toLowerCase();
-        final brand = (p['brand'] ?? '').toString().toLowerCase();
-        return name.contains(q) || brand.contains(q);
-      }
-      return false;
-    }).take(6).toList();
+    final matchedProducts = searchProduct
+        .where((p) {
+          if (p is Map) {
+            final name =
+                (p['name'] ?? p['title'] ?? '').toString().toLowerCase();
+            final brand = (p['brand'] ?? '').toString().toLowerCase();
+            return name.contains(q) || brand.contains(q);
+          }
+          return false;
+        })
+        .take(6)
+        .toList();
 
     // Match brands
-    final matchedBrands = brands.where((b) {
-      if (b is Map) {
-        final name = (b['name'] ?? '').toString().toLowerCase();
-        return name.contains(q);
-      }
-      return false;
-    }).take(4).toList();
+    final matchedBrands = brands
+        .where((b) {
+          if (b is Map) {
+            final name = (b['name'] ?? '').toString().toLowerCase();
+            return name.contains(q);
+          }
+          return false;
+        })
+        .take(4)
+        .toList();
 
     // Match blogs if cached
     List matchedBlogs = [];
@@ -264,11 +275,9 @@ class SearchsController extends GetxController
           .toList();
     }
 
-    if (matchedProducts.isNotEmpty || matchedBrands.isNotEmpty || matchedBlogs.isNotEmpty) {
-      autocompleteProducts.assignAll(matchedProducts);
-      autocompleteCategories.assignAll(matchedBrands);
-      autocompleteBlogs.assignAll(matchedBlogs);
-    }
+    autocompleteProducts.assignAll(matchedProducts);
+    autocompleteCategories.assignAll(matchedBrands);
+    autocompleteBlogs.assignAll(matchedBlogs);
   }
 
   // ── Predictive Autocomplete using Parent Web's /search/global API ──
@@ -297,7 +306,9 @@ class SearchsController extends GetxController
           final categories = resData['categories'] ?? [];
           final blogs = resData['blogs'] ?? [];
 
-          if (products.isNotEmpty || categories.isNotEmpty || blogs.isNotEmpty) {
+          if (products.isNotEmpty ||
+              categories.isNotEmpty ||
+              blogs.isNotEmpty) {
             autocompleteProducts.assignAll(products);
             autocompleteCategories.assignAll(categories);
             autocompleteBlogs.assignAll(blogs);
@@ -340,9 +351,16 @@ class SearchsController extends GetxController
   }
 
   void clearSearch() {
+    ++_searchToken;
+    ++_autocompleteToken;
+    ++_paginationToken;
+    isSearching.value = false;
+    isFetchingMore.value = false;
     searchTextController.clear();
     queryText.value = '';
     selectedBrandSlug.value = '';
+    activeFilter.value = const FilterModel.empty();
+    selectedSort.value = 'relevance';
     autocompleteProducts.clear();
     autocompleteCategories.clear();
     autocompleteBlogs.clear();
@@ -352,10 +370,72 @@ class SearchsController extends GetxController
   // ── Sorting ──
   void setSort(String sortKey) {
     selectedSort.value = sortKey;
+    activeFilter.value = activeFilter.value.copyWith(
+      sortBy: _sortByFor(sortKey),
+      sortOrder: _sortOrderFor(sortKey),
+      clearSortBy: _sortByFor(sortKey) == null,
+      clearSortOrder: _sortOrderFor(sortKey) == null,
+    );
     final text = searchTextController.text.trim();
     if (searchMode.value == SearchMode.results) {
       getSearchSuggestion(text: text);
     }
+  }
+
+  String? _sortByFor(String key) {
+    switch (key) {
+      case 'price_asc':
+      case 'price_desc':
+        return 'price';
+      case 'newest':
+        return 'created_at';
+      default:
+        return null;
+    }
+  }
+
+  String? _sortOrderFor(String key) {
+    switch (key) {
+      case 'price_asc':
+        return 'asc';
+      case 'price_desc':
+      case 'newest':
+        return 'desc';
+      default:
+        return null;
+    }
+  }
+
+  void applyFilter(FilterModel filter) {
+    activeFilter.value = filter;
+    selectedBrandSlug.value =
+        filter.brands.length == 1 ? filter.brands.single : '';
+    if (filter.sortBy == 'price' && filter.sortOrder == 'asc') {
+      selectedSort.value = 'price_asc';
+    } else if (filter.sortBy == 'price' && filter.sortOrder == 'desc') {
+      selectedSort.value = 'price_desc';
+    } else if (filter.sortBy == 'created_at') {
+      selectedSort.value = 'newest';
+    } else {
+      selectedSort.value = 'relevance';
+    }
+    if (searchMode.value == SearchMode.results) {
+      getSearchSuggestion(text: searchTextController.text.trim());
+    }
+  }
+
+  Map<String, dynamic> _productQueryParams(int page, String text) {
+    final filter = activeFilter.value.copyWith(
+      sortBy: _sortByFor(selectedSort.value),
+      sortOrder: _sortOrderFor(selectedSort.value),
+      clearSortBy: _sortByFor(selectedSort.value) == null,
+      clearSortOrder: _sortOrderFor(selectedSort.value) == null,
+    );
+    return ProductService.buildQueryParams(
+      page: page,
+      search: text,
+      filter: filter,
+    );
   }
 
   // ── Fetch Full Search Results (Page 1) ──
@@ -363,6 +443,8 @@ class SearchsController extends GetxController
     _debounce?.cancel();
     queryText.value = text;
     final token = ++_searchToken;
+    ++_paginationToken;
+    isFetchingMore.value = false;
 
     if (text.trim().isEmpty && selectedBrandSlug.isEmpty) {
       searchCategories.clear();
@@ -384,26 +466,7 @@ class SearchsController extends GetxController
       isSearching.value = true;
       searchProduct.clear();
 
-      final params = ProductService.buildQueryParams(
-        page: 1,
-        search: text.isEmpty ? null : text,
-      );
-
-      if (selectedBrandSlug.value.isNotEmpty) {
-        params['brand'] = selectedBrandSlug.value;
-      }
-
-      // Add sort params
-      if (selectedSort.value == 'price_asc') {
-        params['sortBy'] = 'price';
-        params['sortOrder'] = 'asc';
-      } else if (selectedSort.value == 'price_desc') {
-        params['sortBy'] = 'price';
-        params['sortOrder'] = 'desc';
-      } else if (selectedSort.value == 'newest') {
-        params['sortBy'] = 'created_at';
-        params['sortOrder'] = 'desc';
-      }
+      final params = _productQueryParams(1, text);
 
       var response = await BasicProvider('products')
           .getRequest(queryParams: params)
@@ -495,12 +558,14 @@ class SearchsController extends GetxController
     if (selectedBrandSlug.value == slug) {
       // Toggle off
       selectedBrandSlug.value = "";
+      activeFilter.value = activeFilter.value.copyWith(brands: const []);
       if (searchTextController.text.trim().isEmpty) {
         searchMode.value = SearchMode.browse;
         return;
       }
     } else {
       selectedBrandSlug.value = slug;
+      activeFilter.value = activeFilter.value.copyWith(brands: [slug]);
     }
 
     searchMode.value = SearchMode.results;
@@ -509,37 +574,35 @@ class SearchsController extends GetxController
 
   // ── Pagination Load (Page 2+) ──
   void loadNextPage() async {
+    if (isFetchingMore.value || !hasNextPage || isSearching.value) return;
+    final token = _searchToken;
+    final requestedPage = currentPage + 1;
+    final paginationToken = ++_paginationToken;
     try {
       isFetchingMore.value = true;
-      currentPage++;
-
-      final params = ProductService.buildQueryParams(
-        page: currentPage,
-        search: searchTextController.text.trim().isEmpty
-            ? null
-            : searchTextController.text.trim(),
+      final params = _productQueryParams(
+        requestedPage,
+        searchTextController.text.trim(),
       );
-
-      if (selectedBrandSlug.value.isNotEmpty) {
-        params['brand'] = selectedBrandSlug.value;
-      }
 
       var response = await BasicProvider('products')
           .getRequest(queryParams: params)
           .catchError(handleError);
 
-      _parseAndSetProducts(response, isRefresh: false);
+      if (token != _searchToken || paginationToken != _paginationToken) return;
+      if (_parseAndSetProducts(response, isRefresh: false)) {
+        currentPage = requestedPage;
+      }
     } catch (e) {
       debugPrint('❌ loadNextPage error: $e');
-      currentPage--;
     } finally {
-      isFetchingMore.value = false;
+      if (paginationToken == _paginationToken) isFetchingMore.value = false;
     }
   }
 
   // ── Parser ──
-  void _parseAndSetProducts(dynamic response, {required bool isRefresh}) {
-    if (response == null) return;
+  bool _parseAndSetProducts(dynamic response, {required bool isRefresh}) {
+    if (response == null) return false;
 
     if (response is Map) {
       if (response.containsKey('data') && response['data'] is List) {
@@ -550,9 +613,11 @@ class SearchsController extends GetxController
           searchProduct.addAll(newItems);
         }
         hasNextPage = response['hasNextPage'] ?? false;
+        return true;
       } else {
         if (isRefresh) searchProduct.clear();
         hasNextPage = false;
+        return false;
       }
     } else if (response is List) {
       if (isRefresh) {
@@ -561,6 +626,8 @@ class SearchsController extends GetxController
         searchProduct.addAll(response);
       }
       hasNextPage = false;
+      return true;
     }
+    return false;
   }
 }

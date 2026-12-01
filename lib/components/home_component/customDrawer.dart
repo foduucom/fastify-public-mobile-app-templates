@@ -549,9 +549,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
                 if (isLoggedIn) {
                   _navigateToBottomBarPage(profileTabIndex);
                 } else {
-                  isOtpLogin
-                      ? Get.toNamed(Routes.MOBILELOGIN)
-                      : Get.toNamed(Routes.LOGIN);
+                  Get.toNamed(Routes.LOGIN);
                 }
               },
               child: Column(
@@ -738,9 +736,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
                   : ElevatedButton.icon(
                       onPressed: () {
                         Get.back();
-                        isOtpLogin
-                            ? Get.toNamed(Routes.MOBILELOGIN)
-                            : Get.toNamed(Routes.LOGIN);
+                        Get.toNamed(Routes.LOGIN);
                       },
                       icon: const Icon(Icons.login_rounded,
                           size: 18, color: Colors.white),

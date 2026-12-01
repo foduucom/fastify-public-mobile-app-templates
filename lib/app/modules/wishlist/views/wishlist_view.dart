@@ -338,8 +338,6 @@ class _WishListGridItem extends StatelessWidget {
 
     final product = controller.getProduct(index);
     final productId = controller.getProductId(index);
-    final variantSlug = controller.getVariantSlug(index);
-    final variantId = controller.getVariantId(index);
 
     final productName = ProductHelper.getProductName(product);
     final imageUrl = ProductHelper.getProductImage(product);
@@ -426,25 +424,22 @@ class _WishListGridItem extends StatelessWidget {
                 Positioned(
                   right: 5,
                   top: 5,
-                  child: InkWell(
-                    onTap: () {
-                      WishListService.to.removeFromWishlist(
-                        productId: productId,
-                        variantSlug: variantSlug,
-                        variantId: variantId,
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(15),
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: colorScheme.surface.withOpacity(0.8),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.close,
-                        size: 16,
-                        color: colorScheme.error,
+                  child: Tooltip(
+                    message: 'Remove from wishlist',
+                    child: InkWell(
+                      onTap: () => controller.removeWishlistItem(index),
+                      borderRadius: BorderRadius.circular(15),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surface.withOpacity(0.8),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.close,
+                          size: 16,
+                          color: colorScheme.error,
+                        ),
                       ),
                     ),
                   ),
@@ -583,8 +578,6 @@ class _WishListItemCard extends StatelessWidget {
 
     final product = controller.getProduct(index);
     final productId = controller.getProductId(index);
-    final variantSlug = controller.getVariantSlug(index);
-    final variantId = controller.getVariantId(index);
 
     final productName = ProductHelper.getProductName(product);
     final imageUrl = ProductHelper.getProductImage(product);
@@ -696,11 +689,7 @@ class _WishListItemCard extends StatelessWidget {
                             IconButton(
                               tooltip: 'Remove from wishlist',
                               onPressed: () =>
-                                  WishListService.to.removeFromWishlist(
-                                productId: productId,
-                                variantSlug: variantSlug,
-                                variantId: variantId,
-                              ),
+                                  controller.removeWishlistItem(index),
                               visualDensity: VisualDensity.compact,
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints.tightFor(
@@ -883,7 +872,8 @@ class _WishlistPriceText extends StatelessWidget {
         ),
         children: [
           if (discountRate.isNotEmpty) ...[
-            if (originalPrice.isNotEmpty && originalPrice != formattedPrice) ...[
+            if (originalPrice.isNotEmpty &&
+                originalPrice != formattedPrice) ...[
               const TextSpan(text: '  '),
               TextSpan(
                 text: originalPrice,

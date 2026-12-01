@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:foduu_ecommerce/app/modules/auth/auth_phone_helper.dart';
 import 'package:foduu_ecommerce/app/modules/auth/login/components/app_text.dart';
 import 'package:foduu_ecommerce/app/modules/auth/login/components/app_text_field.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
@@ -153,15 +154,28 @@ class _RegisterViewState extends State<RegisterView> {
                                                   borderRadius:
                                                       BorderRadius.circular(
                                                           8))),
-                                          onCountryChanged: (country) =>
-                                              controller.countryCode.value =
-                                                  country.dialCode,
-                                          onChanged: (phone) => controller
-                                              .countryCode
-                                              .value = phone.countryCode,
+                                          onCountryChanged: (country) {
+                                            controller.countryCode.value =
+                                                country.dialCode.replaceAll(
+                                                    RegExp(r'[^0-9]'), '');
+                                            controller.countryIsoCode.value =
+                                                country.code;
+                                          },
+                                          onChanged: (phone) {
+                                            controller.countryCode.value =
+                                                phone.countryCode.replaceAll(
+                                                    RegExp(r'[^0-9]'), '');
+                                            controller.countryIsoCode.value =
+                                                phone.countryISOCode;
+                                          },
                                           validator: (phone) => phone == null ||
-                                                  phone.number.isEmpty
-                                              ? 'Please enter your phone number'
+                                                  !AuthPhoneHelper
+                                                      .isValidCompleteNumber(
+                                                    phone.completeNumber,
+                                                    countryIsoCode:
+                                                        phone.countryISOCode,
+                                                  )
+                                              ? 'Please enter a valid phone number'
                                               : null,
                                         ),
                                       ])

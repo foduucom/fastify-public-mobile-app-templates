@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 class RazorPayPayment {
   final String keyId;
   late Razorpay _razorpay;
+  Completer<void>? _paymentResult;
 
   RazorPayPayment({required this.keyId}) {
     _razorpay = Razorpay();
@@ -18,6 +18,12 @@ class RazorPayPayment {
     required double amount,
     Map<String, dynamic>? metadata,
   }) async {
+    if (_paymentResult != null && !_paymentResult!.isCompleted) {
+      throw StateError('A Razorpay payment is already in progress.');
+    }
+    final completer = Completer<void>();
+    _paymentResult = completer;
+
     var options = {
       'key': keyId,
       'amount': (amount * 100).toInt(), // Amount in paise
@@ -37,27 +43,40 @@ class RazorPayPayment {
 
     try {
       _razorpay.open(options);
+      await completer.future.timeout(
+        const Duration(minutes: 5),
+        onTimeout: () => throw TimeoutException(
+          'Payment confirmation timed out. Check your orders before retrying.',
+        ),
+      );
     } catch (e) {
       print('Error opening Razorpay: $e');
-      throw 'Could not open Razorpay: $e';
+      rethrow;
+    } finally {
+      _paymentResult = null;
+      dispose();
     }
   }
 
   void _handlePaymentSuccess(PaymentSuccessResponse response) {
     print('Razorpay Success: ${response.paymentId}');
-    HelperFunctions()
-        .showSnackBarSuccess('Payment Successful: ${response.paymentId}');
+    final result = _paymentResult;
+    if (result != null && !result.isCompleted) result.complete();
   }
 
   void _handlePaymentError(PaymentFailureResponse response) {
     print('Razorpay Error: ${response.code} - ${response.message}');
-    HelperFunctions().showSnackBarError('Payment Failed: ${response.message}');
+    final message = response.code == Razorpay.PAYMENT_CANCELLED
+        ? 'Payment was cancelled'
+        : 'Payment failed: ${response.message ?? 'Please try again'}';
+    final result = _paymentResult;
+    if (result != null && !result.isCompleted) {
+      result.completeError(Exception(message));
+    }
   }
 
   void _handleExternalWallet(ExternalWalletResponse response) {
     print('Razorpay External Wallet: ${response.walletName}');
-    HelperFunctions()
-        .showSnackBarError('Payment Failed: ${response.walletName}');
   }
 
   void dispose() {

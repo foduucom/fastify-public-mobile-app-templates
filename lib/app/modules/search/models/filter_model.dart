@@ -62,7 +62,6 @@ class FilterModel {
     if (parentCategories.isNotEmpty) count++;
     if (specific.isNotEmpty) count++;
     if (brands.isNotEmpty) count++;
-    if (sortBy != null) count++;
     return count;
   }
 

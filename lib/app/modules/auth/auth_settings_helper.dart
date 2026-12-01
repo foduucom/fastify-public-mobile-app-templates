@@ -26,8 +26,16 @@ class AuthSettingsHelper {
   /// change is applied before the customer submits the form.
   static Future<AuthPreferenceRefreshResult> refreshFromBackend() async {
     try {
-      final response =
-          await BasicProvider('public-settings').getRequest(useCache: false);
+      dynamic response;
+      try {
+        response =
+            await BasicProvider('public-settings').getRequest(useCache: false);
+      } catch (apiError) {
+        // The storefront form remains a usable configuration source during a
+        // public-settings outage; do not hide a working sign-in form because
+        // this endpoint is temporarily unavailable.
+        print('Could not load public auth settings: $apiError');
+      }
       final settings = AppConfig.instance.applyPublicSettings(response);
       final preference = settings?['auth_preference'];
       final storefrontMode = await _readRenderedStorefrontAuth();
@@ -55,11 +63,22 @@ class AuthSettingsHelper {
         'mobile_otp': method == 'mobile_otp',
       });
       await _box.write('auth_preference', normalizedPreference);
-      final apiAllowsAuth = settings?['customer_auth_allowed'] != false &&
-          settings?['provider_ready'] != false;
+      final apiAvailabilityKnown =
+          settings?.containsKey('customer_auth_allowed') == true &&
+              settings?.containsKey('provider_ready') == true;
+      final apiAllowsAuth = apiAvailabilityKnown &&
+          _toBool(settings?['customer_auth_allowed'], false) &&
+          _toBool(settings?['provider_ready'], false);
+      final apiExplicitlyBlocksAuth =
+          (settings?.containsKey('customer_auth_allowed') == true &&
+                  !_toBool(settings?['customer_auth_allowed'], false)) ||
+              (settings?.containsKey('provider_ready') == true &&
+                  !_toBool(settings?['provider_ready'], false));
       return AuthPreferenceRefreshResult(
         authType: method,
-        available: storefrontMode?.available ?? apiAllowsAuth,
+        available: apiExplicitlyBlocksAuth
+            ? false
+            : storefrontMode?.available ?? apiAllowsAuth,
       );
     } catch (e) {
       print('Could not refresh customer auth preference: $e');

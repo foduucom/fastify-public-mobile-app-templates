@@ -68,6 +68,10 @@ class WishListService extends GetxService with BaseController {
       if (!updatedFromList) {
         await fetchWishList();
       }
+    } else if (response != null) {
+      // Some API deployments return a success message instead of the updated
+      // list. Refresh to reconcile the optimistic UI with server state.
+      await fetchWishList();
     }
     return response;
   }
@@ -92,6 +96,9 @@ class WishListService extends GetxService with BaseController {
       if (!updatedFromList) {
         await fetchWishList();
       }
+    } else if (response != null) {
+      // A message-only success response does not tell us the canonical list.
+      await fetchWishList();
     }
     return response;
   }

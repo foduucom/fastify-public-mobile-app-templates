@@ -7,12 +7,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:foduu_ecommerce/components/buttons/primary_action_button.dart';
 import 'package:foduu_ecommerce/components/commonWidgets/secondary_app_header.dart';
-import 'package:foduu_ecommerce/constants/dynamic_theme.dart';
 import '/constants/helper_functions.dart';
-import 'package:foduu_ecommerce/helpers/dialog_helper.dart';
 import 'package:foduu_ecommerce/app/modules/cart/controllers/cart_controller.dart';
 import '../controllers/checkout_controllers.dart';
-import '/constants/constants.dart';
 import '/constants/theme.dart';
 
 class CheckoutViews extends GetView<CheckOutController> {
@@ -795,27 +792,42 @@ class CheckoutViews extends GetView<CheckOutController> {
           Obx(() {
             final bool isCartEmpty = cartController.cartItems.isEmpty;
             final bool isLoggedIn = AuthDetails.loggedIn.value;
-            final String buttonText = isCartEmpty
-                ? "Cart is Empty"
-                : (isLoggedIn ? "Pay Now" : "Sign In to Place Order");
+            final bool isRefreshing = controller.isRefreshingAccountState.value;
+            final bool isProcessing = !controller.isCheckoutReady.value ||
+                controller.isCheckoutProcessing.value ||
+                controller.isCreatingOrder.value ||
+                controller.isPreparingCheckout.value ||
+                isRefreshing;
+            final String buttonText = isProcessing
+                ? (isRefreshing
+                    ? "Refreshing Account"
+                    : controller.isCheckoutReady.value
+                        ? "Processing Order"
+                        : "Loading Checkout")
+                : isCartEmpty
+                    ? "Cart is Empty"
+                    : (isLoggedIn ? "Pay Now" : "Sign In to Place Order");
             return SizedBox(
               width: width * 0.90,
               height: height * 0.075,
               child: PrimaryActionButton(
                 text: buttonText,
-                onPressed: isCartEmpty
-                    ? () {
-                        HelperFunctions().showSnackBarError(
-                            "Your cart is empty. Please add items to proceed.");
-                        Get.offAllNamed(Routes.BOTTOMBAR);
-                      }
-                    : () {
-                        if (!isLoggedIn) {
-                          controller.openLoginForCheckout();
-                        } else {
-                          controller.processOrder();
-                        }
-                      },
+                isLoading: isProcessing,
+                onPressed: isProcessing
+                    ? null
+                    : isCartEmpty
+                        ? () {
+                            HelperFunctions().showSnackBarError(
+                                "Your cart is empty. Please add items to proceed.");
+                            Get.offAllNamed(Routes.BOTTOMBAR);
+                          }
+                        : () {
+                            if (!isLoggedIn) {
+                              controller.openLoginForCheckout();
+                            } else {
+                              controller.processOrder();
+                            }
+                          },
               ),
             );
           }),

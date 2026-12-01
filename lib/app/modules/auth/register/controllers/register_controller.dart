@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/app/modules/auth/auth_settings_helper.dart';
+import 'package:foduu_ecommerce/app/modules/auth/auth_phone_helper.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:get/get.dart';
@@ -15,6 +16,7 @@ class RegisterController extends GetxController {
   late TextEditingController mobileController;
   late TextEditingController passwordController;
   final countryCode = '91'.obs;
+  final countryIsoCode = 'IN'.obs;
 
   final isLoading = false.obs;
   final isChecked = false.obs;
@@ -64,12 +66,14 @@ class RegisterController extends GetxController {
   }
 
   String? validName(String? value) {
-    if (value == null || value.trim().isEmpty) {
+    final name = value?.trim() ?? '';
+    if (name.isEmpty) {
       return 'Please enter your full name';
     }
-    if (value.trim().length < 3 ||
-        !RegExp(r'^[A-Za-z ]+$').hasMatch(value.trim())) {
-      return 'Enter a valid name (at least 3 letters)';
+    // Do not restrict customers to ASCII names. Reject numeric-only typos but
+    // allow accents, non-Latin scripts, apostrophes, and hyphens.
+    if (name.runes.length < 2 || RegExp(r'[0-9]').hasMatch(name)) {
+      return 'Enter a valid name (at least 2 characters)';
     }
     return null;
   }
@@ -134,15 +138,24 @@ class RegisterController extends GetxController {
     try {
       final email = emailController.text.trim();
       final name = nameController.text.trim();
-      final mobile = mobileController.text.replaceAll(RegExp(r'[^0-9]'), '');
       final payload = <String, dynamic>{'name': name};
+      final phone = isMobileOtpMode.value
+          ? AuthPhoneHelper.parseNationalNumber(
+              number: mobileController.text,
+              countryCode: countryCode.value,
+              countryIsoCode: countryIsoCode.value,
+            )
+          : null;
       if (isMobileOtpMode.value) {
-        if (mobile.length != 10) {
+        if (phone == null) {
           HelperFunctions()
-              .showSnackBarError('Please enter a valid 10-digit phone number');
+              .showSnackBarError('Please enter a valid phone number');
           return;
         }
-        payload.addAll({'mobile': mobile, 'country_code': countryCode.value});
+        payload.addAll({
+          'mobile': phone.number,
+          'country_code': phone.countryCode.replaceAll(RegExp(r'[^0-9]'), ''),
+        });
       } else {
         payload['email'] = email;
       }
@@ -158,20 +171,22 @@ class RegisterController extends GetxController {
         }
         if (isMobileOtpMode.value) {
           final loginResult = await registerProvider.requestLoginOtp({
-            'mobile': mobile,
-            'country_code': countryCode.value,
+            'mobile': phone!.number,
+            'country_code': phone.countryCode.replaceAll(RegExp(r'[^0-9]'), ''),
           });
           if (loginResult == null) return;
         }
         final incomingArgs = Get.arguments is Map ? Get.arguments as Map : null;
         HelperFunctions().showSnackBarSuccess(
-            'OTP sent to ${isMobileOtpMode.value ? mobile : email}');
+            'OTP sent to ${isMobileOtpMode.value ? phone!.number : email}');
         Get.toNamed(
           Routes.OTP,
           arguments: {
             'email': isMobileOtpMode.value ? '' : email,
-            'mobile': isMobileOtpMode.value ? mobile : '',
-            'country_code': isMobileOtpMode.value ? countryCode.value : '',
+            'mobile': isMobileOtpMode.value ? phone!.number : '',
+            'country_code': isMobileOtpMode.value
+                ? phone!.countryCode.replaceAll(RegExp(r'[^0-9]'), '')
+                : '',
             'name': name,
             'context': isMobileOtpMode.value ? 'login' : 'register',
             if (incomingArgs?['redirectRoute'] != null)

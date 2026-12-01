@@ -16,6 +16,7 @@ class WishlistController extends GetxController
   var scrollController = ScrollController();
   var itemQuantities = <String, int>{}.obs;
   var viewMode = 'list'.obs; // or 'grid' as default
+  final removingItemKeys = <String>{}.obs;
 
   void setViewMode(String mode) {
     viewMode.value = mode;
@@ -38,6 +39,59 @@ class WishlistController extends GetxController
 
   Future<void> onRefresh() async {
     await fetchWishlist();
+  }
+
+  Future<void> removeWishlistItem(int index) async {
+    if (index < 0 || index >= wishlistItems.length) return;
+
+    final productId = getProductId(index);
+    final variantSlug = getVariantSlug(index);
+    final variantId = getVariantId(index);
+    final key = '${productId}_${variantId ?? variantSlug}';
+    if (productId.isEmpty || removingItemKeys.contains(key)) return;
+
+    final removedItem = Map<String, dynamic>.from(wishlistItems[index]);
+    removingItemKeys.add(key);
+    wishlistItems.removeAt(index);
+
+    try {
+      final response = await WishListService.to.removeFromWishlist(
+        productId: productId,
+        variantSlug: variantSlug,
+        variantId: variantId,
+      );
+      if (response == null) {
+        _restoreWishlistItem(removedItem, index, productId, variantId);
+      }
+    } catch (e) {
+      _restoreWishlistItem(removedItem, index, productId, variantId);
+      Get.snackbar(
+        'Could not remove item',
+        'Please try again. Your saved item has been restored.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } finally {
+      removingItemKeys.remove(key);
+    }
+  }
+
+  void _restoreWishlistItem(Map<String, dynamic> item, int index,
+      String productId, String? variantId) {
+    final exists = wishlistItems.any((existing) {
+      final product = existing['product_id'] ?? existing['product'];
+      final existingProductId = product is Map
+          ? (product['_id'] ?? product['id']).toString()
+          : product?.toString();
+      final variant = existing['variant_id'] ?? existing['variant'];
+      final existingVariantId = variant is Map
+          ? (variant['_id'] ?? variant['id']).toString()
+          : variant?.toString();
+      return existingProductId == productId &&
+          (variantId == null || existingVariantId == variantId);
+    });
+    if (!exists) {
+      wishlistItems.insert(index.clamp(0, wishlistItems.length).toInt(), item);
+    }
   }
 
   Map<String, dynamic> getProduct(int index) {

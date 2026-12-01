@@ -40,6 +40,16 @@ class OrderdetailView extends GetView<OrderdetailController> {
             );
           }),
           elevation: 0.0,
+          actions: [
+            Obx(() => IconButton(
+                  tooltip: 'Refresh order status',
+                  onPressed: controller.isLoading.value ||
+                          controller.id.value == '0'
+                      ? null
+                      : controller.fetchOrderDetail,
+                  icon: const Icon(Icons.refresh),
+                )),
+          ],
         ),
         body: Obx(() {
           if (controller.isLoading.value && controller.item.isEmpty) {
@@ -52,7 +62,44 @@ class OrderdetailView extends GetView<OrderdetailController> {
               : controller.item;
 
           if (orderData == null || (orderData is Map && orderData.isEmpty)) {
-            return const Center(child: Text('Order not found'));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      controller.fetchFailed.value
+                          ? Icons.cloud_off_outlined
+                          : Icons.receipt_long_outlined,
+                      size: 48,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      controller.fetchFailed.value
+                          ? 'Order details could not be loaded'
+                          : 'Order not found',
+                      textAlign: TextAlign.center,
+                      style: textTheme.titleMedium,
+                    ),
+                    if (controller.fetchFailed.value) ...[
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Check your connection and retry. The order reference is unchanged.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: controller.fetchOrderDetail,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Retry'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
           }
 
           final currentStage = controller.getCurrentStage();
@@ -84,14 +131,51 @@ class OrderdetailView extends GetView<OrderdetailController> {
               .trim() ?? '';
           final String orderStatusLabel = rawStatus.isNotEmpty
               ? rawStatus
-              : (isPaid ? 'COMPLETE' : 'IN PROGRESS');
+              : 'Status unavailable';
+          final bool trackingAvailable = currentStage > 0;
+          final normalizedOrderStatus = orderStatusLabel.toLowerCase();
           final bool isCompletedOrder =
-              orderStatusLabel.toLowerCase().contains('complete') ||
-              orderStatusLabel.toLowerCase().contains('delivered');
+              normalizedOrderStatus.contains('delivered') ||
+              normalizedOrderStatus == 'complete' ||
+              normalizedOrderStatus == 'completed';
+          final statusColor = !trackingAvailable
+              ? colorScheme.onSurfaceVariant
+              : isCompletedOrder
+                  ? context.semanticColors.success
+                  : colorScheme.primary;
 
           return ListView(
             children: [
               const SizedBox(height: 8),
+              if (controller.fetchFailed.value)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 20, vertical: 8),
+                  child: Material(
+                    color: colorScheme.errorContainer.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.info_outline),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'Could not refresh this order. Showing the last available details.',
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: controller.isLoading.value
+                                ? null
+                                : controller.fetchOrderDetail,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
 
               // ── Order Header Summary (Parent Website Standard) ──
               Padding(
@@ -172,18 +256,10 @@ class OrderdetailView extends GetView<OrderdetailController> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 3),
                             decoration: BoxDecoration(
-                              color: isCompletedOrder
-                                  ? context.semanticColors.success
-                                      .withValues(alpha: 0.14)
-                                  : colorScheme.primaryContainer
-                                      .withValues(alpha: 0.5),
+                              color: statusColor.withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                color: isCompletedOrder
-                                    ? context.semanticColors.success
-                                        .withValues(alpha: 0.45)
-                                    : colorScheme.primary
-                                        .withValues(alpha: 0.3),
+                                color: statusColor.withValues(alpha: 0.45),
                               ),
                             ),
                             child: Text(
@@ -191,9 +267,7 @@ class OrderdetailView extends GetView<OrderdetailController> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: isCompletedOrder
-                                    ? context.semanticColors.success
-                                    : colorScheme.primary,
+                                color: statusColor,
                                 fontFamily: 'lato',
                               ),
                             ),
@@ -211,7 +285,8 @@ class OrderdetailView extends GetView<OrderdetailController> {
                               ),
                             ),
                             child: Text(
-                              (orderData['payment_method'] ?? 'COD')
+                              (orderData['payment_method'] ??
+                                      'Payment method unavailable')
                                   .toString()
                                   .toUpperCase(),
                               style: TextStyle(
@@ -255,18 +330,21 @@ class OrderdetailView extends GetView<OrderdetailController> {
                             ),
                           ),
                           Text(
-                            isCompletedOrder ? 'Complete' : 'In Progress',
+                            !trackingAvailable
+                                ? 'Unavailable'
+                                : isCompletedOrder
+                                    ? 'Complete'
+                                    : 'In Progress',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: isCompletedOrder
-                                  ? context.semanticColors.success
-                                  : colorScheme.primary,
+                              color: statusColor,
                               fontFamily: 'lato',
                             ),
                           ),
                         ],
                       ),
+                      if (trackingAvailable) ...[
                       const SizedBox(height: 16),
                       // Horizontal milestone steps
                       Row(
@@ -349,6 +427,15 @@ class OrderdetailView extends GetView<OrderdetailController> {
                           ),
                         ],
                       ),
+                      ] else ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          'Tracking updates are not available for this order yet.',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

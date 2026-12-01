@@ -1,16 +1,18 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import '/app/controllers/api_exception_handle_controller.dart';
 import '/app/data/basic_provider.dart';
 import '/constants/helper_functions.dart';
 import 'package:get/get.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 class OrderdetailController extends GetxController with BaseController {
   var item = {}.obs;
   final id = '0'.obs;
   var isLoading = false.obs;
+  final fetchFailed = false.obs;
   var downloading = false.obs;
 
   final List<String> stages = [
@@ -41,24 +43,30 @@ class OrderdetailController extends GetxController with BaseController {
   }
 
   Future<void> fetchOrderDetail() async {
+    if (isLoading.value) return;
     try {
       isLoading.value = true;
+      fetchFailed.value = false;
       var response = await BasicProvider("order/$id")
           .getRequest(useCache: false)
           .catchError(handleError);
 
       printInfo(info: 'OrderDetail response: $response');
-      if (response == null) return;
+      if (response is! Map || response.isEmpty) {
+        fetchFailed.value = true;
+        return;
+      }
 
       item.value = response;
     } catch (e) {
       print('Error in OrderDetail: $e');
+      fetchFailed.value = true;
     } finally {
       isLoading.value = false;
     }
   }
 
-  /// Returns the current stage index (1-based) based on order status.
+  /// Returns the current fulfillment stage (1-based), or 0 when unknown.
   int getCurrentStage() {
     final orderData =
         item.containsKey('data') && item['data'] is Map ? item['data'] : item;
@@ -68,68 +76,76 @@ class OrderdetailController extends GetxController with BaseController {
             ?.toString()
             .toLowerCase() ??
         '';
-    if (status.contains('delivered') || status.contains('complete')) return 5;
+    if (status.contains('cancel') ||
+        status.contains('refund') ||
+        status.contains('return')) return 0;
+    if (status.contains('delivered') ||
+        status == 'complete' ||
+        status == 'completed') return 5;
     if (status.contains('out for delivery') ||
         status.contains('out_for_delivery')) return 4;
     if (status.contains('shipped')) return 3;
     if (status.contains('processing')) return 2;
-    return 1; // Order Placed
+    if (status.contains('placed') ||
+        status.contains('created') ||
+        status.contains('received') ||
+        status.contains('confirmed')) return 1;
+    return 0;
   }
 
   Future<void> downloadAndSavePDF(String id) async {
     final orderData =
         item.containsKey('data') && item['data'] is Map ? item['data'] : item;
     final paymentMethod =
-        (orderData['payment_method'] ?? '').toString().toLowerCase();
+        (orderData['payment_method'] ?? '').toString().trim().toLowerCase();
     final paymentStatus =
-        (orderData['payment_status'] ?? '').toString().toLowerCase();
-    if (paymentMethod == 'cod' && paymentStatus != 'paid') {
+        (orderData['payment_status'] ?? '').toString().trim().toLowerCase();
+    if (['cod', 'cash'].contains(paymentMethod) &&
+        !['paid', 'success', 'completed'].contains(paymentStatus)) {
       HelperFunctions().showSnackBarError(
           'Invoice will be available after payment is completed on delivery.');
       return;
     }
-    if (await Permission.storage.request().isGranted) {
-      try {
-        downloading.value = true;
+    if (id.trim().isEmpty) {
+      HelperFunctions().showSnackBarError('Order reference is unavailable.');
+      return;
+    }
 
-        final PermissionStatus permissionStatus =
-            await Permission.storage.request();
-        if (permissionStatus != PermissionStatus.granted) {
-          // Handle permission denied
-          return;
-        }
-        final url =
-            'http://mern.foduu.com:3016/api/public/orders/exporttopdf/$id';
-        final response = await Dio().get<List<int>>(
-          url,
-          options: Options(responseType: ResponseType.bytes),
-        );
-
-        final Uint8List bytes = Uint8List.fromList(response.data!);
-        final String filePath = '/storage/emulated/0/Download/invoice_$id.pdf';
-
-        // await File(filePath).writeAsBytes(bytes);
-
-        // print(response.data);
-
-        // Use this for iOS
-        // File(filePath).writeAsBytesSync(response.data);
-        var file = File(filePath).openSync(mode: FileMode.write);
-        file.writeFromSync(bytes);
-        // final file = File(fielPath);
-        // await file.writeAsBytes(response.data ,
-        //     flush: false, mode: FileMode.writeOnly);
-        // await file.close();
-        downloading.value = false;
-        HelperFunctions()
-            .showSnackBarSuccess('Invoice downloaded and saved successfully');
-      } catch (e) {
-        print('error inn pdf downoad ${e}');
-        downloading.value = false;
-        HelperFunctions().showSnackBarError('Failed to download Invoice');
+    try {
+      downloading.value = true;
+      final provider = BasicProvider(
+        'public/orders/exporttopdf/${Uri.encodeComponent(id)}',
+      );
+      final response = await Dio().get<List<int>>(
+        provider.fetchUrl(),
+        options: Options(
+          responseType: ResponseType.bytes,
+          headers: provider.headerType(),
+        ),
+      );
+      final responseBytes = response.data;
+      if (responseBytes == null || responseBytes.isEmpty) {
+        throw StateError('The invoice response was empty.');
       }
-    } else {
-      print('permission denied');
+
+      final directory = await getApplicationDocumentsDirectory();
+      final safeId = id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      final file = File('${directory.path}/invoice_$safeId.pdf');
+      await file.writeAsBytes(Uint8List.fromList(responseBytes), flush: true);
+
+      final openResult = await OpenFilex.open(file.path);
+      if (openResult.type == ResultType.done) {
+        HelperFunctions().showSnackBarSuccess('Invoice downloaded and opened.');
+      } else {
+        HelperFunctions().showSnackBarSuccess(
+          'Invoice saved in app storage. ${openResult.message}',
+        );
+      }
+    } catch (e) {
+      print('Invoice download failed: $e');
+      HelperFunctions().showSnackBarError('Failed to download Invoice');
+    } finally {
+      downloading.value = false;
     }
   }
 

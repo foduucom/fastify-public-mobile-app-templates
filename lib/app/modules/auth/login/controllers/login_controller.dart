@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
 import 'package:foduu_ecommerce/app/modules/auth/auth_settings_helper.dart';
+import 'package:foduu_ecommerce/app/modules/auth/auth_phone_helper.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
+import 'package:foduu_ecommerce/core/services/cartServcie.dart';
+import 'package:foduu_ecommerce/core/services/wishlistService.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
@@ -19,6 +22,7 @@ class LoginController extends GetxController with BaseController {
   late TextEditingController mobileController;
   var email = "";
   var countryCode = "91".obs;
+  var countryIsoCode = "IN".obs;
 
   final box = GetStorage();
   final LoginProvider loginProvider = LoginProvider();
@@ -148,21 +152,26 @@ class LoginController extends GetxController with BaseController {
     try {
       // Prepare login form data
       Map<String, dynamic> form = {};
+      var normalizedMobile = '';
+      var normalizedCountryCode = '';
 
       if (isMobile) {
-        var mobile = mobileController.text.trim();
-        // Remove non-digits
-        mobile = mobile.replaceAll(RegExp(r'[^0-9]'), '');
-        if (mobile.length > 10) mobile = mobile.substring(mobile.length - 10);
-
-        if (mobile.length != 10) {
+        final phone = AuthPhoneHelper.parseNationalNumber(
+          number: mobileController.text,
+          countryCode: countryCode.value,
+          countryIsoCode: countryIsoCode.value,
+        );
+        if (phone == null) {
           HelperFunctions()
-              .showSnackBarError('Please enter a valid 10-digit phone number');
+              .showSnackBarError('Please enter a valid phone number');
           return;
         }
 
-        form['mobile'] = mobile;
-        form['country_code'] = countryCode.value.replaceAll('+', '');
+        normalizedMobile = phone.number;
+        normalizedCountryCode =
+            phone.countryCode.replaceAll(RegExp(r'[^0-9]'), '');
+        form['mobile'] = normalizedMobile;
+        form['country_code'] = normalizedCountryCode;
       } else {
         form['email'] = emailController.text.trim();
         if (form['email'].isEmpty || !GetUtils.isEmail(form['email'])) {
@@ -207,8 +216,8 @@ class LoginController extends GetxController with BaseController {
         // Navigate to OTP verification screen
         Get.toNamed(Routes.OTP, arguments: {
           'email': isMobile ? '' : emailController.text.trim(),
-          'mobile': isMobile ? mobileController.text.trim() : '',
-          'country_code': isMobile ? countryCode.value.replaceAll('+', '') : '',
+          'mobile': isMobile ? normalizedMobile : '',
+          'country_code': isMobile ? normalizedCountryCode : '',
           'from_login': true,
           'context': 'login', // Explicitly set context
           if (redirectRoute != null) 'redirectRoute': redirectRoute,
@@ -250,8 +259,9 @@ class LoginController extends GetxController with BaseController {
   @override
   void onClose() {
     _authListener?.call();
-    // emailController.dispose();
-    // passwordController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    mobileController.dispose();
     super.onClose();
   }
 
@@ -280,35 +290,38 @@ class LoginController extends GetxController with BaseController {
       final statusCode = response['statusCode'];
 
       if (statusCode == 200 || statusCode == 201) {
-        // Use AuthDetails to save the response properly
-        //AuthDetails.saveLoginResponse(responseBody);
-
-        // Extract message for snackbar
-        String successMessage = 'Login successful!';
-        if (responseBody is Map && responseBody['data'] is String) {
-          successMessage = responseBody['data'];
-        } else if (responseBody is Map && responseBody['message'] is String) {
-          successMessage = responseBody['message'];
+        AuthDetails.saveLoginResponse(responseBody);
+        if (!AuthDetails.isUserLogin() ||
+            !_responseContainsToken(responseBody)) {
+          box.write('isLogin', false);
+          box.remove('token');
+          box.remove('tokenExpiry');
+          box.remove('userData');
+          final message = responseBody is Map
+              ? (responseBody['message'] ?? responseBody['msg'])?.toString()
+              : null;
+          HelperFunctions().showSnackBarError(
+            message?.isNotEmpty == true
+                ? message!
+                : 'The server did not return a sign-in session. Please try again.',
+          );
+          return;
         }
 
-        HelperFunctions().showSnackBarSuccess(successMessage);
-
-        // Fetch profile data from server since login body might be empty
-        // Create an instance of AuthDetails first
         await AuthDetails().updateUserDetailsFromServer();
+        try {
+          await CartService.to.syncLocalCartToServer();
+          await CartService.to.fetchCart(useCache: false);
+          if (Get.isRegistered<WishListService>()) {
+            await WishListService.to.fetchWishList();
+          }
+        } catch (e) {
+          debugPrint('Account data refresh after password sign-in failed: $e');
+        }
 
-        // Clear password for security
         passwordController.clear();
-
-        // Navigate to OTP verification screen
-        Get.toNamed(Routes.OTP, arguments: {
-          'email': emailController.text.trim(),
-          'mobile': '',
-          'country_code': '',
-          'context': 'login',
-          if (redirectRoute != null) 'redirectRoute': redirectRoute,
-          if (redirectArgs != null) 'redirectArgs': redirectArgs,
-        });
+        HelperFunctions().showSnackBarSuccess('Login successful!');
+        _navigateAfterLogin();
       } else {
         // Handle error responses
         String errorMsg = 'Login failed. Please check your credentials.';
@@ -328,5 +341,35 @@ class LoginController extends GetxController with BaseController {
       print('Stack trace: $stackTrace');
       HelperFunctions().showSnackBarError('An error occurred during login: $e');
     }
+  }
+
+  bool _responseContainsToken(dynamic response) {
+    if (response is! Map) return false;
+    final data = response['data'];
+    dynamic token =
+        data is Map ? (data['token'] ?? data['access_token']) : null;
+    token ??= response['token'] ?? response['access_token'];
+    if (token is Map) {
+      token = token['value'] ?? token['access_token'] ?? token['token'];
+    }
+    return token != null && token.toString().isNotEmpty;
+  }
+
+  void _navigateAfterLogin() {
+    final target = redirectRoute;
+    if (target != null && target.isNotEmpty) {
+      Get.until((route) {
+        final name = route.settings.name;
+        return name != Routes.OTP &&
+            name != Routes.LOGIN &&
+            name != Routes.MOBILELOGIN &&
+            name != Routes.REGISTER;
+      });
+      if (Get.currentRoute != target) {
+        Get.toNamed(target, arguments: redirectArgs);
+      }
+      return;
+    }
+    Get.offAllNamed(Routes.BOTTOMBAR);
   }
 }

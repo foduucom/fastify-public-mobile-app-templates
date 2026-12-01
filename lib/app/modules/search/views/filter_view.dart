@@ -6,14 +6,16 @@ import '../models/filter_model.dart';
 /// Opens the filter bottom sheet and returns the applied [FilterModel],
 /// or `null` if dismissed without applying.
 Future<FilterModel?> showFilterBottomSheet(
-  BuildContext context,
-  FilterModel currentFilter,
-) {
+    BuildContext context, FilterModel currentFilter,
+    {List<dynamic> availableBrands = const []}) {
   return showModalBottomSheet<FilterModel>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _FilterSheet(initial: currentFilter),
+    builder: (_) => _FilterSheet(
+      initial: currentFilter,
+      availableBrands: availableBrands,
+    ),
   );
 }
 
@@ -36,7 +38,8 @@ const _sortOptions = [
 // ── Filter Sheet ────────────────────────────────────────────────────────────
 class _FilterSheet extends StatefulWidget {
   final FilterModel initial;
-  const _FilterSheet({required this.initial});
+  final List<dynamic> availableBrands;
+  const _FilterSheet({required this.initial, required this.availableBrands});
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
@@ -58,7 +61,7 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   // Price bounds
   static const double _priceMin = 0;
-  static const double _priceMax = 10000;
+  double _priceMax = 10000;
 
   @override
   void initState() {
@@ -69,6 +72,11 @@ class _FilterSheetState extends State<_FilterSheet> {
   void _initFromModel(FilterModel m) {
     final hasPrice = m.minPrice != null || m.maxPrice != null;
     _priceRangeActive = hasPrice;
+    _priceMax = ((m.maxPrice ?? 10000) > (m.minPrice ?? 0)
+            ? (m.maxPrice ?? 10000)
+            : (m.minPrice ?? 10000))
+        .clamp(10000, double.infinity)
+        .toDouble();
     _priceRange = RangeValues(
       m.minPrice ?? _priceMin,
       m.maxPrice ?? _priceMax,
@@ -96,7 +104,8 @@ class _FilterSheetState extends State<_FilterSheet> {
       minPrice: _priceRangeActive && _priceRange.start > _priceMin
           ? _priceRange.start
           : null,
-      maxPrice: _priceRangeActive && _priceRange.end < _priceMax
+      maxPrice: _priceRangeActive &&
+              (_priceRange.end < _priceMax || _priceMax > 10000)
           ? _priceRange.end
           : null,
       featured: _featured,
@@ -169,14 +178,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                     colorScheme,
                     textTheme,
                   ),
-                  _buildListSection(
-                    'Brands',
-                    _brands,
-                    [],
-                    (updated) => setState(() => _brands = updated),
-                    colorScheme,
-                    textTheme,
-                  ),
+                  _buildAvailableBrandSection(colorScheme, textTheme),
                   const SizedBox(height: 16),
                 ],
               ),
@@ -233,8 +235,7 @@ class _FilterSheetState extends State<_FilterSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Sort By',
-            style: textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w600)),
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -307,8 +308,8 @@ class _FilterSheetState extends State<_FilterSheet> {
                   value: _priceRange.start,
                   onChanged: (v) {
                     if (v >= _priceMin && v <= _priceRange.end) {
-                      setState(() =>
-                          _priceRange = RangeValues(v, _priceRange.end));
+                      setState(
+                          () => _priceRange = RangeValues(v, _priceRange.end));
                     }
                   },
                 ),
@@ -321,9 +322,11 @@ class _FilterSheetState extends State<_FilterSheet> {
                   label: 'Max',
                   value: _priceRange.end,
                   onChanged: (v) {
-                    if (v >= _priceRange.start && v <= _priceMax) {
-                      setState(() =>
-                          _priceRange = RangeValues(_priceRange.start, v));
+                    if (v >= _priceRange.start) {
+                      setState(() {
+                        if (v > _priceMax) _priceMax = v;
+                        _priceRange = RangeValues(_priceRange.start, v);
+                      });
                     }
                   },
                 ),
@@ -335,14 +338,57 @@ class _FilterSheetState extends State<_FilterSheet> {
     );
   }
 
+  Widget _buildAvailableBrandSection(
+      ColorScheme colorScheme, TextTheme textTheme) {
+    final options = <String, String>{};
+    for (final brand in widget.availableBrands) {
+      if (brand is! Map) continue;
+      final slug = (brand['slug'] ?? brand['_id'] ?? brand['id'] ?? '')
+          .toString()
+          .trim();
+      final name = (brand['name'] ?? brand['title'] ?? '').toString().trim();
+      if (slug.isNotEmpty && name.isNotEmpty) options[slug] = name;
+    }
+    if (options.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Brands',
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: options.entries.map((entry) {
+            final selected = _brands.contains(entry.key);
+            return FilterChip(
+              label: Text(entry.value),
+              selected: selected,
+              onSelected: (enabled) => setState(() {
+                if (enabled) {
+                  if (!_brands.contains(entry.key)) _brands.add(entry.key);
+                } else {
+                  _brands.remove(entry.key);
+                }
+              }),
+              selectedColor: colorScheme.primary.withOpacity(0.15),
+              checkmarkColor: colorScheme.primary,
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
   // ── Product Flags Section ─────────────────────────────────────────────────
   Widget _buildFlagsSection(ColorScheme colorScheme, TextTheme textTheme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Product Type',
-            style:
-                textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         _flagTile('Featured', _featured, (v) => setState(() => _featured = v),
             Icons.star, Colors.amber.shade700, colorScheme),
@@ -394,8 +440,7 @@ class _FilterSheetState extends State<_FilterSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(title,
-            style:
-                textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -413,10 +458,8 @@ class _FilterSheetState extends State<_FilterSheet> {
               selectedColor: colorScheme.primary.withOpacity(0.15),
               checkmarkColor: colorScheme.primary,
               labelStyle: TextStyle(
-                color:
-                    isSelected ? colorScheme.primary : colorScheme.onSurface,
-                fontWeight:
-                    isSelected ? FontWeight.w600 : FontWeight.normal,
+                color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
@@ -522,13 +565,11 @@ class _PriceField extends StatelessWidget {
               const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide:
-                BorderSide(color: colorScheme.outline.withOpacity(0.3)),
+            borderSide: BorderSide(color: colorScheme.outline.withOpacity(0.3)),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide:
-                BorderSide(color: colorScheme.outline.withOpacity(0.3)),
+            borderSide: BorderSide(color: colorScheme.outline.withOpacity(0.3)),
           ),
         ),
         onChanged: (text) {

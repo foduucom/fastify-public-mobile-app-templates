@@ -57,7 +57,16 @@ class SupportTicketView extends GetView<SupportTicketController> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                    child: _EmptyState(colorScheme: colorScheme, textTheme: textTheme),
+                    child: controller.loadFailed.value
+                        ? _TicketLoadError(
+                            colorScheme: colorScheme,
+                            textTheme: textTheme,
+                            onRetry: controller.getSupportTickets,
+                          )
+                        : _EmptyState(
+                            colorScheme: colorScheme,
+                            textTheme: textTheme,
+                          ),
                   ),
                 ),
               );
@@ -65,10 +74,22 @@ class SupportTicketView extends GetView<SupportTicketController> {
 
             return ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-              itemCount: controller.supportTickets.length,
+              itemCount: controller.supportTickets.length +
+                  (controller.loadFailed.value ? 1 : 0),
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
-                final ticket = controller.supportTickets[index];
+                if (controller.loadFailed.value && index == 0) {
+                  return _TicketRefreshWarning(
+                    colorScheme: colorScheme,
+                    onRetry: controller.getSupportTickets,
+                  );
+                }
+                final ticket = controller.supportTickets[index -
+                    (controller.loadFailed.value ? 1 : 0)];
+                final ticketId =
+                    (ticket['id'] ?? ticket['_id'] ?? '').toString();
+                final ticketStatus =
+                    (ticket['status'] ?? '').toString().toLowerCase();
                 return _TicketCard(
                   ticket: ticket,
                   colorScheme: colorScheme,
@@ -77,9 +98,12 @@ class SupportTicketView extends GetView<SupportTicketController> {
                     final id = ticket['id'] ?? ticket['_id'] ?? ticket['ticket_number'];
                     Get.toNamed(Routes.SUPPORT_TICKET_DETAILS, arguments: {'id': id});
                   },
-                  onClose: (ticket['status'] ?? '').toString().toLowerCase() == 'closed'
+                  onClose: ['closed', 'resolved'].contains(ticketStatus) ||
+                          ticket['can_reply'] == false ||
+                          ticketId.isEmpty ||
+                          controller.closingTicketIds.contains(ticketId)
                       ? null
-                      : () => _confirmCloseTicket(context, colorScheme, ticket, index),
+                      : () => _confirmCloseTicket(context, colorScheme, ticket),
                 );
               },
             );
@@ -90,7 +114,7 @@ class SupportTicketView extends GetView<SupportTicketController> {
   }
 
   void _confirmCloseTicket(
-      BuildContext context, ColorScheme colorScheme, dynamic ticket, int index) {
+      BuildContext context, ColorScheme colorScheme, dynamic ticket) {
     Get.dialog(
       AlertDialog(
         backgroundColor: colorScheme.surface,
@@ -107,8 +131,8 @@ class SupportTicketView extends GetView<SupportTicketController> {
           TextButton(
             onPressed: () {
               Get.back();
-              final id = (ticket['id'] ?? ticket['_id']).toString();
-              controller.closeSupportTicket(id, index);
+              final id = (ticket['id'] ?? ticket['_id'] ?? '').toString();
+              controller.closeSupportTicket(id);
             },
             child: Text('Close Ticket', style: TextStyle(color: colorScheme.error)),
           ),
@@ -269,6 +293,66 @@ class SupportTicketView extends GetView<SupportTicketController> {
   }
 
   static Color _priorityColor(String priority) => SupportTicketStatus.priorityColor(priority);
+}
+
+class _TicketLoadError extends StatelessWidget {
+  const _TicketLoadError({
+    required this.colorScheme,
+    required this.textTheme,
+    required this.onRetry,
+  });
+
+  final ColorScheme colorScheme;
+  final TextTheme textTheme;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.cloud_off_outlined,
+              size: 48, color: colorScheme.onSurfaceVariant),
+          const SizedBox(height: 12),
+          Text('Support tickets could not be loaded',
+              style: textTheme.titleMedium, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          Text('Check your connection and try again.',
+              style: textTheme.bodyMedium
+                  ?.copyWith(color: colorScheme.onSurfaceVariant),
+              textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Try again'),
+          ),
+        ],
+      );
+}
+
+class _TicketRefreshWarning extends StatelessWidget {
+  const _TicketRefreshWarning(
+      {required this.colorScheme, required this.onRetry});
+
+  final ColorScheme colorScheme;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: colorScheme.errorContainer.withValues(alpha: 0.3),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.info_outline, size: 18),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Refresh failed; showing saved tickets.')),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
+      );
 }
 
 class _TicketCard extends StatelessWidget {

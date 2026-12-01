@@ -22,6 +22,7 @@ import 'package:foduu_ecommerce/constants/firebase_notification.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
 import 'package:foduu_ecommerce/services/local_storage_notification_service.dart';
 import 'package:foduu_ecommerce/services/notification_sync_service.dart';
+import 'package:foduu_ecommerce/services/recently_viewed_service.dart';
 import 'package:foduu_ecommerce/services/payment_service.dart';
 import 'firebase_options.dart';
 import 'package:foduu_ecommerce/components/resilience/reconnecting_banner.dart';
@@ -39,6 +40,7 @@ Future<void> main() async {
 
   Get.put(LocalStorageNotificationService());
   Get.put(NotificationSyncService());
+  Get.put(RecentlyViewedService());
   Get.put(CartService());
   Get.put(PaymentService()); // Initialize PaymentService
   Get.put(WishListService());

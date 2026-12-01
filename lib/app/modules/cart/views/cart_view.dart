@@ -1,4 +1,3 @@
-import 'package:foduu_ecommerce/components/cart_auth_bottom_sheet.dart';
 import 'package:foduu_ecommerce/components/resilience/friendly_error_state.dart';
 import 'package:foduu_ecommerce/core/services/cartServcie.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -39,6 +38,17 @@ class CartView extends GetView<CartController> {
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
           child: Column(
             children: [
+              Obx(() {
+                CartService.to.pendingGuestCartRevision.value;
+                final pending = AuthDetails.isUserLogin()
+                    ? CartService.to.pendingGuestCartItems
+                    : const <Map<String, dynamic>>[];
+                if (pending.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _buildPendingGuestCartBanner(context, pending.length),
+                );
+              }),
               Expanded(
                 child: Obx(() {
                   if (controller.isLoading.value) {
@@ -827,6 +837,10 @@ class CartView extends GetView<CartController> {
                 child: ElevatedButton(
                   onPressed: () {
                     if (AuthDetails.isUserLogin()) {
+                      if (CartService.to.pendingGuestCartCount > 0) {
+                        _showPendingGuestCartReview(context);
+                        return;
+                      }
                       Get.toNamed(Routes.ADDRESS_LIST);
                     } else {
                       // Parity with parent website (foduu-electro.foduu.store):
@@ -918,6 +932,85 @@ class CartView extends GetView<CartController> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildPendingGuestCartBanner(BuildContext context, int count) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colorScheme.tertiaryContainer.withOpacity(0.55),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colorScheme.tertiary.withOpacity(0.25)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.sync_problem_outlined, color: colorScheme.tertiary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '$count saved guest-cart ${count == 1 ? 'line needs' : 'lines need'} review before checkout.',
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onTertiaryContainer,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => _showPendingGuestCartReview(context),
+            child: const Text('Review'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPendingGuestCartReview(BuildContext context) {
+    final pending = CartService.to.pendingGuestCartItems;
+    if (pending.isEmpty) return;
+    Get.dialog(
+      AlertDialog(
+        title: const Text('Review guest cart items'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: pending.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final item = pending[index];
+              final productData = item['product'] ?? item['product_id'];
+              final product =
+                  productData is Map ? productData : const <dynamic, dynamic>{};
+              final name = (item['name'] ??
+                      product['name'] ??
+                      item['product_name'] ??
+                      'Product details unavailable')
+                  .toString();
+              final quantity = item['quantity'] ?? 1;
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Text('Saved on this device · Qty $quantity'),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: Get.back, child: const Text('Keep saved')),
+          TextButton(
+            onPressed: () {
+              Get.back();
+              CartService.to.discardPendingGuestCartItems();
+              Get.snackbar('Guest items removed',
+                  'Only the items confirmed in your account cart can be checked out.');
+            },
+            style: TextButton.styleFrom(foregroundColor: colorScheme.error),
+            child: const Text('Remove saved items'),
+          ),
+        ],
+      ),
+      barrierDismissible: false,
     );
   }
 

@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 class OrdersController extends GetxController with BaseController {
   var isLoading = false.obs;
+  final loadFailed = false.obs;
   var orderList = List<dynamic>.empty().obs;
   var currentPage = 1.obs;
   var maxPage = 1.obs;
@@ -19,30 +20,35 @@ class OrdersController extends GetxController with BaseController {
   }
 
   Future<void> Orders() async {
+    if (isLoading.value) return;
     try {
       isLoading.value = true;
+      loadFailed.value = false;
       var response =
           await BasicProvider("order").getRequest().catchError(handleError);
 
-      if (response != null) {
-        if (response is List) {
-          orderList.addAll(response);
-        } else if (response is Map) {
-          if (response["docs"] is Iterable) {
-            orderList.addAll(response["docs"]);
-          } else if (response["data"] is Iterable) {
-            orderList.addAll(response["data"]);
-          } else if (response["data"] is Map &&
-              response["data"]["docs"] is Iterable) {
-            orderList.addAll(response["data"]["docs"]);
-          }
-          // if (response["last_page"] != null) {
-          //   maxPage.value = response["last_page"];
-          // }
+      List<dynamic>? loadedOrders;
+      if (response is List) {
+        loadedOrders = List<dynamic>.from(response);
+      } else if (response is Map) {
+        if (response["docs"] is Iterable) {
+          loadedOrders = List<dynamic>.from(response["docs"]);
+        } else if (response["data"] is Iterable) {
+          loadedOrders = List<dynamic>.from(response["data"]);
+        } else if (response["data"] is Map &&
+            response["data"]["docs"] is Iterable) {
+          loadedOrders = List<dynamic>.from(response["data"]["docs"]);
         }
+      }
+
+      if (loadedOrders == null) {
+        loadFailed.value = true;
+      } else {
+        orderList.assignAll(loadedOrders);
       }
     } catch (e) {
       debugPrint('Orders error: $e');
+      loadFailed.value = true;
     } finally {
       isLoading.value = false;
     }
@@ -60,10 +66,9 @@ class OrdersController extends GetxController with BaseController {
   //   });
   // }
 
-  void onRefresh() async {
+  Future<void> onRefresh() async {
     currentPage.value = 1;
     maxPage.value = 1;
-    orderList.clear();
     await Orders();
   }
 

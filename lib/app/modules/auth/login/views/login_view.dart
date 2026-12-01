@@ -1,6 +1,7 @@
 // ignore_for_file: prefer_const_constructors
 
 import 'package:flutter/material.dart';
+import 'package:foduu_ecommerce/app/modules/auth/auth_phone_helper.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/app/modules/auth/login/components/app_social_button.dart';
 import 'package:foduu_ecommerce/app/modules/auth/login/components/app_password_field.dart';
@@ -8,7 +9,6 @@ import 'package:foduu_ecommerce/app/modules/auth/login/components/app_text.dart'
 import 'package:foduu_ecommerce/app/modules/auth/login/components/app_text_field.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:foduu_ecommerce/components/buttons/primary_action_button.dart';
-import 'package:foduu_ecommerce/constants/dynamic_theme.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:get/get.dart';
 import '../controllers/login_controller.dart';
@@ -189,17 +189,28 @@ class _LoginViewState extends State<LoginView> {
                                     initialCountryCode: 'IN',
                                     languageCode: "en",
                                     onChanged: (phone) {
-                                      controller.countryCode.value =
-                                          phone.countryCode;
+                                      controller.countryCode.value = phone
+                                          .countryCode
+                                          .replaceAll(RegExp(r'[^0-9]'), '');
+                                      controller.countryIsoCode.value =
+                                          phone.countryISOCode;
                                     },
                                     onCountryChanged: (country) {
-                                      controller.countryCode.value =
-                                          country.dialCode;
+                                      controller.countryCode.value = country
+                                          .dialCode
+                                          .replaceAll(RegExp(r'[^0-9]'), '');
+                                      controller.countryIsoCode.value =
+                                          country.code;
                                     },
                                     validator: (value) {
                                       if (value == null ||
-                                          value.number.isEmpty) {
-                                        return 'Please enter your Phone No';
+                                          !AuthPhoneHelper
+                                              .isValidCompleteNumber(
+                                            value.completeNumber,
+                                            countryIsoCode:
+                                                value.countryISOCode,
+                                          )) {
+                                        return 'Please enter a valid phone number';
                                       }
                                       return null;
                                     },

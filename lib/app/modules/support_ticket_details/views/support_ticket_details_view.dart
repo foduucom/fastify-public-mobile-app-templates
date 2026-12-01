@@ -1,14 +1,10 @@
 import '../widgets/chat_attachment_widget.dart';
-import 'dart:io';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart' hide ImageSource;
-import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:foduu_ecommerce/constants/support_ticket_status.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../controllers/support_ticket_details_controller.dart';
 
@@ -58,10 +54,51 @@ class SupportTicketDetailsView extends GetView<SupportTicketDetailsController> {
         ),
         body: Column(
           children: [
+            Obx(() => controller.loadFailed.value &&
+                    controller.supportTicketDetails.isNotEmpty
+                ? Container(
+                    width: double.infinity,
+                    color: colorScheme.errorContainer.withValues(alpha: 0.3),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 6),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text('Could not refresh this ticket thread.'),
+                        ),
+                        TextButton(
+                          onPressed: () => controller.fetchChatsMessages(
+                              controller.supportTicketId),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink()),
             Expanded(
               child: Obx(() {
                 if (controller.isChatLoading.isTrue && controller.chatMessages.isEmpty) {
                   return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+                }
+                if (controller.loadFailed.value &&
+                    controller.chatMessages.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.cloud_off_outlined, size: 44),
+                        const SizedBox(height: 10),
+                        const Text('Ticket conversation could not be loaded'),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: () => controller.fetchChatsMessages(
+                              controller.supportTicketId),
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  );
                 }
                 if (controller.chatMessages.isEmpty) {
                   return Center(
@@ -92,7 +129,38 @@ class SupportTicketDetailsView extends GetView<SupportTicketDetailsController> {
               }),
             ),
             Obx(() {
-              final canReply = controller.supportTicketDetails['can_reply'] != false;
+              if (controller.supportTicketDetails.isEmpty) {
+                return SafeArea(
+                  top: false,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surface,
+                      border: Border(
+                        top: BorderSide(
+                            color: colorScheme.outline.withOpacity(0.1)),
+                      ),
+                    ),
+                    child: Text(
+                      controller.loadFailed.value
+                          ? 'Load this ticket before sending a reply.'
+                          : 'Loading ticket details…',
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                );
+              }
+              final status = (controller.supportTicketDetails['status'] ?? '')
+                  .toString()
+                  .toLowerCase();
+              final canReply =
+                  !controller.loadFailed.value &&
+                      controller.supportTicketDetails['can_reply'] != false &&
+                      !['closed', 'resolved'].contains(status);
               if (!canReply) {
                 return SafeArea(
                   top: false,
@@ -103,10 +171,25 @@ class SupportTicketDetailsView extends GetView<SupportTicketDetailsController> {
                       color: colorScheme.surface,
                       border: Border(top: BorderSide(color: colorScheme.outline.withOpacity(0.1))),
                     ),
-                    child: Text(
-                      'This ticket is closed and can no longer be replied to.',
-                      textAlign: TextAlign.center,
-                      style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurface.withOpacity(0.5)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          controller.loadFailed.value
+                              ? 'Refresh this ticket before replying.'
+                              : 'This ticket is closed and can no longer be replied to.',
+                          textAlign: TextAlign.center,
+                          style: textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurface.withOpacity(0.5)),
+                        ),
+                        if (controller.loadFailed.value)
+                          TextButton.icon(
+                            onPressed: () => controller.fetchChatsMessages(
+                                controller.supportTicketId),
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Retry'),
+                          ),
+                      ],
                     ),
                   ),
                 );
@@ -478,7 +561,7 @@ class _InputArea extends StatelessWidget {
                       },
                     )),
                 Obx(() {
-                  final canSend = controller.messageController.text.trim().isNotEmpty ||
+                  final canSend = controller.messageText.value.trim().isNotEmpty ||
                       controller.selectedFiles.isNotEmpty;
                   return GestureDetector(
                     onTap: controller.isMessageSendLoading.isTrue

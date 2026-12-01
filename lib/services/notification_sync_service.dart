@@ -80,18 +80,6 @@ class NotificationSyncService extends GetxService {
             retryCount: newRetryCount,
             lastSyncAttempt: DateTime.now(),
           );
-
-          if (newRetryCount >= 5) {
-            debugPrint(
-                'Notification ${notification.id} exceeded max retries. Mark status as synced to avoid blocking queue.');
-            // We can set as synced (even if failed) or keep it failed so it doesn't block the sync loop indefinitely
-            await LocalStorageNotificationService.to.updateSyncStatus(
-              notification.id,
-              true,
-              retryCount: newRetryCount,
-              lastSyncAttempt: DateTime.now(),
-            );
-          }
         }
       }
     } catch (e) {

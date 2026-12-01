@@ -1,61 +1,40 @@
-import 'package:flutter/cupertino.dart';
-import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
-import 'package:foduu_ecommerce/app/data/basic_provider.dart';
+import 'package:flutter/widgets.dart';
+import 'package:foduu_ecommerce/models/local_notification.dart';
+import 'package:foduu_ecommerce/services/local_storage_notification_service.dart';
+import 'package:foduu_ecommerce/services/notification_sync_service.dart';
 import 'package:get/get.dart';
 
-class NotificationsController extends GetxController with BaseController {
-  var isLoading = true.obs;
-  var allnotificationList = List<dynamic>.empty().obs;
-  var currentPage = 1.obs;
-  var maxPage = 1.obs;
-  late ScrollController scrollController;
+class NotificationsController extends GetxController {
+  final scrollController = ScrollController();
 
-  @override
-  Future<void> onInit() async {
-    super.onInit();
-    scrollController = ScrollController();
-    // await fetchallnotificationlist();
-    // await fetchMoreDataOnScroll();
-  }
+  List<LocalNotification> get notifications =>
+      LocalStorageNotificationService.to.notifications.toList(growable: false);
 
-  // Future<void> fetchallnotificationlist() async {
-  //   isLoading.value = true;
-  //   var response = await BasicProvider(
-  //           "frontend/notifications/show/65f1a6b0d69a713e76c17af5?count=10&page=${currentPage.value}")
-  //       .getRequest()
-  //       .catchError(handleError);
-  //   if (response == null) return;
-  //   allnotificationList.addAll(response["data"]);
-  //   maxPage(response["last_page"]);
-  //   isLoading.value = false;
-  // }
-
-  // Future<void> fetchMoreDataOnScroll() async {
-  //   scrollController.addListener(() async {
-  //     if (scrollController.position.pixels >=
-  //         scrollController.position.maxScrollExtent - 50.0) {
-  //       if (!isLoading.value && currentPage.value < maxPage.value) {
-  //         currentPage(currentPage.value + 1);
-  //         await fetchallnotificationlist();
-  //       }
-  //     }
-  //   });
-  // }
+  int get unreadCount => LocalStorageNotificationService.to.getUnreadCount();
 
   Future<void> onPullToRefresh() async {
-    currentPage.value = 1;
-    maxPage.value = 1;
-    allnotificationList.clear();
-    // await fetchallnotificationlist();
+    // This app has no verified backend history-list endpoint; reload the
+    // persisted notifications instead of presenting a fake network refresh.
+    await LocalStorageNotificationService.to.reloadFromStorage();
   }
 
-  @override
-  void onReady() {
-    super.onReady();
+  Future<void> markAsRead(String id) async {
+    await LocalStorageNotificationService.to.markAsRead(id);
+    if (Get.isRegistered<NotificationSyncService>()) {
+      await NotificationSyncService.to.syncPendingNotifications();
+    }
+  }
+
+  Future<void> markAllAsRead() async {
+    await LocalStorageNotificationService.to.markAllAsRead();
+    if (Get.isRegistered<NotificationSyncService>()) {
+      await NotificationSyncService.to.syncPendingNotifications();
+    }
   }
 
   @override
   void onClose() {
+    scrollController.dispose();
     super.onClose();
   }
 }

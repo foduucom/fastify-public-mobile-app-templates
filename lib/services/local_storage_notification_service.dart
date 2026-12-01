@@ -26,10 +26,16 @@ class LocalStorageNotificationService extends GetxService {
                   Map<String, dynamic>.from(e as Map)))
               .toList(),
         );
+      } else if (stored == null) {
+        notifications.clear();
       }
     } catch (e) {
       print('Error loading notifications from GetStorage: $e');
     }
+  }
+
+  Future<void> reloadFromStorage() async {
+    _loadNotifications();
   }
 
   Future<void> _saveToStorage() async {

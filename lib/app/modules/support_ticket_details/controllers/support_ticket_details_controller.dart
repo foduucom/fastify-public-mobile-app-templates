@@ -7,25 +7,28 @@ import 'package:foduu_ecommerce/constants/constants.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:get/get.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:image_picker/image_picker.dart';
 
 class SupportTicketDetailsController extends GetxController
     with BaseController {
   late String supportTicketId;
   final TextEditingController messageController = TextEditingController();
+  final messageText = ''.obs;
 
   var supportTicketDetails = {}.obs;
   var chatMessages = [].obs;
   var isChatLoading = false.obs;
+  final loadFailed = false.obs;
   var isMessageSendLoading = false.obs;
   var selectedFiles = <File>[].obs;
 
   @override
   void onInit() {
     super.onInit();
+    messageController.addListener(_syncMessageText);
     final arguments = Get.arguments;
-    supportTicketId = (arguments != null ? arguments['id'] : '').toString();
+    supportTicketId =
+        (arguments is Map ? arguments['id'] : '').toString().trim();
     if (supportTicketId.isNotEmpty) {
       fetchChatsMessages(supportTicketId);
     }
@@ -33,8 +36,13 @@ class SupportTicketDetailsController extends GetxController
 
   @override
   void onClose() {
+    messageController.removeListener(_syncMessageText);
     messageController.dispose();
     super.onClose();
+  }
+
+  void _syncMessageText() {
+    messageText.value = messageController.text;
   }
 
   /// Resolves any relative or absolute URL to a fully qualified URL
@@ -43,11 +51,18 @@ class SupportTicketDetailsController extends GetxController
     if (attachment is String) {
       final str = attachment.trim();
       if (str.isEmpty) return '';
-      if (str.startsWith('http://') || str.startsWith('https://')) return str;
-      if (str.startsWith('/images/')) return "\$url\${str.substring(1)}";
-      if (str.startsWith('images/')) return "\$url\$str";
-      if (str.startsWith('/')) return "\$url\${str.substring(1)}";
-      return "\$assetURL\$str";
+      if (str.startsWith('https://')) return str;
+      if (str.startsWith('http://')) {
+        final uri = Uri.tryParse(str);
+        final storeHost = Uri.tryParse(url)?.host;
+        return uri != null && uri.host == storeHost
+            ? uri.replace(scheme: 'https').toString()
+            : '';
+      }
+      if (str.startsWith('/images/')) return '$url${str.substring(1)}';
+      if (str.startsWith('images/')) return '$url$str';
+      if (str.startsWith('/')) return '$url${str.substring(1)}';
+      return '$assetURL$str';
     }
     if (attachment is Map) {
       final raw = attachment['url'] ??
@@ -206,7 +221,8 @@ class SupportTicketDetailsController extends GetxController
         final file = File(video.path);
         final size = await file.length();
         if (size > 30 * 1024 * 1024) {
-          HelperFunctions().showSnackBarError('Video size must be less than 30MB');
+          HelperFunctions()
+              .showSnackBarError('Video size must be less than 30MB');
           return;
         }
         selectedFiles.value = [file];
@@ -216,7 +232,7 @@ class SupportTicketDetailsController extends GetxController
     }
   }
 
-    Future<void> pickDocument() async {
+  Future<void> pickDocument() async {
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -226,7 +242,8 @@ class SupportTicketDetailsController extends GetxController
         final file = File(result.files.single.path!);
         final size = await file.length();
         if (size > 25 * 1024 * 1024) {
-          HelperFunctions().showSnackBarError('File size must be less than 25MB');
+          HelperFunctions()
+              .showSnackBarError('File size must be less than 25MB');
           return;
         }
         selectedFiles.value = [file];
@@ -237,18 +254,30 @@ class SupportTicketDetailsController extends GetxController
   }
 
   Future<void> fetchChatsMessages(String id) async {
+    if (isChatLoading.value) return;
+    if (id.trim().isEmpty) {
+      loadFailed.value = true;
+      return;
+    }
     try {
       isChatLoading.value = true;
-      var response = await BasicProvider("customer/support-tickets/\$id")
-          .getRequest()
+      loadFailed.value = false;
+      final encodedId = Uri.encodeComponent(id);
+      var response = await BasicProvider('customer/support-tickets/$encodedId')
+          .getRequest(useCache: false)
           .catchError(handleError);
 
-      if (response == null || response is! Map) return;
+      if (response == null || response is! Map) {
+        loadFailed.value = true;
+        return;
+      }
 
       Map<String, dynamic> ticket = {};
       List replies = [];
 
-      final rawTicket = response['ticket'] ?? (response['data'] is Map ? response['data']['ticket'] : null) ?? response['data'];
+      final rawTicket = response['ticket'] ??
+          (response['data'] is Map ? response['data']['ticket'] : null) ??
+          response['data'];
       if (rawTicket is Map) {
         if (rawTicket['ticket'] is Map) {
           ticket = Map<String, dynamic>.from(rawTicket['ticket']);
@@ -256,8 +285,13 @@ class SupportTicketDetailsController extends GetxController
           ticket = Map<String, dynamic>.from(rawTicket);
         }
       }
+      if (ticket.isEmpty) {
+        loadFailed.value = true;
+        return;
+      }
 
-      final rawReplies = response['replies'] ?? (response['data'] is Map ? response['data']['replies'] : null);
+      final rawReplies = response['replies'] ??
+          (response['data'] is Map ? response['data']['replies'] : null);
       if (rawReplies is List) {
         replies = rawReplies;
       }
@@ -271,14 +305,20 @@ class SupportTicketDetailsController extends GetxController
             'message': ticket['message'],
             'created_at': ticket['created_at'],
             'attachment': ticket['attachment'],
-            'attachments': _wrapAttachment(ticket['attachment']),
+            'attachments': _wrapAttachment(
+              ticket['attachments'] ??
+                  ticket['gallery'] ??
+                  ticket['attachment'],
+            ),
           },
         ...replies.whereType<Map>().map((reply) {
           final map = Map<String, dynamic>.from(reply);
           final isCustomer = reply['is_customer'] == true ||
               reply['sender_type'] == 'customer';
           map['is_customer'] = isCustomer;
-          map['attachments'] = _wrapAttachment(map['attachment']);
+          map['attachments'] = _wrapAttachment(
+            map['attachments'] ?? map['gallery'] ?? map['attachment'],
+          );
           return map;
         }),
       ];
@@ -287,6 +327,7 @@ class SupportTicketDetailsController extends GetxController
       chatMessages.value = newMessages.reversed.toList();
     } catch (e) {
       debugPrint('fetchChatsMessages error: $e');
+      loadFailed.value = true;
       HelperFunctions().showSnackBarError('Failed to load ticket thread');
     } finally {
       isChatLoading.value = false;
@@ -297,8 +338,17 @@ class SupportTicketDetailsController extends GetxController
     required String message,
     List<File> files = const [],
   }) async {
+    if (isMessageSendLoading.value) return;
     final text = message.trim();
     if (text.isEmpty && files.isEmpty) return;
+    if (supportTicketDetails.isEmpty) {
+      HelperFunctions().showSnackBarError('Ticket details are not loaded yet');
+      return;
+    }
+    if (loadFailed.value) {
+      HelperFunctions().showSnackBarError('Refresh the ticket before replying');
+      return;
+    }
     if (supportTicketDetails['can_reply'] == false) {
       HelperFunctions().showSnackBarError('This ticket is closed');
       return;
@@ -307,7 +357,9 @@ class SupportTicketDetailsController extends GetxController
       isMessageSendLoading.value = true;
 
       final Map<String, dynamic> formMap = {
-        'message': text.isNotEmpty ? text : (files.isNotEmpty ? files.first.path.split('/').last : ''),
+        'message': text.isNotEmpty
+            ? text
+            : (files.isNotEmpty ? files.first.path.split('/').last : ''),
       };
 
       if (files.isNotEmpty) {
@@ -315,18 +367,31 @@ class SupportTicketDetailsController extends GetxController
         final name = file.path.split('/').last;
         final mimeType = mimeTypeFor(name);
 
-        final multipart = MultipartFile(file, filename: name, contentType: mimeType);
+        final multipart =
+            MultipartFile(file, filename: name, contentType: mimeType);
         formMap['attachment'] = multipart;
         formMap['image'] = multipart;
       }
 
       var form = FormData(formMap);
+      final encodedId = Uri.encodeComponent(supportTicketId);
       var response =
-          await BasicProvider("customer/support-tickets/\$supportTicketId/replies")
+          await BasicProvider('customer/support-tickets/$encodedId/replies')
               .postRequest(form)
               .catchError(handleError);
 
-      if (response == null) return;
+      if (response == null ||
+          (response is Map &&
+              (response['success'] == false ||
+                  [
+                    'error',
+                    'failed',
+                    'failure'
+                  ].contains(response['status']?.toString().toLowerCase())))) {
+        HelperFunctions()
+            .showSnackBarError('Reply was not sent. Please retry.');
+        return;
+      }
 
       selectedFiles.clear();
       messageController.clear();
@@ -344,8 +409,13 @@ class SupportTicketDetailsController extends GetxController
   }
 
   List<Map<String, dynamic>> _wrapAttachment(dynamic attachment) {
-    if (attachment == null || attachment is! Map) return [];
-    final map = Map<String, dynamic>.from(attachment);
+    if (attachment == null) return [];
+    if (attachment is List) {
+      return attachment.expand(_wrapAttachment).toList();
+    }
+    final map = attachment is Map
+        ? Map<String, dynamic>.from(attachment)
+        : <String, dynamic>{'url': attachment.toString()};
     final resolved = resolveAttachmentUrl(map);
     return [
       {...map, if (resolved.isNotEmpty) 'resolved_url': resolved}

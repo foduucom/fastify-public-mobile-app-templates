@@ -98,7 +98,7 @@ class OrdersucessView extends GetView<OrderSuccessController> {
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
-          title: const Text('Order Placed',
+          title: const Text('Order update',
               style: TextStyle(fontWeight: FontWeight.w700)),
           automaticallyImplyLeading: false,
           elevation: 0,
@@ -108,24 +108,27 @@ class OrdersucessView extends GetView<OrderSuccessController> {
         body: Obx(() {
           final rawData = controller.item['data'];
           final orderData = rawData is Map ? rawData : controller.item;
-          final hasItem = orderData is Map && orderData.isNotEmpty;
+          final hasItem = orderData.isNotEmpty;
 
           if (controller.isLoading.value && !hasItem) {
             return Center(
                 child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                _successMark(colors),
+                const CircularProgressIndicator(),
                 const SizedBox(height: 16),
-                Text('Order placed successfully!',
+                Text('Loading your order details',
                     textAlign: TextAlign.center,
                     style: Theme.of(context)
                         .textTheme
                         .titleLarge
                         ?.copyWith(fontWeight: FontWeight.w700)),
-                if (controller.orderNo.value.isNotEmpty) ...[
+                if (controller.orderNo.value.isNotEmpty ||
+                    (controller.id.value.isNotEmpty &&
+                        controller.id.value != '0')) ...[
                   const SizedBox(height: 8),
-                  Text('Order #${controller.orderNo.value}',
+                  Text(
+                      'Order #${controller.orderNo.value.isNotEmpty ? controller.orderNo.value : controller.id.value}',
                       style: TextStyle(color: colors.onSurfaceVariant)),
                 ],
                 const SizedBox(height: 24),
@@ -139,33 +142,60 @@ class OrdersucessView extends GetView<OrderSuccessController> {
                 child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                _successMark(colors),
+                Icon(
+                  controller.orderLookupFailed.value
+                      ? Icons.receipt_long_outlined
+                      : Icons.info_outline,
+                  size: 54,
+                  color: colors.primary,
+                ),
                 const SizedBox(height: 16),
-                Text('Order placed successfully!',
+                Text(
+                    controller.id.value.isNotEmpty && controller.id.value != '0'
+                        ? 'Order received'
+                        : 'Order status unavailable',
                     textAlign: TextAlign.center,
                     style: Theme.of(context)
                         .textTheme
                         .titleLarge
                         ?.copyWith(fontWeight: FontWeight.w700)),
-                if (controller.orderNo.value.isNotEmpty) ...[
+                if (controller.orderNo.value.isNotEmpty ||
+                    (controller.id.value.isNotEmpty &&
+                        controller.id.value != '0')) ...[
                   const SizedBox(height: 8),
-                  Text('Order #${controller.orderNo.value}',
+                  Text(
+                      'Order #${controller.orderNo.value.isNotEmpty ? controller.orderNo.value : controller.id.value}',
                       style: TextStyle(color: colors.onSurfaceVariant)),
                 ],
                 const SizedBox(height: 12),
-                const Text('Your order confirmation is ready.'),
+                Text(controller.orderLookupFailed.value
+                    ? 'We could not load the latest order details. Keep this reference and retry the status check before taking any payment action.'
+                    : 'An order reference was not returned. Check your Orders before placing the order again.'),
+                if (controller.orderLookupFailed.value &&
+                    controller.id.value.isNotEmpty &&
+                    controller.id.value != '0') ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: controller.isLoading.value
+                        ? null
+                        : controller.OrderDetail,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry order status'),
+                  ),
+                ],
               ]),
             ));
           }
 
           dynamic read(String key) => orderData[key];
           double amount(dynamic value) => double.tryParse('${value ?? 0}') ?? 0;
-          final method = (read('payment_method') ?? 'COD').toString();
-          final isCod = method.toLowerCase() == 'cod';
+          final method = (read('payment_method') ?? '').toString();
+          final isCod = ['cod', 'cash'].contains(method.toLowerCase());
+          final rawPaymentStatus = read('payment_status')?.toString().trim();
           final paymentStatus =
-              (read('payment_status') ?? (isCod ? 'PENDING' : 'PAID'))
-                  .toString()
-                  .toUpperCase();
+              rawPaymentStatus == null || rawPaymentStatus.isEmpty
+                  ? (isCod ? 'PENDING' : 'UNKNOWN')
+                  : rawPaymentStatus.toUpperCase();
           final currency = (read('currency') ?? '₹').toString();
           final total = amount(read('total'));
           final subtotal =
@@ -182,11 +212,34 @@ class OrdersucessView extends GetView<OrderSuccessController> {
               paid += amount(payment['amount']);
             }
           }
-          if (payments.isEmpty && paymentStatus == 'PAID' && !isCod)
+          if (payments.isEmpty && paymentStatus == 'PAID' && !isCod) {
             paid = total;
+          }
           final pending = (total - paid).clamp(0.0, double.infinity);
+          final paymentConfirmed = paymentStatus == 'PAID' ||
+              paymentStatus == 'SUCCESS' ||
+              paymentStatus == 'COMPLETED';
+          final paymentSettled = paymentConfirmed || (isCod && pending <= 0);
+          final paymentFailed = paymentStatus == 'FAILED' ||
+              paymentStatus == 'CANCELLED' ||
+              paymentStatus == 'CANCELED';
+          final paymentLabel = paymentSettled
+              ? 'Confirmed'
+              : paymentFailed
+                  ? 'Not confirmed'
+                  : isCod
+                      ? 'Due on delivery'
+                      : 'Confirming';
+          final paymentColor = paymentSettled
+              ? context.semanticColors.success
+              : paymentFailed
+                  ? colors.error
+                  : context.semanticColors.warning;
           final orderNo =
               (read('order_no') ?? controller.orderNo.value).toString();
+          final orderReference = orderNo.isNotEmpty
+              ? orderNo
+              : (controller.id.value == '0' ? '' : controller.id.value);
           final statusValue = read('status');
           final orderStatus = statusValue is Map
               ? (statusValue['name'] ?? 'Processing').toString()
@@ -210,9 +263,14 @@ class OrdersucessView extends GetView<OrderSuccessController> {
                   children: [
                     Center(
                         child: Column(children: [
-                      _successMark(colors),
+                      paymentConfirmed || isCod
+                          ? _successMark(colors)
+                          : _pendingMark(colors, failed: paymentFailed),
                       const SizedBox(height: 14),
-                      Text('Order placed successfully!',
+                      Text(
+                          paymentConfirmed || isCod
+                              ? 'Order placed successfully!'
+                              : 'Order received',
                           textAlign: TextAlign.center,
                           style: Theme.of(context)
                               .textTheme
@@ -222,7 +280,11 @@ class OrdersucessView extends GetView<OrderSuccessController> {
                       Text(
                           isCod
                               ? 'Your order is confirmed. We’ll collect payment on delivery.'
-                              : 'Your payment is confirmed and your order is being prepared.',
+                              : paymentConfirmed
+                                  ? 'Your payment is confirmed and your order is being prepared.'
+                                  : paymentFailed
+                                      ? 'Payment is not confirmed. Check your Orders before trying again to avoid a duplicate payment.'
+                                      : 'We are checking your payment status. Check your Orders before trying again to avoid a duplicate payment.',
                           textAlign: TextAlign.center,
                           style: Theme.of(context)
                               .textTheme
@@ -242,9 +304,9 @@ class OrdersucessView extends GetView<OrderSuccessController> {
                                             CrossAxisAlignment.start,
                                         children: [
                                       Text(
-                                          orderNo.isEmpty
+                                          orderReference.isEmpty
                                               ? 'Order details'
-                                              : 'Order #$orderNo',
+                                              : 'Order #$orderReference',
                                           style: Theme.of(context)
                                               .textTheme
                                               .titleMedium
@@ -272,25 +334,35 @@ class OrdersucessView extends GetView<OrderSuccessController> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                     child: Text(
-                                        isCod ? 'Cash on delivery' : method,
+                                        isCod
+                                            ? 'Cash on delivery'
+                                            : method.isEmpty
+                                                ? 'Payment method unavailable'
+                                                : method,
                                         style: const TextStyle(
                                             fontWeight: FontWeight.w600))),
                                 _statusBadge(
-                                    isCod && pending > 0
-                                        ? 'Pending'
-                                        : paymentStatus,
-                                    (isCod && pending > 0
-                                            ? context.semanticColors.warning
-                                            : context.semanticColors.success)
-                                        .withValues(alpha: 0.14),
-                                    isCod && pending > 0
-                                        ? context.semanticColors.warning
-                                        : context.semanticColors.success,
-                                    border: (isCod && pending > 0
-                                            ? context.semanticColors.warning
-                                            : context.semanticColors.success)
-                                        .withValues(alpha: 0.4)),
+                                    paymentLabel,
+                                    paymentColor.withValues(alpha: 0.14),
+                                    paymentColor,
+                                    border:
+                                        paymentColor.withValues(alpha: 0.4)),
                               ]),
+                              if (!isCod &&
+                                  !paymentConfirmed &&
+                                  !paymentFailed) ...[
+                                const SizedBox(height: 8),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    onPressed: controller.isLoading.value
+                                        ? null
+                                        : controller.OrderDetail,
+                                    icon: const Icon(Icons.refresh, size: 18),
+                                    label: const Text('Refresh payment status'),
+                                  ),
+                                ),
+                              ],
                             ])),
                     const SizedBox(height: 14),
                     _card(
@@ -394,23 +466,40 @@ class OrdersucessView extends GetView<OrderSuccessController> {
                         offset: const Offset(0, -3)),
                   ]),
                   child: SafeArea(
-                      top: false,
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton(
-                          onPressed: () => Get.offAllNamed(Routes.BOTTOMBAR),
-                          style: ElevatedButton.styleFrom(
+                    top: false,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Get.toNamed(Routes.ORDERS),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(50),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text('View orders'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () => Get.offAllNamed(Routes.BOTTOMBAR),
+                            style: ElevatedButton.styleFrom(
                               backgroundColor: colors.primary,
                               foregroundColor: colors.onPrimary,
+                              minimumSize: const Size.fromHeight(50),
                               elevation: 0,
                               shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12))),
-                          child: const Text('Continue shopping',
-                              style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w700)),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text('Continue shopping'),
+                          ),
                         ),
-                      )),
+                      ],
+                    ),
+                  ),
                 )),
           ]);
         }),
@@ -425,5 +514,20 @@ class OrdersucessView extends GetView<OrderSuccessController> {
             color: colors.secondary.withValues(alpha: .12),
             shape: BoxShape.circle),
         child: Icon(Icons.check_rounded, color: colors.secondary, size: 42),
+      );
+
+  Widget _pendingMark(ColorScheme colors, {required bool failed}) => Container(
+        width: 76,
+        height: 76,
+        decoration: BoxDecoration(
+          color:
+              (failed ? colors.error : colors.tertiary).withValues(alpha: .12),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          failed ? Icons.error_outline : Icons.hourglass_top_rounded,
+          color: failed ? colors.error : colors.tertiary,
+          size: 38,
+        ),
       );
 }

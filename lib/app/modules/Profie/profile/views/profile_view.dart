@@ -1,4 +1,3 @@
-import "package:foduu_ecommerce/constants/constants.dart";
 import "package:foduu_ecommerce/components/support_call_sheet.dart";
 import "package:foduu_ecommerce/components/commonWidgets/secondary_app_header.dart";
 import 'package:flutter/material.dart';
@@ -7,7 +6,6 @@ import 'package:foduu_ecommerce/app/modules/Profie/profile/views/editprofile_vie
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/app/modules/bottomar/controllers/bottombar_controller.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
-import 'package:foduu_ecommerce/components/buttons/appbutton.dart';
 import 'package:foduu_ecommerce/components/commonWidgets/user_avatar.dart';
 import 'package:foduu_ecommerce/constants/dynamic_theme.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
@@ -895,9 +893,7 @@ class ProfileView extends GetView<ProfileController> {
                             height: 44,
                             child: ElevatedButton(
                               onPressed: () {
-                                isOtpLogin
-                                    ? Get.toNamed(Routes.MOBILELOGIN)
-                                    : Get.toNamed(Routes.LOGIN);
+                                Get.toNamed(Routes.LOGIN);
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: colorScheme.primary,
@@ -924,9 +920,7 @@ class ProfileView extends GetView<ProfileController> {
                             height: 44,
                             child: OutlinedButton(
                               onPressed: () {
-                                isOtpLogin
-                                    ? Get.toNamed(Routes.MOBILEREGISTER)
-                                    : Get.toNamed(Routes.REGISTER);
+                                Get.toNamed(Routes.REGISTER);
                               },
                               style: OutlinedButton.styleFrom(
                                 side: BorderSide(

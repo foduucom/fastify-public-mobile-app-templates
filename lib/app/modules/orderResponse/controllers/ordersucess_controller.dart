@@ -13,6 +13,7 @@ class OrderSuccessController extends GetxController with BaseController {
   var totalAmount = ''.obs;
   var address = {}.obs;
   var isLoading = true.obs;
+  final orderLookupFailed = false.obs;
   List<Region>? _countriesCache;
   final Map<String, List<Region>> _statesByCountrySlug = {};
 
@@ -119,35 +120,42 @@ class OrderSuccessController extends GetxController with BaseController {
 
   Future<void> OrderDetail() async {
     if (id.value == '0' || id.value.isEmpty) {
+      orderLookupFailed.value = true;
       isLoading.value = false;
       return;
     }
     try {
       isLoading.value = true;
+      orderLookupFailed.value = false;
       var response = await BasicProvider("order/${id.value}")
-          .getRequest()
+          .getRequest(useCache: false)
           .catchError(handleError);
 
       printInfo(info: 'OrderDetail response: $response');
 
-      if (response == null) return;
+      if (response is! Map || response.isEmpty) {
+        orderLookupFailed.value = true;
+        return;
+      }
 
       var orderData = response.containsKey('data') && response['data'] is Map
           ? response['data']
           : response;
+      if (orderData is! Map || orderData.isEmpty) {
+        orderLookupFailed.value = true;
+        return;
+      }
 
-      final rawAddress = orderData != null ? orderData['address'] : null;
+      final rawAddress = orderData['address'];
       final addressData =
           rawAddress is Map ? Map.of(rawAddress) : <dynamic, dynamic>{};
       await _resolveAddressNames(addressData);
-      if (orderData is Map && rawAddress is Map) {
+      if (rawAddress is Map) {
         orderData['address'] = addressData;
       }
 
       item.value = response;
-      if (orderData != null &&
-          orderData['order_no'] != null &&
-          orderNo.value.isEmpty) {
+      if (orderData['order_no'] != null && orderNo.value.isEmpty) {
         orderNo.value = orderData['order_no'].toString();
       }
       address.value = addressData;
@@ -156,6 +164,7 @@ class OrderSuccessController extends GetxController with BaseController {
       address.refresh();
     } catch (e) {
       print('Error in OrderDetail $e');
+      orderLookupFailed.value = true;
     } finally {
       isLoading.value = false;
     }

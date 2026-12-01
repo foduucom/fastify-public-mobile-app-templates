@@ -96,20 +96,22 @@ class AuthDetails with BaseController {
   // }
 
   static void saveLoginResponse(dynamic response) {
-    if (response != null) {
-      box.write('userData', response);
-      box.write('isLogin', true);
+    if (response is! Map) return;
+    box.write('userData', response);
+    box.write('isLogin', true);
 
-      final data = response['data'];
-
-      if (data != null && data['token'] != null) {
-        if (data['token'] is Map) {
-          box.write('token', data['token']['value']);
-          box.write('tokenExpiry', data['token']['expiry']);
-        } else {
-          box.write('token', data['token']);
-        }
+    final data = response['data'];
+    dynamic token =
+        data is Map ? (data['token'] ?? data['access_token']) : null;
+    token ??= response['token'] ?? response['access_token'];
+    if (token is Map) {
+      final value = token['value'] ?? token['access_token'] ?? token['token'];
+      if (value != null && value.toString().isNotEmpty) {
+        box.write('token', value.toString());
       }
+      if (token['expiry'] != null) box.write('tokenExpiry', token['expiry']);
+    } else if (token != null && token.toString().isNotEmpty) {
+      box.write('token', token.toString());
     }
   }
 
