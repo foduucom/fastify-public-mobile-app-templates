@@ -10,6 +10,8 @@ Future<void> showCartAuthBottomSheet({
   String? message,
   String? buttonText,
   IconData? icon,
+  String? redirectRoute,
+  dynamic redirectArgs,
   VoidCallback? onLoginSuccess,
 }) async {
   if (Get.isBottomSheetOpen == true) return;
@@ -85,8 +87,15 @@ Future<void> showCartAuthBottomSheet({
             AppButton(
               itemText: buttonText ?? 'LOG IN / SIGN UP',
               keypressEvent: () {
+                final targetRoute = redirectRoute ?? Get.currentRoute;
                 Get.back();
-                Get.toNamed(Routes.LOGIN);
+                Get.toNamed(
+                  Routes.LOGIN,
+                  arguments: {
+                    if (targetRoute.isNotEmpty) 'redirectRoute': targetRoute,
+                    if (redirectArgs != null) 'redirectArgs': redirectArgs,
+                  },
+                );
               },
             ),
             const SizedBox(height: 10),

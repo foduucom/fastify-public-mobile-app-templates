@@ -58,9 +58,12 @@ Future<void> main() async {
 
   // Choose the first screen from local state so network/Firebase startup
   // cannot leave iOS sitting on its blank native launch screen.
+  // Returning guests who have seen onboarding land straight on Home (BottomBar).
   final box = GetStorage();
   final isLogin = box.read('isLogin') == true || box.read('isLogin') == 'true';
-  final initialRoute = isLogin ? Routes.BOTTOMBAR : Routes.ONBOARDING;
+  final isIntroViewed = box.read('isIntroViewed') == true;
+  final initialRoute =
+      (isLogin || isIntroViewed) ? Routes.BOTTOMBAR : Routes.ONBOARDING;
 
   runApp(MyApp(initialRoute: initialRoute));
   FlutterNativeSplash.remove();
@@ -100,9 +103,8 @@ Future<void> _validateSessionAfterLaunch() async {
     final isValid = await SessionService.validateAtLaunch();
     if (isValid) return;
 
+    // Stay on Home in Guest Mode instead of forcing Login on launch.
     await WidgetsBinding.instance.endOfFrame;
-    final route = isOtpLogin ? Routes.MOBILELOGIN : Routes.LOGIN;
-    Get.offAllNamed(route);
     if (SessionService.pendingNotice != null) {
       await Future.delayed(const Duration(milliseconds: 400));
       SessionService.showPendingNotice();

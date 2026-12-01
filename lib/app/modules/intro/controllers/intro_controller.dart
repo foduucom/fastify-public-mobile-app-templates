@@ -25,7 +25,7 @@ class IntroController extends GetxController {
   void onProceedNext() {
     try {
       box.write("isIntroViewed", true);
-      Get.offNamed(Routes.LOGIN);
+      Get.offAllNamed(Routes.BOTTOMBAR);
     } catch (e) {
       print('home controller $e');
     }

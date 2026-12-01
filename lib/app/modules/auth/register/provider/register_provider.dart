@@ -64,6 +64,51 @@ class RegisterProvider extends GetConnect {
   }
 
   /// Send OTP to the user's email for OTP-based registration.
+  Future<Map<String, dynamic>?> registerCustomer(
+      Map<String, dynamic> payload) async {
+    try {
+      final result = await _postRegister(payload);
+      return result['success'] == true ? result : null;
+    } catch (e) {
+      HelperFunctions().showSnackBarError('Registration failed: $e');
+      rethrow;
+    }
+  }
+
+  /// Phone registration is followed by the regular login OTP endpoint.
+  Future<Map<String, dynamic>?> requestLoginOtp(
+      Map<String, dynamic> payload) async {
+    try {
+      final client = CookieClientManager.getClient();
+      final response = await client.post(
+        Uri.parse(fetchUrl('auth/login')),
+        body: jsonEncode(payload),
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'access-key': ACCESS_KEY,
+        },
+      );
+      dynamic body;
+      try {
+        body = jsonDecode(response.body);
+      } catch (_) {
+        body = {'message': response.body};
+      }
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return {'body': body, 'statusCode': response.statusCode};
+      }
+      final message = body is Map
+          ? (body['message'] ?? body['error'] ?? 'Could not send OTP').toString()
+          : 'Could not send OTP';
+      HelperFunctions().showSnackBarError(message);
+      return null;
+    } catch (e) {
+      HelperFunctions().showSnackBarError('Could not send OTP: $e');
+      return null;
+    }
+  }
+
   Future<Map<String, dynamic>?> sendOtp(String email, String name) async {
     try {
       final result = await _postRegister({"email": email, "name": name});

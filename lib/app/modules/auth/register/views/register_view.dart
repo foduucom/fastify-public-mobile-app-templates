@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/app/modules/auth/login/components/app_text.dart';
 import 'package:foduu_ecommerce/app/modules/auth/login/components/app_text_field.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/components/buttons/primary_action_button.dart';
 import 'package:foduu_ecommerce/constants/dynamic_theme.dart';
@@ -24,6 +25,21 @@ class RegisterView extends GetView<RegisterController> {
           physics: const BouncingScrollPhysics(),
           padding: EdgeInsets.symmetric(horizontal: width * 0.05),
           children: [
+            Obx(() => !controller.authSettingsReady.value
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : !controller.customerAuthAvailable.value
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: Text(
+                          'Customer registration is currently unavailable for this store. Please contact the store admin.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: colorScheme.onSurfaceVariant),
+                        ),
+                      )
+                    : const SizedBox.shrink()),
             SizedBox(height: height * 0.04),
 
             // Header
@@ -56,8 +72,23 @@ class RegisterView extends GetView<RegisterController> {
 
             SizedBox(height: height * 0.04),
 
-            // Form
-            Form(
+            // Never expose a cached auth form while current store settings are
+            // being resolved, or when the backend says customer auth is off.
+            Obx(() => !controller.authSettingsReady.value
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : !controller.customerAuthAvailable.value
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Text(
+                          'Customer registration is currently unavailable for this store. Please contact the store admin.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: colorScheme.onSurfaceVariant),
+                        ),
+                      )
+                    : Form(
               key: controller.formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,6 +120,21 @@ class RegisterView extends GetView<RegisterController> {
 
                   SizedBox(height: height * 0.02),
 
+                  Obx(() => controller.isMobileOtpMode.value
+                      ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          AppText('Phone Number', fontSize: height * 0.016, height: 1.5, letterSpacing: 0, fontWeight: FontWeight.w600, color: colorScheme.onSurface),
+                          const SizedBox(height: 4),
+                          IntlPhoneField(
+                            controller: controller.mobileController,
+                            initialCountryCode: 'IN',
+                            languageCode: 'en',
+                            decoration: InputDecoration(hintText: 'Phone Number', border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                            onCountryChanged: (country) => controller.countryCode.value = country.dialCode,
+                            onChanged: (phone) => controller.countryCode.value = phone.countryCode,
+                            validator: (phone) => phone == null || phone.number.isEmpty ? 'Please enter your phone number' : null,
+                          ),
+                        ])
+                      : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   // Email Address Field
                   AppText(
                     "Email Address",
@@ -113,8 +159,18 @@ class RegisterView extends GetView<RegisterController> {
                     fillColor: colorScheme.surface,
                     validator: controller.validEmail,
                   ),
+                      ])),
 
                   SizedBox(height: height * 0.02),
+
+                  Obx(() => controller.isPasswordMode.value
+                      ? TextFormField(
+                          controller: controller.passwordController,
+                          obscureText: true,
+                          decoration: const InputDecoration(labelText: 'Password', hintText: 'Enter your password'),
+                          validator: controller.validPassword,
+                        )
+                      : const SizedBox.shrink()),
 
                   // Terms & Privacy Policy Checkbox
                   Obx(() => Row(
@@ -184,7 +240,9 @@ class RegisterView extends GetView<RegisterController> {
 
                   // Register & Send OTP Button
                   Obx(() => PrimaryActionButton(
-                        text: "Register & Send OTP",
+                        text: controller.isPasswordMode.value
+                            ? 'Create Account'
+                            : 'Register & Send OTP',
                         backgroundColor: colorScheme.primary,
                         textColor: colorScheme.onPrimary,
                         isLoading: controller.isLoading.value,
@@ -210,7 +268,7 @@ class RegisterView extends GetView<RegisterController> {
                         ),
                         SizedBox(width: width * 0.015),
                         InkWell(
-                          onTap: () => Get.offNamed(Routes.LOGIN),
+                          onTap: () => Get.offNamed(Routes.LOGIN, arguments: Get.arguments),
                           child: Text(
                             'Sign in',
                             style: TextStyle(
@@ -226,7 +284,7 @@ class RegisterView extends GetView<RegisterController> {
                   ),
                 ],
               ),
-            ),
+            )),
           ],
         ),
       ),

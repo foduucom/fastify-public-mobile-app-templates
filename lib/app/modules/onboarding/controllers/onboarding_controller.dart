@@ -6,7 +6,6 @@ import 'package:foduu_ecommerce/app/data/basic_provider.dart';
 import 'package:foduu_ecommerce/app/data/models/intro_slider_model.dart';
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
-import 'package:foduu_ecommerce/constants/constants.dart';
 import 'package:get/get.dart';
 
 class OnboardingController extends GetxController {
@@ -215,14 +214,7 @@ class OnboardingController extends GetxController {
   void navigateToMainApp() {
     stopAutoPagination();
     AuthDetails.markIntroViewed();
-
-    final isAuthorized =
-        AuthDetails.isUserLogin() && AuthDetails.getToken() != null;
-    if (isAuthorized) {
-      Get.offAllNamed(Routes.BOTTOMBAR);
-    } else {
-      Get.offAllNamed(isOtpLogin ? Routes.MOBILELOGIN : Routes.LOGIN);
-    }
+    Get.offAllNamed(Routes.BOTTOMBAR);
   }
 
   void goToPage(int page) {

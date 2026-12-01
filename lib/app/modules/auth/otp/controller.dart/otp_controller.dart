@@ -13,6 +13,7 @@ import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:foduu_ecommerce/core/services/cartServcie.dart';
+import 'package:foduu_ecommerce/core/services/wishlistService.dart';
 
 //enum OtpContext { login, register }
 enum OtpContext {
@@ -36,6 +37,8 @@ class OtpController extends GetxController with BaseController {
   var mobile = "".obs;
   var countryCode = "".obs;
   var otpContext = OtpContext.login.obs;
+  String? redirectRoute;
+  dynamic redirectArgs;
 
   final OtpProvider otpProvider = OtpProvider();
 
@@ -49,6 +52,8 @@ class OtpController extends GetxController with BaseController {
       name.value = args['name'] ?? '';
       mobile.value = args['mobile'] ?? '';
       countryCode.value = args['country_code'] ?? '';
+      redirectRoute = args['redirectRoute']?.toString();
+      redirectArgs = args['redirectArgs'];
 
       String contextStr =
           args['context'] ?? 'forgot_password'; // Default to forgot_password
@@ -229,7 +234,7 @@ class OtpController extends GetxController with BaseController {
 
           HelperFunctions().showSnackBarSuccess('OTP verified successfully');
           isLoading(false);
-          Get.offAllNamed(Routes.BOTTOMBAR);
+          _navigateAfterLogin();
           return;
         }
         throw Exception('Invalid user data format');
@@ -250,19 +255,21 @@ class OtpController extends GetxController with BaseController {
       box.write('userName', userName);
       box.write('userId', userId);
 
-      // Sync any guest cart items added during Skip Mode to server
+      // Sync any guest cart items added during Guest Mode to server
       try {
         await CartService.to.syncLocalCartToServer();
         await CartService.to.fetchCart();
+        if (Get.isRegistered<WishListService>()) {
+          await WishListService.to.fetchWishList();
+        }
       } catch (e) {
         print('Cart sync error on login: $e');
       }
 
-      // Navigate
+      // Navigate back to caller intent (e.g. Checkout) or Home
       isLoading(false);
       HelperFunctions().showSnackBarSuccess('Welcome to Foduu Cart!');
-      //Get.toNamed(Routes.CREATENEWPASSWORD);
-      Get.offAllNamed(Routes.BOTTOMBAR);
+      _navigateAfterLogin();
     } catch (e, stackTrace) {
       print('Error in _handleSuccessResponse: $e');
       print('Stack trace: $stackTrace');
@@ -431,6 +438,26 @@ class OtpController extends GetxController with BaseController {
         isResendVisible.value = true;
       }
     });
+  }
+
+  /// Returns to the route that requested authentication (e.g. Checkout) or
+  /// falls back to the main BottomBar when none was specified.
+  void _navigateAfterLogin() {
+    final target = redirectRoute;
+    if (target != null && target.isNotEmpty) {
+      Get.until((route) {
+        final name = route.settings.name;
+        return name != Routes.OTP &&
+            name != Routes.LOGIN &&
+            name != Routes.MOBILELOGIN &&
+            name != Routes.REGISTER;
+      });
+      if (Get.currentRoute != target) {
+        Get.toNamed(target, arguments: redirectArgs);
+      }
+      return;
+    }
+    Get.offAllNamed(Routes.BOTTOMBAR);
   }
 
   /// Get device details for API request

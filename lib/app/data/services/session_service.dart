@@ -6,7 +6,6 @@ import 'package:foduu_ecommerce/app/modules/Profie/profile/controllers/profile_c
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/constants/app_exceptions.dart';
-import 'package:foduu_ecommerce/constants/constants.dart';
 import 'package:foduu_ecommerce/constants/firebase_notification.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:foduu_ecommerce/core/services/cartServcie.dart';
@@ -88,16 +87,15 @@ class SessionService {
       }
       final userData = GetStorage().read('userData');
       final userId = userData is Map ? userData['_id']?.toString() : null;
-      final otpLogin = isOtpLogin;
 
       await clearLocalSession();
       unsubscribeFromPushInBackground(userId);
 
-      pendingNotice = "Your session seems to be expired!";
-      otpLogin
-          ? Get.offAllNamed(Routes.MOBILELOGIN)
-          : Get.offAllNamed(Routes.LOGIN);
-      // Let the fade-in finish so the message lands on the Login screen.
+      // Keep user in Guest Mode rather than forcing a login wall.
+      pendingNotice = "Your session expired. You are browsing as a guest.";
+      if (Get.currentRoute != Routes.BOTTOMBAR) {
+        Get.offAllNamed(Routes.BOTTOMBAR);
+      }
       Future.delayed(const Duration(milliseconds: 400), showPendingNotice);
     } finally {
       _isExpiring = false;

@@ -13,10 +13,17 @@ class RegisterController extends GetxController {
 
   late TextEditingController emailController;
   late TextEditingController nameController;
+  late TextEditingController mobileController;
+  late TextEditingController passwordController;
+  final countryCode = '91'.obs;
 
   final isLoading = false.obs;
   final isChecked = false.obs;
   final isOtpMode = true.obs;
+  final isMobileOtpMode = false.obs;
+  final isPasswordMode = false.obs;
+  final authSettingsReady = false.obs;
+  final customerAuthAvailable = true.obs;
 
   final RegisterProvider registerProvider = RegisterProvider();
   Function()? _authListener;
@@ -25,14 +32,27 @@ class RegisterController extends GetxController {
   void onInit() {
     nameController = TextEditingController();
     emailController = TextEditingController();
+    mobileController = TextEditingController();
+    passwordController = TextEditingController();
     isChecked.value = false;
-    loadAuthSettings();
     _authListener = box.listenKey('auth_preference', (_) => loadAuthSettings());
+    refreshAuthSettings();
     super.onInit();
   }
 
+  Future<void> refreshAuthSettings() async {
+    authSettingsReady.value = false;
+    customerAuthAvailable.value =
+        await AuthSettingsHelper.refreshFromBackend();
+    loadAuthSettings();
+    authSettingsReady.value = true;
+  }
+
   void loadAuthSettings() {
-    isOtpMode.value = AuthSettingsHelper.isEmailOtpEnabled();
+    final type = AuthSettingsHelper.getAuthType();
+    isMobileOtpMode.value = type == 'mobile_otp';
+    isPasswordMode.value = type == 'password';
+    isOtpMode.value = type != 'password';
   }
 
   void toggleCheckbox() {
@@ -43,8 +63,8 @@ class RegisterController extends GetxController {
     if (value == null || value.trim().isEmpty) {
       return 'Please enter your full name';
     }
-    if (value.trim().length < 2) {
-      return 'Name is too short';
+    if (value.trim().length < 3 || !RegExp(r'^[A-Za-z ]+$').hasMatch(value.trim())) {
+      return 'Enter a valid name (at least 3 letters)';
     }
     return null;
   }
@@ -59,10 +79,18 @@ class RegisterController extends GetxController {
     return null;
   }
 
+  String? validPassword(String? value) {
+    if (value == null || value.isEmpty) return 'Please enter a password';
+    if (value.length < 6) return 'Password must be at least 6 characters';
+    return null;
+  }
+
   void reset() {
     isChecked.value = false;
     nameController.clear();
     emailController.clear();
+    mobileController.clear();
+    passwordController.clear();
   }
 
   @override
@@ -70,10 +98,20 @@ class RegisterController extends GetxController {
     _authListener?.call();
     nameController.dispose();
     emailController.dispose();
+    mobileController.dispose();
+    passwordController.dispose();
     super.onClose();
   }
 
   Future<void> onSubmit() async {
+    if (!authSettingsReady.value) {
+      HelperFunctions().showSnackBarError('Authentication settings are still loading. Please try again.');
+      return;
+    }
+    if (!customerAuthAvailable.value) {
+      HelperFunctions().showSnackBarError('Customer registration is unavailable for this store. Please contact the store admin.');
+      return;
+    }
     if (!(formKey.currentState?.validate() ?? false)) {
       return;
     }
@@ -89,16 +127,48 @@ class RegisterController extends GetxController {
     try {
       final email = emailController.text.trim();
       final name = nameController.text.trim();
-      final result = await registerProvider.sendOtp(email, name);
+      final mobile = mobileController.text.replaceAll(RegExp(r'[^0-9]'), '');
+      final payload = <String, dynamic>{'name': name};
+      if (isMobileOtpMode.value) {
+        if (mobile.length != 10) {
+          HelperFunctions().showSnackBarError('Please enter a valid 10-digit phone number');
+          return;
+        }
+        payload.addAll({'mobile': mobile, 'country_code': countryCode.value});
+      } else {
+        payload['email'] = email;
+      }
+      if (isPasswordMode.value) payload['password'] = passwordController.text;
+      final result = await registerProvider.registerCustomer(payload);
 
       if (result != null) {
-        HelperFunctions().showSnackBarSuccess('OTP sent to $email');
+        if (isPasswordMode.value) {
+          HelperFunctions().showSnackBarSuccess('Account created. Please sign in.');
+          Get.offNamed(Routes.LOGIN, arguments: Get.arguments);
+          return;
+        }
+        if (isMobileOtpMode.value) {
+          final loginResult = await registerProvider.requestLoginOtp({
+            'mobile': mobile,
+            'country_code': countryCode.value,
+          });
+          if (loginResult == null) return;
+        }
+        final incomingArgs = Get.arguments is Map ? Get.arguments as Map : null;
+        HelperFunctions().showSnackBarSuccess(
+            'OTP sent to ${isMobileOtpMode.value ? mobile : email}');
         Get.toNamed(
           Routes.OTP,
           arguments: {
-            'email': email,
+            'email': isMobileOtpMode.value ? '' : email,
+            'mobile': isMobileOtpMode.value ? mobile : '',
+            'country_code': isMobileOtpMode.value ? countryCode.value : '',
             'name': name,
-            'context': 'register',
+            'context': isMobileOtpMode.value ? 'login' : 'register',
+            if (incomingArgs?['redirectRoute'] != null)
+              'redirectRoute': incomingArgs!['redirectRoute'],
+            if (incomingArgs?['redirectArgs'] != null)
+              'redirectArgs': incomingArgs!['redirectArgs'],
           },
         );
       }

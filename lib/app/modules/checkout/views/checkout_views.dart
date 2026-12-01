@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/app/modules/address/controllers/address_list_controller.dart';
+import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:get/get.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -50,8 +51,92 @@ class CheckoutViews extends GetView<CheckOutController> {
     );
   }
 
-  // ── Address Bar Widget (with edit functionality) ──────────────────────────────
+  // ── Address Bar Widget (with guest sign-in card & edit functionality) ───────
   Widget _buildAddressBar(double width, double height, BuildContext context) {
+    return Obx(() {
+      if (!AuthDetails.loggedIn.value) {
+        return _buildGuestSignInCard(width, height, context);
+      }
+      return _buildAuthenticatedAddressBar(width, height, context);
+    });
+  }
+
+  Widget _buildGuestSignInCard(
+      double width, double height, BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      width: width * 0.94,
+      padding: EdgeInsets.symmetric(
+        horizontal: width * 0.04,
+        vertical: height * 0.02,
+      ),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(height * 0.015),
+        border: Border.all(
+          color: colorScheme.outline.withOpacity(0.25),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.lock_outline_rounded,
+            size: height * 0.04,
+            color: colorScheme.primary,
+          ),
+          SizedBox(height: height * 0.01),
+          Text(
+            "Sign in to continue",
+            style: TextStyle(
+              fontFamily: 'Plus Jakarta Sans',
+              fontSize: height * 0.019,
+              fontWeight: FontWeight.w700,
+              color: colorScheme.onSurface,
+            ),
+          ),
+          SizedBox(height: height * 0.006),
+          Text(
+            "Sign in to choose your delivery address and place your order.",
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Plus Jakarta Sans',
+              fontSize: height * 0.014,
+              color: colorScheme.onSurfaceVariant,
+              height: 1.4,
+            ),
+          ),
+          SizedBox(height: height * 0.015),
+          SizedBox(
+            width: double.infinity,
+            height: 44,
+            child: ElevatedButton(
+              onPressed: controller.openLoginForCheckout,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colorScheme.primary,
+                foregroundColor: colorScheme.onPrimary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                elevation: 0,
+              ),
+              child: const Text(
+                "Sign In / Register",
+                style: TextStyle(
+                  fontFamily: 'Plus Jakarta Sans',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAuthenticatedAddressBar(
+      double width, double height, BuildContext context) {
     return Container(
       width: width * 0.94,
       padding: EdgeInsets.symmetric(
@@ -706,14 +791,18 @@ class CheckoutViews extends GetView<CheckOutController> {
 
           SizedBox(height: height * 0.015),
 
-          // Pay Now Button
+          // Pay Now / Sign In Button
           Obx(() {
             final bool isCartEmpty = cartController.cartItems.isEmpty;
+            final bool isLoggedIn = AuthDetails.loggedIn.value;
+            final String buttonText = isCartEmpty
+                ? "Cart is Empty"
+                : (isLoggedIn ? "Pay Now" : "Sign In to Place Order");
             return SizedBox(
               width: width * 0.90,
               height: height * 0.075,
               child: PrimaryActionButton(
-                text: isCartEmpty ? "Cart is Empty" : "Pay Now",
+                text: buttonText,
                 onPressed: isCartEmpty
                     ? () {
                         HelperFunctions().showSnackBarError(
@@ -721,7 +810,11 @@ class CheckoutViews extends GetView<CheckOutController> {
                         Get.offAllNamed(Routes.BOTTOMBAR);
                       }
                     : () {
-                        controller.processOrder();
+                        if (!isLoggedIn) {
+                          controller.openLoginForCheckout();
+                        } else {
+                          controller.processOrder();
+                        }
                       },
               ),
             );

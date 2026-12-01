@@ -19,6 +19,8 @@ import '/components/paymentGateway/PhonePe.dart';
 import '/components/paymentGateway/COD.dart';
 import '/components/paymentGateway/RazorPay.dart';
 import '/app/modules/address/controllers/address_list_controller.dart';
+import '/app/modules/auth/auth_details.dart';
+import '/constants/constants.dart';
 import '/constants/app_exceptions.dart';
 
 /// 'SANDBOX' for testing, 'PRODUCTION' for a real release build.
@@ -188,27 +190,51 @@ class CheckOutController extends GetxController with BaseController {
 
   // ── Lifecycle ─────────────────────────────────────────────────────────
 
+  Worker? _authWorker;
+
   @override
   void onInit() async {
     super.onInit();
     await getPaymentOption();
-    // Synchronize latest cart status from server
+    // Synchronize latest cart status (server for logged-in, local for guest)
     await CartService.to.fetchCart(useCache: false);
     // Use a short delay to ensure AddressListController has loaded data
     Future.delayed(Duration(milliseconds: 100), () {
+      _attachAddressListeners();
       loadSelectedAddress();
-
-      // Reactively listen to address changes if controller is available
-      if (Get.isRegistered<AddressListController>()) {
-        final addressController = Get.find<AddressListController>();
-        ever(addressController.selectAddress, (_) => loadSelectedAddress());
-        ever(addressController.userAddressList, (_) => loadSelectedAddress());
-      }
     });
+
+    // When a guest signs in from Checkout and returns, hydrate addresses & cart
+    _authWorker = ever<bool>(AuthDetails.loggedIn, (loggedIn) async {
+      if (!loggedIn) return;
+      final addressController = Get.isRegistered<AddressListController>()
+          ? Get.find<AddressListController>()
+          : Get.put(AddressListController());
+      _attachAddressListeners();
+      await addressController.refreshAddresses();
+      loadSelectedAddress();
+      await CartService.to.fetchCart(useCache: false);
+      await getPaymentOption();
+    });
+  }
+
+  void _attachAddressListeners() {
+    if (Get.isRegistered<AddressListController>()) {
+      final addressController = Get.find<AddressListController>();
+      ever(addressController.selectAddress, (_) => loadSelectedAddress());
+      ever(addressController.userAddressList, (_) => loadSelectedAddress());
+    }
+  }
+
+  /// Opens the appropriate login screen and returns the user back to Checkout.
+  void openLoginForCheckout() {
+    final route = isOtpLogin ? Routes.MOBILELOGIN : Routes.LOGIN;
+    Get.toNamed(route, arguments: {'redirectRoute': Routes.CHECKOUT});
   }
 
   @override
   void onClose() {
+    _authWorker?.dispose();
     secondaryPaymentGateway.value = '';
     super.onClose();
   }
@@ -696,6 +722,11 @@ class CheckOutController extends GetxController with BaseController {
   }
 
   Future<void> processOrder() async {
+    if (!AuthDetails.isUserLogin()) {
+      openLoginForCheckout();
+      return;
+    }
+
     await CartService.to.fetchCart(useCache: false);
     if (CartService.to.loadError.value) {
       HelperFunctions().showSnackBarError(

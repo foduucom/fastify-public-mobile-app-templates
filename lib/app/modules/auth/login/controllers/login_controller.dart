@@ -30,7 +30,11 @@ class LoginController extends GetxController with BaseController {
   var isOtpMode = true.obs; // Default to OTP mode
   var isPasswordMode = false.obs;
   var isMobileOtpMode = false.obs;
+  var authSettingsReady = false.obs;
+  var customerAuthAvailable = true.obs;
   Function()? _authListener;
+  String? redirectRoute;
+  dynamic redirectArgs;
 
   // Toggle password visibility (kept for compatibility)
   void togglePasswordVisibility() {
@@ -44,13 +48,25 @@ class LoginController extends GetxController with BaseController {
     passwordController = TextEditingController();
     mobileController = TextEditingController();
 
-    // Load auth settings
-    loadAuthSettings();
+    final args = Get.arguments;
+    if (args is Map) {
+      redirectRoute = args['redirectRoute']?.toString();
+      redirectArgs = args['redirectArgs'];
+    }
 
     // Reactively listen to auth_preference changes in storage
     _authListener = box.listenKey('auth_preference', (value) {
       loadAuthSettings();
     });
+    refreshAuthSettings();
+  }
+
+  Future<void> refreshAuthSettings() async {
+    authSettingsReady.value = false;
+    customerAuthAvailable.value =
+        await AuthSettingsHelper.refreshFromBackend();
+    loadAuthSettings();
+    authSettingsReady.value = true;
   }
 
   void loadAuthSettings() {
@@ -74,11 +90,12 @@ class LoginController extends GetxController with BaseController {
   }
 
   // Validate email format
-  String? validEmail(String value) {
-    if (value.isEmpty) {
+  String? validEmail(String? value) {
+    final candidate = value?.trim() ?? '';
+    if (candidate.isEmpty) {
       return "Please enter your email";
     }
-    if (!GetUtils.isEmail(value)) {
+    if (!GetUtils.isEmail(candidate)) {
       return "Please provide a valid email!";
     }
     return null;
@@ -86,6 +103,14 @@ class LoginController extends GetxController with BaseController {
 
   /// Main submit handler - routes to OTP or password flow
   Future<void> onSubmit() async {
+    if (!authSettingsReady.value) {
+      HelperFunctions().showSnackBarError('Authentication settings are still loading. Please try again.');
+      return;
+    }
+    if (!customerAuthAvailable.value) {
+      HelperFunctions().showSnackBarError('Customer login is unavailable for this store. Please contact the store admin.');
+      return;
+    }
     // Validate form
     if (!loginFormKey.currentState!.validate()) return;
 
@@ -177,7 +202,9 @@ class LoginController extends GetxController with BaseController {
           'mobile': isMobile ? mobileController.text.trim() : '',
           'country_code': isMobile ? countryCode.value.replaceAll('+', '') : '',
           'from_login': true,
-          'context': 'login' // Explicitly set context
+          'context': 'login', // Explicitly set context
+          if (redirectRoute != null) 'redirectRoute': redirectRoute,
+          if (redirectArgs != null) 'redirectArgs': redirectArgs,
         });
       }
     } catch (e, stackTrace) {
@@ -271,6 +298,8 @@ class LoginController extends GetxController with BaseController {
           'mobile': '',
           'country_code': '',
           'context': 'login',
+          if (redirectRoute != null) 'redirectRoute': redirectRoute,
+          if (redirectArgs != null) 'redirectArgs': redirectArgs,
         });
       } else {
         // Handle error responses

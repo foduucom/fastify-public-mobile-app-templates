@@ -829,11 +829,10 @@ class CartView extends GetView<CartController> {
                     if (AuthDetails.isUserLogin()) {
                       Get.toNamed(Routes.ADDRESS_LIST);
                     } else {
-                      showCartAuthBottomSheet(
-                        title: "Sign in to Place Order",
-                        message:
-                            "Please sign in to choose your delivery address and complete checkout.",
-                      );
+                      // Parity with parent website (foduu-electro.foduu.store):
+                      // guests can proceed into Checkout to review their order
+                      // summary and sign in inline to save an address.
+                      Get.toNamed(Routes.CHECKOUT);
                     }
                   },
                   style: ElevatedButton.styleFrom(

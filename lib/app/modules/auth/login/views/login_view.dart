@@ -31,8 +31,12 @@ class LoginView extends GetView<LoginController> {
         actions: [
           InkWell(
             onTap: () {
-              controller.box.write('isLogin', false);
-              Get.offAllNamed(Routes.BOTTOMBAR);
+              if (Get.previousRoute.isNotEmpty) {
+                Get.back();
+              } else {
+                controller.box.write('isLogin', false);
+                Get.offAllNamed(Routes.BOTTOMBAR);
+              }
             },
             child: Center(
               child: Padding(
@@ -104,7 +108,23 @@ class LoginView extends GetView<LoginController> {
             SizedBox(height: height * 0.05),
 
             // Form Section - OTP Only (No Password Field)
-            Form(
+            Obx(() => !controller.authSettingsReady.value
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : !controller.customerAuthAvailable.value
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Center(
+                          child: Text(
+                            'Customer logins are currently unavailable for this store. Please contact the store admin.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: colorScheme.onSurfaceVariant),
+                          ),
+                        ),
+                      )
+                    : Form(
               key: controller.loginFormKey,
               child: Column(
                 children: [
@@ -195,7 +215,7 @@ class LoginView extends GetView<LoginController> {
                               focusColor: colorScheme.primary,
                               disabledColor: colorScheme.outline,
                               fillColor: colorScheme.surface,
-                              //validator: controller.validEmail,
+                              validator: controller.validEmail,
                             ),
                           ],
                         )),
@@ -341,7 +361,7 @@ class LoginView extends GetView<LoginController> {
                         InkWell(
                           onTap: () {
                             print('Sign up clicked');
-                            Get.toNamed(Routes.REGISTER);
+                            Get.toNamed(Routes.REGISTER, arguments: Get.arguments);
                           },
                           child: Text(
                             'Sign up',
@@ -360,7 +380,7 @@ class LoginView extends GetView<LoginController> {
                   SizedBox(height: height * 0.05),
                 ],
               ),
-            ),
+            )),
           ],
         ),
       ),

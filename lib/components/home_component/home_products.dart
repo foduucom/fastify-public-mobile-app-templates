@@ -1755,12 +1755,16 @@ class _TrendingProductCardState extends State<TrendingProductSection>
                           color: colorScheme.primary,
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          'View Product',
-                          style: textTheme.labelSmall?.copyWith(
-                            color: colorScheme.primary,
-                            fontWeight: FontWeight.w500,
-                            fontSize: 11,
+                        Flexible(
+                          child: Text(
+                            'View Product',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: colorScheme.primary,
+                              fontWeight: FontWeight.w500,
+                              fontSize: 11,
+                            ),
                           ),
                         ),
                       ],

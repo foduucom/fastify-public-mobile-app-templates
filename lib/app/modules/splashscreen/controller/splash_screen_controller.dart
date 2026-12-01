@@ -50,14 +50,14 @@ class SplashScreenController extends GetxController with BaseController {
 
         progressValue.value = 0.9;
 
-        // Check if user is already logged in
-        bool isLogin = box.read('isLogin') ?? false;
+        // Route logged-in users and returning guests straight to the main app
+        bool isLogin = box.read('isLogin') == true || box.read('isLogin') == 'true';
+        bool isIntroViewed = box.read('isIntroViewed') == true;
 
-        if (isLogin) {
-          // User is logged in, go to bottom bar
+        if (isLogin || isIntroViewed) {
           Get.offAllNamed(Routes.BOTTOMBAR);
         } else {
-          // Route unauthenticated users to onboarding
+          // Route first-time unauthenticated users to onboarding
           Get.offAllNamed(Routes.ONBOARDING);
         }
 
@@ -67,8 +67,10 @@ class SplashScreenController extends GetxController with BaseController {
       }
     } catch (e) {
       print('Error fetching settings: $e');
-      // A server hiccup must never sign a returning user out.
-      if (box.read('isLogin') ?? false) {
+      // A server hiccup must never sign a returning user out or force login.
+      final isLogin = box.read('isLogin') == true || box.read('isLogin') == 'true';
+      final isIntroViewed = box.read('isIntroViewed') == true;
+      if (isLogin || isIntroViewed) {
         Get.offAllNamed(Routes.BOTTOMBAR);
       } else {
         Get.offAllNamed(Routes.ONBOARDING);

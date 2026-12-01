@@ -1,4 +1,6 @@
 import 'package:get_storage/get_storage.dart';
+import 'package:foduu_ecommerce/app/data/basic_provider.dart';
+import 'package:foduu_ecommerce/core/config/app_config.dart';
 
 /// Helper class to manage authentication settings from API
 class AuthSettingsHelper {
@@ -15,6 +17,34 @@ class AuthSettingsHelper {
     } catch (e) {
       print('Error reading auth preference: $e');
       return null;
+    }
+  }
+
+  /// Refresh the preference from the same public-settings endpoint used at
+  /// startup. Auth screens call this with cache disabled so a saved admin
+  /// change is applied before the customer submits the form.
+  static Future<bool> refreshFromBackend() async {
+    try {
+      final response = await BasicProvider('public-settings')
+          .getRequest(useCache: false);
+      final settings = AppConfig.instance.applyPublicSettings(response);
+      final preference = settings?['auth_preference'];
+      if (preference is! Map) return false;
+      // AppConfig also mirrors public settings into storage for legacy readers.
+      // Await this write explicitly: auth controllers read the same key as soon
+      // as this refresh completes, and must not observe the previous method.
+      final normalizedPreference = Map<String, dynamic>.from(preference);
+      await _box.write('auth_preference', normalizedPreference);
+      final method = preference['auth_method']?.toString().trim().toLowerCase();
+      final supported = method == 'mobile_otp' ||
+          method == 'email_otp' ||
+          method == 'email_password';
+      return supported &&
+          settings?['customer_auth_allowed'] != false &&
+          settings?['provider_ready'] != false;
+    } catch (e) {
+      print('Could not refresh customer auth preference: $e');
+      return false;
     }
   }
 
@@ -38,7 +68,7 @@ class AuthSettingsHelper {
     final authMethod = authPref['auth_method']?.toString().toLowerCase().trim();
     if (authMethod == 'email_otp' || authMethod == 'otp') return true;
     if (authMethod != null && authMethod.isNotEmpty) return false;
-    return _toBool(authPref['email_otp'], true);
+    return _toBool(authPref['email_otp'], false);
   }
 
   /// Check if email/password authentication is enabled
@@ -74,10 +104,10 @@ class AuthSettingsHelper {
       return 'password';
     }
 
-    // Fallback based on individual flags
-    if (isEmailOtpEnabled()) return 'otp';
+    // Older APIs may omit auth_method; respect the explicit enabled flag.
     if (isMobileOtpEnabled()) return 'mobile_otp';
     if (isEmailPasswordEnabled()) return 'password';
+    if (isEmailOtpEnabled()) return 'otp';
 
     return 'otp'; // safe passwordless default
   }
