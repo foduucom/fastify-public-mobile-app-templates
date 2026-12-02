@@ -15,6 +15,7 @@ class RegisterController extends GetxController {
   late TextEditingController nameController;
   late TextEditingController mobileController;
   late TextEditingController passwordController;
+  late TextEditingController confirmPasswordController;
   final countryCode = '91'.obs;
   final countryIsoCode = 'IN'.obs;
 
@@ -23,6 +24,8 @@ class RegisterController extends GetxController {
   final isOtpMode = true.obs;
   final isMobileOtpMode = false.obs;
   final isPasswordMode = false.obs;
+  final isPasswordVisible = false.obs;
+  final isConfirmPasswordVisible = false.obs;
   final authSettingsReady = false.obs;
   final customerAuthAvailable = true.obs;
 
@@ -35,6 +38,7 @@ class RegisterController extends GetxController {
     emailController = TextEditingController();
     mobileController = TextEditingController();
     passwordController = TextEditingController();
+    confirmPasswordController = TextEditingController();
     isChecked.value = false;
     _authListener = box.listenKey('auth_preference', (_) => loadAuthSettings());
     refreshAuthSettings();
@@ -94,12 +98,19 @@ class RegisterController extends GetxController {
     return null;
   }
 
+  String? validPasswordConfirmation(String? value) {
+    if (value == null || value.isEmpty) return 'Please confirm your password';
+    if (value != passwordController.text) return 'Passwords do not match';
+    return null;
+  }
+
   void reset() {
     isChecked.value = false;
     nameController.clear();
     emailController.clear();
     mobileController.clear();
     passwordController.clear();
+    confirmPasswordController.clear();
   }
 
   @override
@@ -109,6 +120,7 @@ class RegisterController extends GetxController {
     emailController.dispose();
     mobileController.dispose();
     passwordController.dispose();
+    confirmPasswordController.dispose();
     super.onClose();
   }
 

@@ -55,6 +55,18 @@ class LoginController extends GetxController with BaseController {
     if (args is Map) {
       redirectRoute = args['redirectRoute']?.toString();
       redirectArgs = args['redirectArgs'];
+      final email = args['email']?.toString().trim();
+      if (email != null && email.isNotEmpty) {
+        emailController.text = email;
+      }
+      final mobile = args['mobile']?.toString().trim();
+      if (mobile != null && mobile.isNotEmpty) {
+        mobileController.text = mobile;
+      }
+      final countryCode = args['country_code']?.toString().trim();
+      if (countryCode != null && countryCode.isNotEmpty) {
+        this.countryCode.value = countryCode;
+      }
     }
 
     // Reactively listen to auth_preference changes in storage
@@ -312,6 +324,7 @@ class LoginController extends GetxController with BaseController {
         }
 
         await AuthDetails().updateUserDetailsFromServer();
+        if (!AuthDetails.isUserLogin()) return;
         try {
           await CartService.to.syncLocalCartToServer();
           await CartService.to.fetchCart(useCache: false);
@@ -321,6 +334,7 @@ class LoginController extends GetxController with BaseController {
         } catch (e) {
           debugPrint('Account data refresh after password sign-in failed: $e');
         }
+        if (!AuthDetails.isUserLogin()) return;
 
         passwordController.clear();
         HelperFunctions().showSnackBarSuccess('Login successful!');

@@ -5,6 +5,7 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
+import 'package:foduu_ecommerce/app/data/basic_provider.dart';
 import 'package:foduu_ecommerce/app/modules/auth/otp/provider/otp_provider.dart';
 import 'package:foduu_ecommerce/app/modules/auth/register/provider/register_provider.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
@@ -128,8 +129,11 @@ class OtpController extends GetxController with BaseController {
     } catch (error) {
       isLoading(false);
       print('OTP verification error: $error');
-      HelperFunctions()
-          .showSnackBarError("OTP verification failed. Please try again.");
+      HelperFunctions().showSnackBarError(
+        error is StateError
+            ? error.message.toString()
+            : 'OTP verification failed. Please try again.',
+      );
     }
   }
 
@@ -212,48 +216,49 @@ class OtpController extends GetxController with BaseController {
   Future<void> _handleSuccessResponse(Map<String, dynamic> response) async {
     try {
       final responseBody = response['body'];
-      AuthDetails.saveLoginResponse(responseBody);
-
-      // Check if data exists and is Map
-      if (responseBody['data'] == null) {
-        throw Exception('User data not found in response');
+      if (responseBody is! Map || responseBody['data'] is! Map) {
+        throw StateError('The OTP response did not contain customer details.');
+      }
+      if (!AuthDetails.saveLoginResponse(responseBody, markLoggedIn: false) ||
+          AuthDetails.getToken() == null) {
+        await _returnToLoginAfterSessionFailure(
+          'The server verified the OTP but did not return a usable sign-in token.',
+        );
+        return;
       }
 
-      final userData = responseBody['data'];
-
-      // Check if userData is actually a Map
-      if (userData is! Map<String, dynamic>) {
-        debugPrint('OTP verification returned an unexpected user data shape.');
-
-        // Try to handle if it's a string or other type
-        if (userData is String) {
-          // If data is just a string message
-          box.write('isLogin', true);
-          box.write('userEmail', email.value);
-          box.write('userName', 'User');
-
-          HelperFunctions().showSnackBarSuccess('OTP verified successfully');
-          isLoading(false);
-          _navigateAfterLogin();
-          return;
-        }
-        throw Exception('Invalid user data format');
-      }
-
-      // Now safely extract data with null checks
-      final Map<String, dynamic> safeUserData = userData;
-
-      // Extract with null coalescing
-      final userId = safeUserData['id']?.toString() ?? 'unknown_id';
+      final safeUserData = Map<String, dynamic>.from(responseBody['data']);
+      final userId =
+          (safeUserData['_id'] ?? safeUserData['id'])?.toString() ?? '';
       final userEmail = safeUserData['email']?.toString() ?? email.value;
       final userName = safeUserData['name']?.toString() ?? 'User';
 
-      // Store data
-      box.write('isLogin', true);
-      box.write('userData', safeUserData);
+      dynamic profile;
+      try {
+        profile = await BasicProvider('auth/customer/profile')
+            .getRequest(useCache: false, retry: false);
+      } on UnAuthorizedException {
+        await _returnToLoginAfterSessionFailure(
+          'The OTP was accepted, but the backend rejected the sign-in session. Please sign in again.',
+        );
+        return;
+      } catch (_) {
+        await _returnToLoginAfterSessionFailure(
+          'Could not confirm the sign-in session. Please sign in again.',
+        );
+        return;
+      }
+      if (profile == null || !AuthDetails.completeLogin()) {
+        await _returnToLoginAfterSessionFailure(
+          'Could not confirm the sign-in session. Please sign in again.',
+        );
+        return;
+      }
+      box.write('userData', profile);
+
       box.write('userEmail', userEmail);
       box.write('userName', userName);
-      box.write('userId', userId);
+      if (userId.isNotEmpty) box.write('userId', userId);
 
       // Sync any guest cart items added during Guest Mode to server
       try {
@@ -264,6 +269,10 @@ class OtpController extends GetxController with BaseController {
         }
       } catch (e) {
         print('Cart sync error on login: $e');
+      }
+      if (!AuthDetails.isUserLogin()) {
+        isLoading(false);
+        return;
       }
 
       // Navigate back to caller intent (e.g. Checkout) or Home
@@ -276,6 +285,22 @@ class OtpController extends GetxController with BaseController {
       isLoading(false);
       rethrow;
     }
+  }
+
+  Future<void> _returnToLoginAfterSessionFailure(String message) async {
+    await AuthDetails.discardPendingLogin();
+    isLoading(false);
+    if (otpContext.value == OtpContext.forgotPassword) {
+      HelperFunctions().showSnackBarError(message);
+      return;
+    }
+    Get.offNamed(Routes.LOGIN, arguments: {
+      'redirectRoute': redirectRoute ?? Routes.BOTTOMBAR,
+      if (email.value.isNotEmpty) 'email': email.value,
+      if (mobile.value.isNotEmpty) 'mobile': mobile.value,
+      if (countryCode.value.isNotEmpty) 'country_code': countryCode.value,
+    });
+    HelperFunctions().showSnackBarError(message);
   }
 
   // Future<void> verifyOtp({required String otp}) async {

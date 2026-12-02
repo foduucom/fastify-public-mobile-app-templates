@@ -107,7 +107,7 @@ The parsed value is written in the existing GetStorage namespace `app_config_<we
 1. `main()` initializes local storage, app configuration, services, theme state, and route registrations.
 2. The app always opens `Routes.SPLASH`.
 3. Splash checks a stored authenticated session with `SessionService.validateAtLaunch()` when the local auth flag indicates a signed-in customer. A valid session continues as authenticated. A definitive expired/invalid session is cleared. Network errors do not automatically clear an otherwise stored session.
-4. Splash calls `BasicProvider('public-settings').getRequest()` and passes the response to `AppConfig.applyPublicSettings()`.
+4. Splash calls `BasicProvider('public-settings').getRequest(retry: false)` and passes the response to `AppConfig.applyPublicSettings()`. The call has an 18-second outer timeout; the provider can still return its cached response when the network is unavailable.
 5. The resolved guest-checkout value is applied before Splash chooses the next route.
 6. Routing is based on the current authenticated state first, then the guest-checkout policy and onboarding state.
 
@@ -126,7 +126,7 @@ else:
 
 When settings cannot be fetched, Splash still makes a route decision using the last persisted value. A clean install with no saved setting uses `false`, which routes an unauthenticated user to Onboarding. The API provider supports its normal local cache fallback for transient network failures; therefore an offline launch can use an older cached settings response.
 
-The former post-first-frame session validation in `main.dart` was removed so Splash performs session validation before deciding where to route. Firebase initialization remains best-effort and occurs in the background. Public settings are also reachable through the existing theme-required gate’s retry action.
+The former post-first-frame session validation in `main.dart` was removed so Splash performs session validation before deciding where to route. Firebase initialization remains best-effort and occurs in the background. Startup settings and theme handling now belong to Splash; the root app builder no longer replaces the routed app with a separate theme-required gate.
 
 ## 6. Onboarding and authentication transitions
 
@@ -177,8 +177,9 @@ Session cleanup also retains the active `app_config_<websiteDomain>` record. Thi
 | File | Responsibility in this feature |
 | --- | --- |
 | `lib/core/config/app_config.dart` | Parse nested/flat settings, resolve conflicts, cache per-store value, expose the fail-closed getter. |
-| `lib/main.dart` | Always enter through Splash and guard unauthenticated route navigation when guests are disabled. |
-| `lib/app/modules/splashscreen/controller/splash_screen_controller.dart` | Validate stored session, fetch/apply public settings, choose the first user route. |
+| `lib/main.dart` | Always enter through Splash and guard unauthenticated route navigation when guests are disabled. The root builder keeps Splash visible even before a backend theme is available. |
+| `lib/app/modules/splashscreen/controller/splash_screen_controller.dart` | Validate the stored session, make a bounded settings request, apply settings/theme, expose retry/continue recovery, and choose the first user route. |
+| `lib/app/modules/splashscreen/view/splashscreen_view.dart` | Render startup progress and settings failure actions within the existing Splash screen. |
 | `lib/app/modules/onboarding/controllers/onboarding_controller.dart` | Route current onboarding completion to Login or BottomBar from auth + setting state. |
 | `lib/app/modules/intro/controllers/intro_controller.dart` | Apply the same decision to the alternate intro completion path. |
 | `lib/app/modules/auth/login/controllers/login_controller.dart` | Keep the Login UI aware of the latest guest-checkout setting after settings refresh. |
@@ -236,7 +237,7 @@ For both setting values, cover:
 - API unavailable with a previously cached value and API unavailable with no known value.
 - Switching the setting on the server and relaunching the app.
 
-Also inspect the existing theme-required startup gate with no local theme and an unavailable settings API. Confirm the app can still present the intended Onboarding/Login experience and does not remain indefinitely behind the theme error gate.
+Verify the Splash loading, retry, and continue states with no local theme and an unavailable settings API. Confirm Continue reaches the intended Onboarding/Login experience and never leaves the customer behind a theme-only screen.
 
 ### Preserve these invariants during future work
 
@@ -247,8 +248,39 @@ Also inspect the existing theme-required startup gate with no local theme and an
 - Public setting state remains associated with the active store/domain and survives session clearing.
 - Keep the change client-side unless the user separately authorizes backend work.
 
-## 11. Work and verification status
+## 11. Startup recovery implementation update
 
-The listed Dart files were changed for the guest-checkout feature. The bundled Dart formatter was run, and `git diff --check` passed. Flutter tests, static analysis, builds, backend checks, and device verification were not run in this chat.
+**Date:** 2026-12-02
+**Reason:** The user reported that startup never reached the expected app screen and instead showed “Store theme unavailable” or “Loading store theme.” They requested that startup problems be handled on Splash instead of introducing a separate blocking screen.
+
+### Finding from the report and current code
+
+The root `GetMaterialApp.builder` checked `ThemeController.hasTheme` and replaced the routed app with `_ThemeRequiredGate` when no valid light theme was cached. The Splash route/controller was responsible for requesting `public-settings` and applying the server theme. This meant a clean install without a cached theme could have its Splash route hidden by the gate before Splash could make the request. The log excerpt also showed a cold launch with no stored light or dark theme. Later theme parsing and socket log entries are not evidence that the same cold-start flow completed its settings request.
+
+The API response in `log.txt` contains both `guest_checkout.enabled: true` and `guest_checkout_enabled: true`, plus `app_theme_color.light` and `.dark`. The change keeps these existing settings parsing rules. The observed socket connection errors (`studio.foduu.store:0`) and the Android insufficient-storage install message are recorded separately in the logs; this startup change does not claim to repair those issues.
+
+### Changes made
+
+| File | Update |
+| --- | --- |
+| `lib/main.dart` | Removed `_ThemeRequiredGate` and its separate settings retry request. The app builder now keeps the routed app visible, so Splash can run regardless of whether a cached theme exists. Existing Splash initial routing and guest-route guard remain in place. |
+| `lib/app/modules/splashscreen/controller/splash_screen_controller.dart` | Made Splash the single startup path for session validation, public-settings loading, theme application, and route selection. Public settings use `retry: false` plus an 18-second outer timeout; `BasicProvider` still provides its existing cached-response fallback. A missing/unusable theme palette no longer blocks navigation because the theme manager supplies its neutral shell palette. When settings cannot be loaded, Splash exposes a retry action and a continue action; Continue routes using the last saved guest setting, or the existing fail-closed `false` default when no setting is known. |
+| `lib/app/modules/splashscreen/view/splashscreen_view.dart` | Reworked the existing Splash presentation to show the store image, startup progress/status, and an inline settings error with Retry and Continue actions. No separate theme error screen is used. |
+
+### Resulting startup behavior
+
+- Valid settings and a usable theme: Splash applies the settings/theme, then routes according to authenticated state and guest-checkout policy.
+- Valid settings but missing or unusable theme colors: Splash continues with the neutral shell theme and routes normally.
+- Transient network failure with cached public settings: the provider returns cached settings and Splash applies/routes from that snapshot.
+- Settings unavailable with no usable cached response: Splash stays visible with Retry and Continue. Retry attempts startup again. Continue uses the persisted guest policy; unknown policy remains disabled/fail-closed and sends an unauthenticated customer to Onboarding.
+- A valid authenticated session still routes to BottomBar regardless of guest policy. A definitive expired session is cleared by the existing session validation before routing.
+
+### Verification status and limits
+
+The three changed Dart files were formatted with the bundled Dart formatter, and `git diff --check` passed when scoped to those files. No tests, analyzer, build, or on-device verification were run for this startup update. The settings timeout/error UX and route behavior still need the device journeys listed above. No backend behavior was changed. The neutral shell is a startup fallback, not a replacement for a valid store-provided theme.
+
+## 12. Work and verification status
+
+The guest-checkout implementation files listed in section 8 were changed in the earlier feature work. The startup recovery changes and their limited verification are documented in section 11. Flutter tests, static analysis, builds, backend checks, and device verification were not run for this startup recovery update.
 
 Other pre-existing modified files in the working tree were not part of this feature document and should not be reverted as part of follow-up work.

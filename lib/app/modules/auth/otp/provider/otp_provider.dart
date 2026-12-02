@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:foduu_ecommerce/app/data/cookie_client_manager.dart';
-import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/constants/app_exceptions.dart';
 import 'package:foduu_ecommerce/constants/constants.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
@@ -51,9 +50,6 @@ class OtpProvider extends GetConnect {
       }
 
       if (response.statusCode == 200) {
-        // Save the login response including token using AuthDetails
-        AuthDetails.saveLoginResponse(responseBody);
-
         // Return both response body and headers (for cookies)
         return {
           'body': responseBody,

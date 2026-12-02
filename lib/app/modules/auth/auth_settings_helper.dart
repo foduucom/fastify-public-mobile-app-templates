@@ -42,13 +42,20 @@ class AuthSettingsHelper {
       final apiMethod = preference is Map
           ? _normalizeAuthType(preference['auth_method']?.toString())
           : null;
-      final method = storefrontMode?.authType ?? apiMethod;
+      // An explicit auth_method from the backend is the source of truth.
+      // The rendered storefront form is only a fallback for older APIs that
+      // omit the method (or when public-settings is unavailable).
+      final method = apiMethod ?? storefrontMode?.authType;
       if (method == null) {
         return const AuthPreferenceRefreshResult.unavailable();
       }
+      print(
+        'Customer auth mode resolved to $method from '
+        '${apiMethod != null ? 'public-settings' : 'storefront fallback'}.',
+      );
 
-      // Save the mode rendered by the customer-facing storefront. The API
-      // settings cache can lag behind that page after an admin save.
+      // Persist the resolved mode so Login, Registration, and Checkout render
+      // the same authentication form.
       final normalizedPreference = preference is Map
           ? Map<String, dynamic>.from(preference)
           : <String, dynamic>{};
@@ -78,7 +85,9 @@ class AuthSettingsHelper {
         authType: method,
         available: apiExplicitlyBlocksAuth
             ? false
-            : storefrontMode?.available ?? apiAllowsAuth,
+            : apiAvailabilityKnown
+                ? apiAllowsAuth
+                : storefrontMode?.available ?? apiAllowsAuth,
       );
     } catch (e) {
       print('Could not refresh customer auth preference: $e');

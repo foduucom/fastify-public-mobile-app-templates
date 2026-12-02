@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/app/modules/address/controllers/address_list_controller.dart';
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
+import 'package:foduu_ecommerce/app/modules/auth/auth_phone_helper.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
+import 'package:foduu_ecommerce/app/modules/address/widgets/region_picker_sheet.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:get/get.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shimmer/shimmer.dart';
@@ -27,20 +30,18 @@ class CheckoutViews extends GetView<CheckOutController> {
         title: "Checkout",
         showRight: false,
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: EdgeInsets.symmetric(
           horizontal: width * 0.04,
           vertical: height * 0.015,
         ),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ADDRESS BAR (Integrated from first design)
             _buildAddressBar(width, height, context),
-
-            SizedBox(height: height * 0.01),
-
-            // PAYMENT METHODS SECTION (Integrated from second design)
+            SizedBox(height: height * 0.02),
             _buildPaymentMethodsSection(width, height, context),
+            SizedBox(height: height * 0.02),
           ],
         ),
       ),
@@ -51,22 +52,22 @@ class CheckoutViews extends GetView<CheckOutController> {
   // ── Address Bar Widget (with guest sign-in card & edit functionality) ───────
   Widget _buildAddressBar(double width, double height, BuildContext context) {
     return Obx(() {
+      if (controller.isGuestCheckoutFlow) {
+        return _buildGuestDetailsForm(width, height, context);
+      }
       if (!AuthDetails.loggedIn.value) {
-        return _buildGuestSignInCard(width, height, context);
+        return _buildGuestDetailsForm(width, height, context);
       }
       return _buildAuthenticatedAddressBar(width, height, context);
     });
   }
 
-  Widget _buildGuestSignInCard(
+  Widget _buildGuestDetailsForm(
       double width, double height, BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
       width: width * 0.94,
-      padding: EdgeInsets.symmetric(
-        horizontal: width * 0.04,
-        vertical: height * 0.02,
-      ),
+      padding: EdgeInsets.all(width * 0.04),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(height * 0.015),
@@ -75,59 +76,294 @@ class CheckoutViews extends GetView<CheckOutController> {
           width: 1,
         ),
       ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.lock_outline_rounded,
-            size: height * 0.04,
-            color: colorScheme.primary,
-          ),
-          SizedBox(height: height * 0.01),
-          Text(
-            "Sign in to continue",
-            style: TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
-              fontSize: height * 0.019,
-              fontWeight: FontWeight.w700,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          SizedBox(height: height * 0.006),
-          Text(
-            "Sign in to choose your delivery address and place your order.",
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
-              fontSize: height * 0.014,
-              color: colorScheme.onSurfaceVariant,
-              height: 1.4,
-            ),
-          ),
-          SizedBox(height: height * 0.015),
-          SizedBox(
-            width: double.infinity,
-            height: 44,
-            child: ElevatedButton(
-              onPressed: controller.openLoginForCheckout,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colorScheme.primary,
-                foregroundColor: colorScheme.onPrimary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                elevation: 0,
-              ),
-              child: const Text(
-                "Sign In / Register",
+      child: Form(
+        key: controller.guestCheckoutFormKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Delivery and contact details',
                 style: TextStyle(
                   fontFamily: 'Plus Jakarta Sans',
+                  fontSize: height * 0.019,
                   fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                ),
+                  color: colorScheme.onSurface,
+                )),
+            SizedBox(height: height * 0.006),
+            Text(
+              'Enter the details needed to create your order. We’ll verify your account using the store’s current sign-up method.',
+              style: TextStyle(
+                fontFamily: 'Plus Jakarta Sans',
+                fontSize: height * 0.014,
+                color: colorScheme.onSurfaceVariant,
+                height: 1.4,
               ),
             ),
+            SizedBox(height: height * 0.018),
+            Obx(() {
+              if (!controller.guestAuthReady.value) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (!controller.guestAuthAvailable.value) {
+                return Text(
+                  'Account registration is unavailable right now.',
+                  style: TextStyle(color: colorScheme.error),
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _guestTextField(
+                    label: 'Full name',
+                    controller: controller.guestNameController,
+                    keyboardType: TextInputType.name,
+                    validator: (value) => (value?.trim().length ?? 0) < 2
+                        ? 'Enter your full name'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  _guestTextField(
+                    label: 'Email address',
+                    controller: controller.guestEmailController,
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (value) => GetUtils.isEmail(value?.trim() ?? '')
+                        ? null
+                        : 'Enter a valid email address',
+                  ),
+                  if (controller.guestAuthType.value == 'mobile_otp') ...[
+                    const SizedBox(height: 12),
+                    IntlPhoneField(
+                      controller: controller.guestMobileController,
+                      initialCountryCode: 'IN',
+                      languageCode: 'en',
+                      decoration: const InputDecoration(
+                        labelText: 'Phone number',
+                        border: OutlineInputBorder(),
+                      ),
+                      onCountryChanged: (country) {
+                        controller.guestPhoneCountryCode.value =
+                            country.dialCode;
+                        controller.guestPhoneCountryIso.value = country.code;
+                      },
+                      onChanged: (phone) {
+                        controller.guestPhoneCountryCode.value =
+                            phone.countryCode;
+                        controller.guestPhoneCountryIso.value =
+                            phone.countryISOCode;
+                      },
+                      validator: (phone) => phone == null ||
+                              !AuthPhoneHelper.isValidCompleteNumber(
+                                phone.completeNumber,
+                                countryIsoCode:
+                                    controller.guestPhoneCountryIso.value,
+                              )
+                          ? 'Enter a valid phone number'
+                          : null,
+                    ),
+                  ],
+                  if (controller.guestAuthType.value == 'password') ...[
+                    const SizedBox(height: 12),
+                    Obx(() => _guestTextField(
+                          label: 'Create password',
+                          controller: controller.guestPasswordController,
+                          obscureText: !controller.isGuestPasswordVisible.value,
+                          suffixIcon: IconButton(
+                            tooltip: controller.isGuestPasswordVisible.value
+                                ? 'Hide password'
+                                : 'Show password',
+                            icon: Icon(
+                              controller.isGuestPasswordVisible.value
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                            onPressed: () =>
+                                controller.isGuestPasswordVisible.toggle(),
+                          ),
+                          validator: (value) => (value?.length ?? 0) < 6
+                              ? 'Password must be at least 6 characters'
+                              : null,
+                        )),
+                    const SizedBox(height: 12),
+                    Obx(() => _guestTextField(
+                          label: 'Confirm password',
+                          controller: controller.guestConfirmPasswordController,
+                          obscureText:
+                              !controller.isGuestConfirmPasswordVisible.value,
+                          suffixIcon: IconButton(
+                            tooltip:
+                                controller.isGuestConfirmPasswordVisible.value
+                                    ? 'Hide password'
+                                    : 'Show password',
+                            icon: Icon(
+                              controller.isGuestConfirmPasswordVisible.value
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                            onPressed: () => controller
+                                .isGuestConfirmPasswordVisible
+                                .toggle(),
+                          ),
+                          validator: controller.validGuestPasswordConfirmation,
+                        )),
+                  ],
+                  const SizedBox(height: 8),
+                  Obx(() => CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: controller.guestTermsAccepted.value,
+                        onChanged: (value) => controller
+                            .guestTermsAccepted.value = value ?? false,
+                        title: const Text(
+                          'I agree to the Terms and Privacy Policy',
+                          style: TextStyle(fontSize: 13),
+                        ),
+                      )),
+                ],
+              );
+            }),
+            const SizedBox(height: 18),
+            Text('Delivery address',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: colorScheme.onSurface,
+                )),
+            const SizedBox(height: 12),
+            Obx(() => _guestRegionField(
+                  context,
+                  label: 'Country',
+                  value: controller.isGuestCountryLoading.value
+                      ? 'Loading countries…'
+                      : controller.guestSelectedCountry['name']?.toString(),
+                  errorText: controller.hasTriedGuestCheckout.value &&
+                          controller.guestSelectedCountry.isEmpty
+                      ? 'Select your country'
+                      : null,
+                  enabled: !controller.isGuestCountryLoading.value,
+                  onTap: () async {
+                    final country = await showRegionPicker(
+                      context,
+                      title: 'Select country',
+                      searchHint: 'Search countries',
+                      loader: controller.loadGuestCountries,
+                      selectedId:
+                          controller.guestSelectedCountry['_id']?.toString(),
+                    );
+                    if (country != null) {
+                      controller.selectGuestCountry(country);
+                    }
+                  },
+                )),
+            const SizedBox(height: 12),
+            _guestTextField(
+              label: 'Street / address',
+              controller: controller.guestStreetController,
+              keyboardType: TextInputType.streetAddress,
+              validator: (value) => value?.trim().isNotEmpty == true
+                  ? null
+                  : 'Enter your street address',
+            ),
+            const SizedBox(height: 12),
+            _guestTextField(
+              label: 'Landmark (optional)',
+              controller: controller.guestLandmarkController,
+              keyboardType: TextInputType.streetAddress,
+            ),
+            const SizedBox(height: 12),
+            Obx(() => _guestRegionField(
+                  context,
+                  label: 'State',
+                  value: controller.guestSelectedState['name']?.toString(),
+                  errorText: controller.hasTriedGuestCheckout.value &&
+                          controller.guestSelectedState.isEmpty
+                      ? 'Select your state'
+                      : null,
+                  enabled: controller.guestSelectedCountry.isNotEmpty,
+                  onTap: () async {
+                    final state = await showRegionPicker(
+                      context,
+                      title: 'Select state',
+                      searchHint: 'Search states',
+                      loader: controller.loadGuestStates,
+                      selectedId:
+                          controller.guestSelectedState['_id']?.toString(),
+                    );
+                    if (state != null) controller.selectGuestState(state);
+                  },
+                )),
+            const SizedBox(height: 12),
+            _guestTextField(
+              label: 'City',
+              controller: controller.guestCityController,
+              validator: (value) =>
+                  value?.trim().isNotEmpty == true ? null : 'Enter your city',
+            ),
+            const SizedBox(height: 12),
+            _guestTextField(
+              label: 'Postal code',
+              controller: controller.guestPostalCodeController,
+              keyboardType: TextInputType.number,
+              validator: (value) => value?.trim().isNotEmpty == true
+                  ? null
+                  : 'Enter your postal code',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _guestTextField({
+    required String label,
+    required TextEditingController controller,
+    TextInputType? keyboardType,
+    bool obscureText = false,
+    String? Function(String?)? validator,
+    Widget? suffixIcon,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      obscureText: obscureText,
+      textInputAction: TextInputAction.next,
+      validator: validator,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+        isDense: true,
+        suffixIcon: suffixIcon,
+      ),
+    );
+  }
+
+  Widget _guestRegionField(
+    BuildContext context, {
+    required String label,
+    required String? value,
+    required VoidCallback onTap,
+    bool enabled = true,
+    String? errorText,
+  }) {
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(4),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          errorText: errorText,
+          border: const OutlineInputBorder(),
+          isDense: true,
+          suffixIcon: const Icon(Icons.arrow_drop_down),
+        ),
+        child: Text(
+          value?.isNotEmpty == true ? value! : 'Select $label',
+          style: TextStyle(
+            color: enabled
+                ? Theme.of(context).colorScheme.onSurface
+                : Theme.of(context).disabledColor,
           ),
-        ],
+        ),
       ),
     );
   }
@@ -790,30 +1026,66 @@ class CheckoutViews extends GetView<CheckOutController> {
 
           // Pay Now / Sign In Button
           Obx(() {
-            final bool isCartEmpty = cartController.cartItems.isEmpty;
+            final bool hasPendingOrder = controller.hasPendingOrder;
+            final bool isCartEmpty =
+                cartController.cartItems.isEmpty && !hasPendingOrder;
             final bool isLoggedIn = AuthDetails.loggedIn.value;
             final bool isRefreshing = controller.isRefreshingAccountState.value;
+            final bool isAuthSettingsLoading = controller.isGuestCheckoutFlow &&
+                !isLoggedIn &&
+                !controller.guestAuthReady.value;
+            final bool isAuthUnavailable = controller.isGuestCheckoutFlow &&
+                !isLoggedIn &&
+                controller.guestAuthReady.value &&
+                !controller.guestAuthAvailable.value;
+            final bool isCountryLoading = controller.isGuestCheckoutFlow &&
+                !isLoggedIn &&
+                controller.isGuestCountryLoading.value;
             final bool isProcessing = !controller.isCheckoutReady.value ||
                 controller.isCheckoutProcessing.value ||
                 controller.isCreatingOrder.value ||
                 controller.isPreparingCheckout.value ||
+                controller.isGuestRegistrationInProgress.value ||
+                controller.isSavingGuestAddress.value ||
+                isAuthSettingsLoading ||
+                isCountryLoading ||
                 isRefreshing;
             final String buttonText = isProcessing
                 ? (isRefreshing
                     ? "Refreshing Account"
-                    : controller.isCheckoutReady.value
-                        ? "Processing Order"
-                        : "Loading Checkout")
-                : isCartEmpty
-                    ? "Cart is Empty"
-                    : (isLoggedIn ? "Pay Now" : "Sign In to Place Order");
+                    : isCountryLoading
+                        ? "Loading delivery locations"
+                        : isAuthSettingsLoading
+                            ? "Loading sign-up options"
+                            : controller.isCheckoutReady.value
+                                ? "Processing Order"
+                                : "Loading Checkout")
+                : isAuthUnavailable
+                    ? "Registration Unavailable"
+                    : hasPendingOrder
+                        ? (controller.canRetryPendingPayment
+                            ? "Retry Payment"
+                            : "View Order Details")
+                        : isCartEmpty
+                            ? "Cart is Empty"
+                            : controller.isGuestCheckoutFlow && !isLoggedIn
+                                ? switch (controller.guestAuthType.value) {
+                                    'password' => "Create Account & Continue",
+                                    'mobile_otp' => "Register & Verify Phone",
+                                    _ => "Register & Verify Email",
+                                  }
+                                : (isLoggedIn
+                                    ? (controller.isGuestCheckoutFlow
+                                        ? "Place Order"
+                                        : "Pay Now")
+                                    : "Sign In to Place Order");
             return SizedBox(
               width: width * 0.90,
               height: height * 0.075,
               child: PrimaryActionButton(
                 text: buttonText,
                 isLoading: isProcessing,
-                onPressed: isProcessing
+                onPressed: isProcessing || isAuthUnavailable
                     ? null
                     : isCartEmpty
                         ? () {
@@ -822,7 +1094,12 @@ class CheckoutViews extends GetView<CheckOutController> {
                             Get.offAllNamed(Routes.BOTTOMBAR);
                           }
                         : () {
-                            if (!isLoggedIn) {
+                            if (hasPendingOrder) {
+                              controller.processOrder();
+                            } else if (controller.isGuestCheckoutFlow &&
+                                !isLoggedIn) {
+                              controller.startGuestCheckoutRegistration();
+                            } else if (!isLoggedIn) {
                               controller.openLoginForCheckout();
                             } else {
                               controller.processOrder();

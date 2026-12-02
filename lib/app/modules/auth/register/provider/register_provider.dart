@@ -10,7 +10,10 @@ class RegisterProvider extends GetConnect {
     return apiURL + path;
   }
 
-  Future<Map<String, dynamic>> _postRegister(Map<String, dynamic> payload) async {
+  Future<Map<String, dynamic>> _postRegister(
+    Map<String, dynamic> payload, {
+    bool showError = true,
+  }) async {
     final client = CookieClientManager.getClient();
     final response = await client.post(
       Uri.parse(fetchUrl("auth/register")),
@@ -53,7 +56,7 @@ class RegisterProvider extends GetConnect {
       errorMessage = responseBody;
     }
 
-    HelperFunctions().showSnackBarError(errorMessage);
+    if (showError) HelperFunctions().showSnackBarError(errorMessage);
     return {
       'body': responseBody,
       'headers': response.headers,
@@ -73,6 +76,15 @@ class RegisterProvider extends GetConnect {
       HelperFunctions().showSnackBarError('Registration failed: $e');
       rethrow;
     }
+  }
+
+  /// Returns the backend result without showing an error toast. Checkout uses
+  /// this to distinguish an existing account from a failed registration and
+  /// route into the configured sign-in method without a misleading error.
+  Future<Map<String, dynamic>> registerCustomerResult(
+    Map<String, dynamic> payload,
+  ) {
+    return _postRegister(payload, showError: false);
   }
 
   /// Phone registration is followed by the regular login OTP endpoint.
@@ -99,7 +111,8 @@ class RegisterProvider extends GetConnect {
         return {'body': body, 'statusCode': response.statusCode};
       }
       final message = body is Map
-          ? (body['message'] ?? body['error'] ?? 'Could not send OTP').toString()
+          ? (body['message'] ?? body['error'] ?? 'Could not send OTP')
+              .toString()
           : 'Could not send OTP';
       HelperFunctions().showSnackBarError(message);
       return null;

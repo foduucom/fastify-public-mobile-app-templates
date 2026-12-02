@@ -95,24 +95,49 @@ class AuthDetails with BaseController {
   //   }
   // }
 
-  static void saveLoginResponse(dynamic response) {
-    if (response is! Map) return;
-    box.write('userData', response);
-    box.write('isLogin', true);
-
+  static bool saveLoginResponse(
+    dynamic response, {
+    bool markLoggedIn = true,
+  }) {
+    if (response is! Map) return false;
     final data = response['data'];
-    dynamic token =
+    final dynamic tokenData =
         data is Map ? (data['token'] ?? data['access_token']) : null;
-    token ??= response['token'] ?? response['access_token'];
+    final resolvedTokenData =
+        tokenData ?? response['token'] ?? response['access_token'];
+    dynamic token = resolvedTokenData;
     if (token is Map) {
       final value = token['value'] ?? token['access_token'] ?? token['token'];
-      if (value != null && value.toString().isNotEmpty) {
-        box.write('token', value.toString());
-      }
-      if (token['expiry'] != null) box.write('tokenExpiry', token['expiry']);
-    } else if (token != null && token.toString().isNotEmpty) {
-      box.write('token', token.toString());
+      token = value;
     }
+    if (token == null || token.toString().trim().isEmpty) {
+      return false;
+    }
+    box.write('token', token.toString());
+    if (resolvedTokenData is Map && resolvedTokenData['expiry'] != null) {
+      box.write('tokenExpiry', resolvedTokenData['expiry']);
+    } else {
+      box.remove('tokenExpiry');
+    }
+    box.write('userData', response);
+    // OTP sign-in can store a provisional bearer token, validate it against a
+    // protected endpoint, and only then publish the signed-in state.
+    box.write('isLogin', markLoggedIn);
+    return true;
+  }
+
+  static bool completeLogin() {
+    final token = getToken();
+    if (token == null || token.trim().isEmpty) return false;
+    box.write('isLogin', true);
+    return true;
+  }
+
+  static Future<void> discardPendingLogin() async {
+    await box.remove('isLogin');
+    await box.remove('token');
+    await box.remove('tokenExpiry');
+    await box.remove('userData');
   }
 
   static dynamic getUserDetails() {

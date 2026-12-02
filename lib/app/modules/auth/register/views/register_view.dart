@@ -36,21 +36,6 @@ class _RegisterViewState extends State<RegisterView> {
           physics: const BouncingScrollPhysics(),
           padding: EdgeInsets.symmetric(horizontal: width * 0.05),
           children: [
-            Obx(() => !controller.authSettingsReady.value
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                : !controller.customerAuthAvailable.value
-                    ? Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 20),
-                        child: Text(
-                          'Customer registration is currently unavailable for this store. Please contact the store admin.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: colorScheme.onSurfaceVariant),
-                        ),
-                      )
-                    : const SizedBox.shrink()),
             SizedBox(height: height * 0.04),
 
             // Header
@@ -217,11 +202,57 @@ class _RegisterViewState extends State<RegisterView> {
                             Obx(() => controller.isPasswordMode.value
                                 ? TextFormField(
                                     controller: controller.passwordController,
-                                    obscureText: true,
-                                    decoration: const InputDecoration(
+                                    obscureText:
+                                        !controller.isPasswordVisible.value,
+                                    decoration: InputDecoration(
                                         labelText: 'Password',
-                                        hintText: 'Enter your password'),
+                                        hintText: 'Enter your password',
+                                        suffixIcon: IconButton(
+                                          tooltip:
+                                              controller.isPasswordVisible.value
+                                                  ? 'Hide password'
+                                                  : 'Show password',
+                                          icon: Icon(
+                                              controller.isPasswordVisible.value
+                                                  ? Icons.visibility_off
+                                                  : Icons.visibility),
+                                          onPressed: () => controller
+                                              .isPasswordVisible
+                                              .toggle(),
+                                        )),
                                     validator: controller.validPassword,
+                                  )
+                                : const SizedBox.shrink()),
+                            Obx(() => controller.isPasswordMode.value
+                                ? Padding(
+                                    padding: const EdgeInsets.only(top: 12),
+                                    child: TextFormField(
+                                      controller:
+                                          controller.confirmPasswordController,
+                                      obscureText: !controller
+                                          .isConfirmPasswordVisible.value,
+                                      decoration: InputDecoration(
+                                        labelText: 'Confirm Password',
+                                        hintText: 'Repeat your password',
+                                        suffixIcon: IconButton(
+                                          tooltip: controller
+                                                  .isConfirmPasswordVisible
+                                                  .value
+                                              ? 'Hide password'
+                                              : 'Show password',
+                                          icon: Icon(controller
+                                                  .isConfirmPasswordVisible
+                                                  .value
+                                              ? Icons.visibility_off
+                                              : Icons.visibility),
+                                          onPressed: () => controller
+                                              .isConfirmPasswordVisible
+                                              .toggle(),
+                                        ),
+                                      ),
+                                      validator:
+                                          controller.validPasswordConfirmation,
+                                    ),
                                   )
                                 : const SizedBox.shrink()),
 

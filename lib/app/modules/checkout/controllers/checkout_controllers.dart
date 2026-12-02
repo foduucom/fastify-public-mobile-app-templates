@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:foduu_ecommerce/components/dialogs/out_of_stock_sheet.dart';
 import 'package:foduu_ecommerce/core/services/wishlistService.dart';
@@ -22,6 +23,13 @@ import '/components/paymentGateway/COD.dart';
 import '/components/paymentGateway/RazorPay.dart';
 import '/app/modules/address/controllers/address_list_controller.dart';
 import '/app/modules/auth/auth_details.dart';
+import '/app/modules/auth/auth_phone_helper.dart';
+import '/app/modules/auth/auth_settings_helper.dart';
+import '/app/modules/auth/login/provider/login_provider.dart';
+import '/app/modules/auth/register/provider/register_provider.dart';
+import '/app/data/models/region_model.dart';
+import '/app/data/services/region_service.dart';
+import '/app/modules/address/widgets/region_picker_sheet.dart';
 import '/core/config/app_config.dart';
 
 /// 'SANDBOX' for testing, 'PRODUCTION' for a real release build.
@@ -33,6 +41,43 @@ const String kPhonePeEnvironment = 'SANDBOX';
 const String kPhonePeAppScheme = 'foduuecommerceapp2';
 
 class CheckOutController extends GetxController with BaseController {
+  final guestCheckoutFormKey = GlobalKey<FormState>();
+  final guestNameController = TextEditingController();
+  final guestEmailController = TextEditingController();
+  final guestMobileController = TextEditingController();
+  final guestStreetController = TextEditingController();
+  final guestLandmarkController = TextEditingController();
+  final guestCityController = TextEditingController();
+  final guestPostalCodeController = TextEditingController();
+  final guestPasswordController = TextEditingController();
+  final guestConfirmPasswordController = TextEditingController();
+  final isGuestPasswordVisible = false.obs;
+  final isGuestConfirmPasswordVisible = false.obs;
+  final guestPhoneCountryCode = '91'.obs;
+  final guestPhoneCountryIso = 'IN'.obs;
+  final guestSelectedCountry = <String, dynamic>{}.obs;
+  final guestSelectedState = <String, dynamic>{}.obs;
+  final guestTermsAccepted = false.obs;
+  final hasTriedGuestCheckout = false.obs;
+  final guestAuthType = ''.obs;
+  final guestAuthReady = false.obs;
+  final guestAuthAvailable = false.obs;
+  final isGuestCountryLoading = true.obs;
+  final isGuestRegistrationInProgress = false.obs;
+  final isSavingGuestAddress = false.obs;
+  final bool isGuestCheckoutFlow = !AuthDetails.isUserLogin();
+  String? _guestAddressId;
+  static const String _pendingOrderStorageKey = 'checkout_pending_order';
+  Map<String, dynamic>? _pendingOrderResponse;
+  String _pendingOrderId = '';
+  String _pendingOrderNo = '';
+  String _pendingPaymentMethod = '';
+  double _pendingPaymentAmount = 0;
+  double _pendingCodAmount = 0;
+  bool _pendingCodPrepayment = false;
+  bool get hasPendingOrder => _pendingOrderId.isNotEmpty;
+  bool get canRetryPendingPayment => _pendingOrderResponse != null;
+
   // ── Observable state ──────────────────────────────────────────────────
   var deliveryOption = {}.obs;
   RxInt selectedIndex = 0.obs;
@@ -203,11 +248,20 @@ class CheckOutController extends GetxController with BaseController {
   @override
   void onInit() async {
     super.onInit();
+    final savedPendingOrder = box.read(_pendingOrderStorageKey);
+    if (savedPendingOrder is Map) {
+      _pendingOrderId = (savedPendingOrder['id'] ?? '').toString();
+      _pendingOrderNo = (savedPendingOrder['order_no'] ?? '').toString();
+    }
     // Install this before the first awaits so a fast guest sign-in cannot
     // complete before Checkout starts listening for the account transition.
     _authWorker = ever<bool>(AuthDetails.loggedIn, (loggedIn) {
       if (loggedIn && !isClosed) unawaited(_refreshCheckoutAccountState());
     });
+    if (isGuestCheckoutFlow) {
+      unawaited(_refreshGuestAuthSettings());
+      unawaited(_selectDefaultGuestCountry());
+    }
     await getPaymentOption();
     if (isClosed) return;
     // Synchronize latest cart status (server for logged-in, local for guest)
@@ -268,8 +322,416 @@ class CheckOutController extends GetxController with BaseController {
     _addressListenerController = null;
   }
 
+  Future<void> startGuestCheckoutRegistration() async {
+    if (isGuestRegistrationInProgress.value) return;
+    if (!isGuestCheckoutFlow || AuthDetails.isUserLogin()) {
+      await processOrder();
+      return;
+    }
+    if (!guestAuthReady.value) {
+      HelperFunctions().showSnackBarError(
+        'Authentication settings are still loading. Please try again.',
+      );
+      return;
+    }
+    if (!guestAuthAvailable.value) {
+      HelperFunctions().showSnackBarError(
+        'Customer registration is unavailable for this store right now.',
+      );
+      return;
+    }
+    if (isGuestCountryLoading.value) {
+      HelperFunctions().showSnackBarError(
+        'Delivery locations are still loading. Please try again in a moment.',
+      );
+      return;
+    }
+    hasTriedGuestCheckout.value = true;
+    if (!(guestCheckoutFormKey.currentState?.validate() ?? false)) return;
+    if (guestSelectedCountry.isEmpty || guestSelectedState.isEmpty) {
+      HelperFunctions().showSnackBarError(
+        'Select your delivery country and state to continue.',
+      );
+      return;
+    }
+    if (!guestTermsAccepted.value) {
+      HelperFunctions().showSnackBarError(
+        'Please accept the Terms and Privacy Policy to create your account.',
+      );
+      return;
+    }
+    if (CartService.to.pendingGuestCartCount == 0) {
+      HelperFunctions().showSnackBarError(
+        'Your cart is empty. Add products before checkout.',
+      );
+      return;
+    }
+
+    isGuestRegistrationInProgress.value = true;
+    try {
+      final name = guestNameController.text.trim();
+      final email = guestEmailController.text.trim();
+      final authType = guestAuthType.value;
+
+      if (authType == 'mobile_otp') {
+        final phone = AuthPhoneHelper.parseNationalNumber(
+          number: guestMobileController.text,
+          countryCode: guestPhoneCountryCode.value,
+          countryIsoCode: guestPhoneCountryIso.value,
+        );
+        if (phone == null) {
+          HelperFunctions().showSnackBarError(
+            'Enter a valid mobile number with its country code.',
+          );
+          return;
+        }
+        final registrationResult =
+            await RegisterProvider().registerCustomerResult({
+          'name': name,
+          'mobile': phone.number,
+          'country_code': phone.countryCode.replaceAll(RegExp(r'[^0-9]'), ''),
+        });
+        if (registrationResult['success'] != true &&
+            !_isExistingAccountRegistration(registrationResult)) {
+          _showRegistrationFailure(registrationResult);
+          return;
+        }
+        final otpResult = await RegisterProvider().requestLoginOtp({
+          'mobile': phone.number,
+          'country_code': phone.countryCode.replaceAll(RegExp(r'[^0-9]'), ''),
+        });
+        if (otpResult == null) return;
+
+        Get.toNamed(Routes.OTP, arguments: {
+          'email': '',
+          'mobile': phone.number,
+          'country_code': phone.countryCode.replaceAll(RegExp(r'[^0-9]'), ''),
+          'name': name,
+          'context': 'login',
+          'redirectRoute': Routes.CHECKOUT,
+        });
+        return;
+      }
+
+      final registrationPayload = <String, dynamic>{
+        'name': name,
+        'email': email,
+      };
+      if (authType == 'password') {
+        registrationPayload['password'] = guestPasswordController.text;
+      }
+      final registerResult =
+          await RegisterProvider().registerCustomerResult(registrationPayload);
+
+      if (authType == 'password') {
+        if (registerResult['success'] != true) {
+          if (_isExistingAccountRegistration(registerResult)) {
+            openLoginForCheckout(email: email);
+            HelperFunctions().showSnackBarSuccess(
+              'This email already has an account. Sign in to continue.',
+            );
+          } else {
+            _showRegistrationFailure(registerResult);
+          }
+          return;
+        }
+        await _signInNewGuestAccount(email, guestPasswordController.text);
+        return;
+      }
+
+      if (registerResult['success'] != true) {
+        if (!_isExistingAccountRegistration(registerResult)) {
+          _showRegistrationFailure(registerResult);
+          return;
+        }
+        final otpResult =
+            await RegisterProvider().requestLoginOtp({'email': email});
+        if (otpResult == null) return;
+        Get.toNamed(Routes.OTP, arguments: {
+          'email': email,
+          'mobile': '',
+          'name': name,
+          'context': 'login',
+          'redirectRoute': Routes.CHECKOUT,
+        });
+        return;
+      }
+
+      Get.toNamed(Routes.OTP, arguments: {
+        'email': email,
+        'mobile': '',
+        'name': name,
+        'context': 'register',
+        'redirectRoute': Routes.CHECKOUT,
+      });
+    } catch (error) {
+      debugPrint('Guest checkout registration failed: $error');
+      HelperFunctions().showSnackBarError(
+        'Could not continue checkout. Please review your details and try again.',
+      );
+    } finally {
+      isGuestRegistrationInProgress.value = false;
+    }
+  }
+
+  bool _isExistingAccountRegistration(Map<String, dynamic> result) {
+    final status = int.tryParse(result['statusCode']?.toString() ?? '');
+    final rawMessage = result['message'] ??
+        (result['body'] is Map
+            ? ((result['body'] as Map)['message'] ??
+                (result['body'] as Map)['error'] ??
+                (result['body'] as Map)['data'])
+            : result['body']);
+    final message = rawMessage?.toString().toLowerCase() ?? '';
+    return status == 409 ||
+        message.contains('already registered') ||
+        message.contains('already exists') ||
+        message.contains('already in use');
+  }
+
+  void _showRegistrationFailure(Map<String, dynamic> result) {
+    final rawMessage = result['message'] ??
+        (result['body'] is Map
+            ? ((result['body'] as Map)['message'] ??
+                (result['body'] as Map)['error'] ??
+                (result['body'] as Map)['data'])
+            : result['body']);
+    final message = rawMessage?.toString().trim() ?? '';
+    HelperFunctions().showSnackBarError(message.isNotEmpty
+        ? message
+        : 'Could not create your account. Please try again.');
+  }
+
+  Future<void> _signInNewGuestAccount(String email, String password) async {
+    final deviceDetails = await HelperFunctions.getDeviceDetails().catchError(
+      (_) => <String, dynamic>{
+        'device_type': 'unknown',
+        'device_model': 'unknown',
+        'os_version': 'unknown',
+      },
+    );
+    final response = await LoginProvider().sendLoginRequest({
+      'email': email,
+      'password': password,
+      'device_details': deviceDetails,
+    });
+    final statusCode = response['statusCode'];
+    dynamic responseBody = response['body'];
+    if (responseBody is String) {
+      try {
+        responseBody = jsonDecode(responseBody);
+      } catch (_) {
+        responseBody = null;
+      }
+    }
+    if ((statusCode != 200 && statusCode != 201) || responseBody is! Map) {
+      final message = responseBody is Map
+          ? (responseBody['message'] ?? responseBody['data'])?.toString()
+          : null;
+      HelperFunctions().showSnackBarError(
+        message?.isNotEmpty == true
+            ? message!
+            : 'Account created, but sign-in did not complete. Please try again.',
+      );
+      return;
+    }
+
+    AuthDetails.saveLoginResponse(responseBody);
+    if (!AuthDetails.isUserLogin() || AuthDetails.getToken() == null) {
+      AuthDetails.box.write('isLogin', false);
+      AuthDetails.box.remove('token');
+      AuthDetails.box.remove('tokenExpiry');
+      AuthDetails.box.remove('userData');
+      HelperFunctions().showSnackBarError(
+        'The server did not return a sign-in session. Please try again.',
+      );
+      return;
+    }
+
+    guestPasswordController.clear();
+    await AuthDetails().updateUserDetailsFromServer();
+    if (!AuthDetails.isUserLogin()) return;
+    await _refreshCheckoutAccountState();
+    if (!AuthDetails.isUserLogin()) return;
+    await _ensureServerCartReady();
+  }
+
+  Future<bool> _ensureServerCartReady() async {
+    if (!AuthDetails.isUserLogin()) return false;
+    if (CartService.to.pendingGuestCartCount > 0) {
+      final synced = await CartService.to.syncLocalCartToServer();
+      if (!synced) {
+        HelperFunctions().showSnackBarError(
+          'Some cart items could not be synced. Your saved cart is intact; retry checkout.',
+        );
+        return false;
+      }
+    } else {
+      await CartService.to.fetchCart(useCache: false);
+    }
+    if (CartService.to.loadError.value) {
+      HelperFunctions().showSnackBarError(
+        'Could not verify your server cart. Please try again.',
+      );
+      return false;
+    }
+    if (CartService.to.cartItems.isEmpty) {
+      HelperFunctions().showSnackBarError(
+        'The server cart is empty. Your saved guest cart has not been removed.',
+      );
+      return false;
+    }
+    return true;
+  }
+
+  Future<String?> _extractAddressId(dynamic value) async {
+    if (value is Map) {
+      for (final key in const ['_id', 'id', 'address_id']) {
+        final candidate = value[key]?.toString() ?? '';
+        if (candidate.isNotEmpty && candidate != 'null') return candidate;
+      }
+      for (final key in const ['data', 'address']) {
+        final result = await _extractAddressId(value[key]);
+        if (result != null) return result;
+      }
+      final addresses = value['addresses'];
+      if (addresses is List && addresses.isNotEmpty) {
+        return _extractAddressId(addresses.first);
+      }
+    } else if (value is List && value.isNotEmpty) {
+      return _extractAddressId(value.first);
+    }
+    return null;
+  }
+
+  Future<List<dynamic>> _fetchCustomerAddresses() async {
+    final response = await BasicProvider('customer/addresses')
+        .getRequest(useCache: false)
+        .catchError(handleError);
+    if (response is List) return response;
+    if (response is Map && response['data'] is List) {
+      return List<dynamic>.from(response['data'] as List);
+    }
+    if (response is Map &&
+        response['data'] is Map &&
+        response['data']['data'] is List) {
+      return List<dynamic>.from(response['data']['data'] as List);
+    }
+    return <dynamic>[];
+  }
+
+  dynamic _matchingGuestAddress(List<dynamic> addresses) {
+    final addressMobile = _guestAddressMobile;
+    String regionId(dynamic value) => value is Map
+        ? (value['_id'] ?? value['id'] ?? '').toString()
+        : (value ?? '').toString();
+    String regionName(dynamic value) => value is Map
+        ? (value['name'] ?? '').toString().trim().toLowerCase()
+        : (value ?? '').toString().trim().toLowerCase();
+
+    return addresses.firstWhereOrNull(
+      (raw) =>
+          raw is Map &&
+          raw['street']?.toString().trim() ==
+              guestStreetController.text.trim() &&
+          raw['postal_code']?.toString().trim() ==
+              guestPostalCodeController.text.trim() &&
+          (addressMobile.isEmpty ||
+              raw['mobile']?.toString().trim() == addressMobile) &&
+          raw['email']?.toString().trim().toLowerCase() ==
+              guestEmailController.text.trim().toLowerCase() &&
+          regionName(raw['city']) ==
+              guestCityController.text.trim().toLowerCase() &&
+          regionId(raw['country']) == guestSelectedCountry['_id']?.toString() &&
+          regionId(raw['state']) == guestSelectedState['_id']?.toString(),
+    );
+  }
+
+  Future<bool> _saveGuestAddress() async {
+    if (_guestAddressId != null) {
+      selectedAddressData.value = {
+        '_id': _guestAddressId,
+        'name': guestNameController.text.trim(),
+        'email': guestEmailController.text.trim(),
+        'mobile': _guestAddressMobile,
+        'street': guestStreetController.text.trim(),
+        'landmark': guestLandmarkController.text.trim(),
+        'city': guestCityController.text.trim(),
+        'state': Map<String, dynamic>.from(guestSelectedState),
+        'country': Map<String, dynamic>.from(guestSelectedCountry),
+        'postal_code': guestPostalCodeController.text.trim(),
+      };
+      return true;
+    }
+
+    if (isSavingGuestAddress.value) return false;
+    isSavingGuestAddress.value = true;
+    try {
+      final addressController = Get.isRegistered<AddressListController>()
+          ? Get.find<AddressListController>()
+          : Get.put(AddressListController());
+      var addresses = await _fetchCustomerAddresses();
+      var savedAddress = _matchingGuestAddress(addresses);
+      if (savedAddress is Map) {
+        _guestAddressId =
+            (savedAddress['_id'] ?? savedAddress['id'])?.toString();
+        if (_guestAddressId?.isNotEmpty == true) {
+          selectedAddressData.value = Map<String, dynamic>.from(savedAddress);
+          return true;
+        }
+      }
+
+      final payload = <String, dynamic>{
+        'name': guestNameController.text.trim(),
+        'email': guestEmailController.text.trim(),
+        'street': guestStreetController.text.trim(),
+        'landmark': guestLandmarkController.text.trim(),
+        'country': guestSelectedCountry['_id'],
+        'state': guestSelectedState['_id'],
+        'city': guestCityController.text.trim(),
+        'postal_code': guestPostalCodeController.text.trim(),
+        'address_type': 'Home',
+        'is_default': 1,
+      };
+      final addressMobile = _guestAddressMobile;
+      if (addressMobile.isNotEmpty) payload['mobile'] = addressMobile;
+      final response = await BasicProvider('customer/addresses/add')
+          .postRequest(payload)
+          .catchError(handleError);
+      if (response == null) return false;
+
+      _guestAddressId = await _extractAddressId(response);
+      addresses = await _fetchCustomerAddresses();
+      await addressController.resolveAddressesNames(addresses);
+      addressController.userAddressList.assignAll(addresses);
+
+      savedAddress = _matchingGuestAddress(addresses);
+      if (savedAddress is Map) {
+        _guestAddressId ??=
+            (savedAddress['_id'] ?? savedAddress['id'])?.toString();
+        selectedAddressData.value = Map<String, dynamic>.from(savedAddress);
+      }
+      if (_guestAddressId == null || _guestAddressId!.isEmpty) {
+        HelperFunctions().showSnackBarError(
+          'Address was saved, but its reference could not be retrieved. Please select it from your addresses and retry.',
+        );
+        return false;
+      }
+      selectedAddressData['_id'] = _guestAddressId;
+      return true;
+    } catch (error) {
+      debugPrint('Saving checkout address failed: $error');
+      HelperFunctions().showSnackBarError(
+        'Could not save your delivery address. Please review it and try again.',
+      );
+      return false;
+    } finally {
+      isSavingGuestAddress.value = false;
+    }
+  }
+
   /// Opens the appropriate login screen and returns the user back to Checkout.
-  void openLoginForCheckout() {
+  void openLoginForCheckout({String? email}) {
     if (!AppConfig.instance.isGuestCheckoutEnabled &&
         !AuthDetails.isUserLogin()) {
       Get.offAllNamed(Routes.ONBOARDING);
@@ -277,7 +739,10 @@ class CheckOutController extends GetxController with BaseController {
     }
     // LoginView resolves mobile OTP, email OTP, or password from live settings.
     // The generated MOBILELOGIN route is not registered in this app.
-    Get.toNamed(Routes.LOGIN, arguments: {'redirectRoute': Routes.CHECKOUT});
+    Get.toNamed(Routes.LOGIN, arguments: {
+      'redirectRoute': Routes.CHECKOUT,
+      if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+    });
   }
 
   @override
@@ -286,7 +751,128 @@ class CheckOutController extends GetxController with BaseController {
     _disposeAddressListeners();
     _authWorker?.dispose();
     secondaryPaymentGateway.value = '';
+    guestNameController.dispose();
+    guestEmailController.dispose();
+    guestMobileController.dispose();
+    guestStreetController.dispose();
+    guestLandmarkController.dispose();
+    guestCityController.dispose();
+    guestPostalCodeController.dispose();
+    guestPasswordController.dispose();
+    guestConfirmPasswordController.dispose();
     super.onClose();
+  }
+
+  Future<void> _refreshGuestAuthSettings() async {
+    guestAuthReady.value = false;
+    final result = await AuthSettingsHelper.refreshFromBackend();
+    if (isClosed) return;
+    guestAuthType.value = result.authType ?? AuthSettingsHelper.getAuthType();
+    guestAuthAvailable.value = result.available;
+    guestAuthReady.value = true;
+  }
+
+  Future<void> _selectDefaultGuestCountry() async {
+    if (guestSelectedCountry.isNotEmpty) {
+      isGuestCountryLoading.value = false;
+      return;
+    }
+    try {
+      final countries = await RegionService.fetchCountries(search: 'india');
+      final india = countries.items.firstWhereOrNull((country) =>
+          country.slug.toLowerCase() == 'india' ||
+          country.name.toLowerCase() == 'india');
+      if (!isClosed && india != null && guestSelectedCountry.isEmpty) {
+        selectGuestCountry(india);
+      }
+    } catch (error) {
+      debugPrint('Could not load default checkout country: $error');
+    } finally {
+      if (!isClosed) isGuestCountryLoading.value = false;
+    }
+  }
+
+  String? validGuestPasswordConfirmation(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Please confirm your password';
+    }
+    if (value != guestPasswordController.text) {
+      return 'Passwords do not match';
+    }
+    return null;
+  }
+
+  Future<RegionPage> loadGuestCountries(int page, String search) =>
+      RegionService.fetchCountries(page: page, search: search);
+
+  Future<RegionPage> loadGuestStates(int page, String search) async {
+    var slug = guestSelectedCountry['slug']?.toString() ?? '';
+    if (slug.isEmpty) {
+      final selectedName = guestSelectedCountry['name']?.toString() ?? '';
+      final countryPage = await RegionService.fetchCountries(
+        page: 1,
+        search: selectedName,
+      );
+      final selectedId = guestSelectedCountry['_id']?.toString();
+      final match = countryPage.items.firstWhereOrNull(
+            (country) => country.id == selectedId,
+          ) ??
+          countryPage.items.firstWhereOrNull(
+            (country) =>
+                country.name.toLowerCase() == selectedName.toLowerCase(),
+          );
+      slug = match?.slug ?? '';
+      if (slug.isNotEmpty) guestSelectedCountry['slug'] = slug;
+    }
+    if (slug.isEmpty) {
+      throw StateError('Select a valid country before loading states.');
+    }
+    return RegionService.fetchStates(
+      countrySlug: slug,
+      page: page,
+      search: search,
+    );
+  }
+
+  void selectGuestCountry(Region country) {
+    guestSelectedCountry.value = {
+      '_id': country.id,
+      'name': country.name,
+      'slug': country.slug,
+    };
+    guestSelectedState.clear();
+  }
+
+  void selectGuestState(Region state) {
+    guestSelectedState.value = {
+      '_id': state.id,
+      'name': state.name,
+    };
+  }
+
+  String get _guestNationalMobile =>
+      AuthPhoneHelper.parseNationalNumber(
+        number: guestMobileController.text,
+        countryCode: guestPhoneCountryCode.value,
+        countryIsoCode: guestPhoneCountryIso.value,
+      )?.number ??
+      guestMobileController.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+  String get _guestAddressMobile {
+    if (guestAuthType.value == 'mobile_otp') return _guestNationalMobile;
+    String findMobile(dynamic value) {
+      if (value is! Map) return '';
+      final direct =
+          (value['mobile'] ?? value['phone'] ?? '').toString().trim();
+      if (direct.isNotEmpty && direct != 'null') return direct;
+      for (final key in const ['data', 'user', 'customer', 'profile']) {
+        final nested = findMobile(value[key]);
+        if (nested.isNotEmpty) return nested;
+      }
+      return '';
+    }
+
+    return findMobile(AuthDetails.getUserDetails());
   }
 
   // ── Payment options ───────────────────────────────────────────────────
@@ -759,32 +1345,40 @@ class CheckOutController extends GetxController with BaseController {
     final String rawOrderId =
         (orderResponse['_id'] ?? orderResponse['id'] ?? "").toString();
     final String orderNo = (orderResponse['order_no'] ?? rawOrderId).toString();
+    _rememberPendingOrder(
+      response: orderResponse,
+      id: rawOrderId,
+      orderNo: orderNo,
+      method: methodName,
+      paymentAmount: amount,
+    );
 
     try {
-      await _processGatewayPayment(
-        methodName: methodName,
-        amount: amount,
-        orderResponse: orderResponse,
-        rawOrderId: rawOrderId,
-      );
-
-      Get.offAllNamed(
-        Routes.ORDERSUCCESS,
-        arguments: {'id': rawOrderId, 'order_no': orderNo},
-      );
+      await _resumePendingOrder();
     } catch (e) {
       if (e.toString().contains('cancelled') ||
           e.toString().contains('Cancelled') ||
           e.toString().contains('cancel')) {
-        HelperFunctions().showSnackBarError('Payment was cancelled');
+        HelperFunctions().showSnackBarError(
+          'Payment was cancelled. Your order is saved; you can retry payment.',
+        );
       } else {
-        HelperFunctions()
-            .showSnackBarError('Failed to place order: ${e.toString()}');
+        HelperFunctions().showSnackBarError(
+          'Payment did not complete. Your order is saved; please retry payment.',
+        );
       }
     }
   }
 
   Future<void> processOrder() async {
+    if (hasPendingOrder) {
+      if (canRetryPendingPayment) {
+        await _executePendingPayment();
+      } else {
+        _openPendingOrderDetails();
+      }
+      return;
+    }
     // Prevent rapid taps from opening duplicate confirmation dialogs or
     // starting parallel cart refreshes while an order is being prepared.
     if (isPreparingCheckout.value ||
@@ -814,11 +1408,18 @@ class CheckOutController extends GetxController with BaseController {
       return;
     }
     if (!AuthDetails.isUserLogin()) {
-      openLoginForCheckout();
+      if (isGuestCheckoutFlow) {
+        await startGuestCheckoutRegistration();
+      } else {
+        openLoginForCheckout();
+      }
       return;
     }
 
-    if (CartService.to.pendingGuestCartCount > 0) {
+    if (isGuestCheckoutFlow) {
+      if (!await _ensureServerCartReady()) return;
+      if (!await _saveGuestAddress()) return;
+    } else if (CartService.to.pendingGuestCartCount > 0) {
       HelperFunctions().showSnackBarError(
         'Review or remove your saved guest cart items before placing the order.',
       );
@@ -834,7 +1435,7 @@ class CheckOutController extends GetxController with BaseController {
       return;
     }
 
-    if (cartController.cartItems.isEmpty) {
+    if (CartService.to.cartItems.isEmpty) {
       HelperFunctions().showSnackBarError(
           'Your cart is empty. Please add items to proceed.');
       Get.offAllNamed(Routes.CART);
@@ -899,29 +1500,29 @@ class CheckOutController extends GetxController with BaseController {
                       .toString();
               final String orderNo =
                   (orderResponse['order_no'] ?? rawOrderId).toString();
+              _rememberPendingOrder(
+                response: orderResponse,
+                id: rawOrderId,
+                orderNo: orderNo,
+                method: selectedOnlineMethod,
+                paymentAmount: prepaymentAmount,
+                codAmount: amount,
+                codPrepayment: true,
+              );
 
               try {
-                await _processGatewayPayment(
-                  methodName: selectedOnlineMethod,
-                  amount: prepaymentAmount,
-                  orderResponse: orderResponse,
-                  rawOrderId: rawOrderId,
-                );
-
-                await CODPayment().processPayment(amount: amount);
-
-                Get.offAllNamed(
-                  Routes.ORDERSUCCESS,
-                  arguments: {'id': rawOrderId, 'order_no': orderNo},
-                );
+                await _resumePendingOrder();
               } catch (e) {
                 if (e.toString().contains('cancelled') ||
                     e.toString().contains('Cancelled') ||
                     e.toString().contains('cancel')) {
-                  HelperFunctions().showSnackBarError('Payment was cancelled');
+                  HelperFunctions().showSnackBarError(
+                    'Prepayment was cancelled. Your order is saved; you can retry payment.',
+                  );
                 } else {
-                  HelperFunctions()
-                      .showSnackBarError('Prepayment failed: ${e.toString()}');
+                  HelperFunctions().showSnackBarError(
+                    'Prepayment did not complete. Your order is saved; please retry payment.',
+                  );
                 }
               } finally {
                 secondaryPaymentGateway.value = '';
@@ -946,6 +1547,77 @@ class CheckOutController extends GetxController with BaseController {
 
     // ── Standard flow for online payment methods ──
     await _executeOrderPlacement(methodName: methodName, amount: amount);
+  }
+
+  void _rememberPendingOrder({
+    required Map<String, dynamic> response,
+    required String id,
+    required String orderNo,
+    required String method,
+    required double paymentAmount,
+    double codAmount = 0,
+    bool codPrepayment = false,
+  }) {
+    _pendingOrderResponse = response;
+    _pendingOrderId = id;
+    _pendingOrderNo = orderNo;
+    _pendingPaymentMethod = method;
+    _pendingPaymentAmount = paymentAmount;
+    _pendingCodAmount = codAmount;
+    _pendingCodPrepayment = codPrepayment;
+    // Store only an order reference. Gateway secrets stay in memory.
+    unawaited(
+        box.write(_pendingOrderStorageKey, {'id': id, 'order_no': orderNo}));
+  }
+
+  Future<void> _executePendingPayment() async {
+    if (isCheckoutProcessing.value || _pendingOrderResponse == null) return;
+    isCheckoutProcessing.value = true;
+    try {
+      await _resumePendingOrder();
+    } catch (e) {
+      final message = e.toString().toLowerCase().contains('cancel')
+          ? 'Payment was cancelled. Your order is saved; you can retry payment.'
+          : 'Payment did not complete. Your order is saved; please retry.';
+      HelperFunctions().showSnackBarError(message);
+    } finally {
+      isCheckoutProcessing.value = false;
+    }
+  }
+
+  Future<void> _resumePendingOrder() async {
+    final response = _pendingOrderResponse;
+    if (response == null || _pendingOrderId.isEmpty) return;
+    await _processGatewayPayment(
+      methodName: _pendingPaymentMethod,
+      amount: _pendingPaymentAmount,
+      orderResponse: response,
+      rawOrderId: _pendingOrderId,
+    );
+    if (_pendingCodPrepayment) {
+      await CODPayment().processPayment(amount: _pendingCodAmount);
+    }
+    final id = _pendingOrderId;
+    final orderNo = _pendingOrderNo;
+    _clearPendingOrder();
+    Get.offAllNamed(Routes.ORDERSUCCESS,
+        arguments: {'id': id, 'order_no': orderNo});
+  }
+
+  void _clearPendingOrder() {
+    _pendingOrderResponse = null;
+    _pendingOrderId = '';
+    _pendingOrderNo = '';
+    _pendingPaymentMethod = '';
+    _pendingPaymentAmount = 0;
+    _pendingCodAmount = 0;
+    _pendingCodPrepayment = false;
+    unawaited(box.remove(_pendingOrderStorageKey));
+  }
+
+  void _openPendingOrderDetails() {
+    if (_pendingOrderId.isEmpty) return;
+    Get.toNamed(Routes.ORDER_DETAILS, arguments: {'id': _pendingOrderId});
   }
 
   Future<void> _processGatewayPayment({

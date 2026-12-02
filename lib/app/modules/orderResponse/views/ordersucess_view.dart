@@ -471,14 +471,20 @@ class OrdersucessView extends GetView<OrderSuccessController> {
                       children: [
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: () => Get.toNamed(Routes.ORDERS),
+                            onPressed: controller.id.value.isEmpty ||
+                                    controller.id.value == '0'
+                                ? null
+                                : () => Get.toNamed(
+                                      Routes.ORDER_DETAILS,
+                                      arguments: {'id': controller.id.value},
+                                    ),
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size.fromHeight(50),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            child: const Text('View orders'),
+                            child: const Text('View order details'),
                           ),
                         ),
                         const SizedBox(width: 12),
