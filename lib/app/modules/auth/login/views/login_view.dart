@@ -39,30 +39,36 @@ class _LoginViewState extends State<LoginView> {
         elevation: 0.0,
         leadingWidth: 77,
         actions: [
-          InkWell(
-            onTap: () {
-              if (Get.previousRoute.isNotEmpty) {
-                Get.back();
-              } else {
-                controller.box.write('isLogin', false);
-                Get.offAllNamed(Routes.BOTTOMBAR);
-              }
-            },
-            child: Center(
-              child: Padding(
-                padding: EdgeInsets.only(right: 10),
-                child: Text(
-                  'SKIP',
-                  style: TextStyle(
-                    color: colorScheme.onSurfaceVariant,
-                    fontSize: 16,
-                    fontFamily: 'Lato',
-                    fontWeight: FontWeight.w600,
+          Obx(() {
+            if (!controller.authSettingsReady.value ||
+                !controller.guestCheckoutEnabled.value) {
+              return const SizedBox.shrink();
+            }
+            return InkWell(
+              onTap: () {
+                if (Get.previousRoute.isNotEmpty) {
+                  Get.back();
+                } else {
+                  controller.box.write('isLogin', false);
+                  Get.offAllNamed(Routes.BOTTOMBAR);
+                }
+              },
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.only(right: 10),
+                  child: Text(
+                    'SKIP',
+                    style: TextStyle(
+                      color: colorScheme.onSurfaceVariant,
+                      fontSize: 16,
+                      fontFamily: 'Lato',
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
+            );
+          }),
         ],
       ),
       body: SafeArea(

@@ -10,6 +10,7 @@ import 'package:foduu_ecommerce/constants/firebase_notification.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:foduu_ecommerce/core/services/cartServcie.dart';
 import 'package:foduu_ecommerce/core/services/wishlistService.dart';
+import 'package:foduu_ecommerce/core/config/app_config.dart';
 import 'package:foduu_ecommerce/services/api_cache.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
@@ -19,17 +20,17 @@ import 'package:get_storage/get_storage.dart';
 /// - [expire] is the only place a dead session is torn down. It is idempotent
 ///   (many in-flight requests can fail with 401 at once), does all local work
 ///   first so it can never hang on Firebase/network, navigates exactly once
-///   and shows the "session expired" notice only after Login is on screen.
-/// - [validateAtLaunch] confirms the stored session once, before the first
-///   screen is chosen, so a dead session goes straight to Login instead of
-///   flashing the app and being kicked out mid-load.
+///   and shows the "session expired" notice only after the signed-out
+///   destination is on screen.
+/// - [validateAtLaunch] confirms the stored session before Splash chooses the
+///   next route, so an expired session follows the store's guest-checkout rule.
 class SessionService {
   SessionService._();
 
   static bool _isExpiring = false;
 
-  /// Shown once the Login screen is visible (never while routes are being
-  /// replaced, when a snackbar would attach to a dying Scaffold).
+  /// Shown after the signed-out destination is visible, never while routes are
+  /// being replaced when a snackbar would attach to a dying Scaffold.
   static String? pendingNotice;
 
   /// Settings that are not user data and must survive a sign-out.
@@ -55,7 +56,11 @@ class SessionService {
   /// Firebase or the network.
   static Future<void> clearLocalSession() async {
     final box = GetStorage();
-    final kept = {for (final k in _keptKeys) k: box.read(k)};
+    final keysToKeep = [
+      ..._keptKeys,
+      'app_config_${AppConfig.instance.websiteDomain}',
+    ];
+    final kept = {for (final k in keysToKeep) k: box.read(k)};
     await box.erase();
     for (final e in kept.entries) {
       if (e.value != null) await box.write(e.key, e.value);
@@ -99,10 +104,14 @@ class SessionService {
       await clearLocalSession();
       unsubscribeFromPushInBackground(userId);
 
-      // Keep user in Guest Mode rather than forcing a login wall.
-      pendingNotice = "Your session expired. You are browsing as a guest.";
-      if (Get.currentRoute != Routes.BOTTOMBAR) {
-        Get.offAllNamed(Routes.BOTTOMBAR);
+      final guestCheckoutEnabled = AppConfig.instance.isGuestCheckoutEnabled;
+      pendingNotice = guestCheckoutEnabled
+          ? "Your session expired. You are browsing as a guest."
+          : "Your session expired. Please sign in again.";
+      final destination =
+          guestCheckoutEnabled ? Routes.BOTTOMBAR : Routes.ONBOARDING;
+      if (Get.currentRoute != destination) {
+        Get.offAllNamed(destination);
       }
       Future.delayed(const Duration(milliseconds: 400), showPendingNotice);
     } finally {

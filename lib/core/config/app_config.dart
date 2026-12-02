@@ -24,7 +24,8 @@ class AppConfig extends GetxController {
   static const String _envSocketUrl = String.fromEnvironment('SOCKET_URL');
   static const String _envAppMode = String.fromEnvironment('APP_MODE');
   static const String _envAppName = String.fromEnvironment('APP_NAME');
-  static const String _envSupportEmail = String.fromEnvironment('SUPPORT_EMAIL');
+  static const String _envSupportEmail =
+      String.fromEnvironment('SUPPORT_EMAIL');
   static const String _envSupportContact =
       String.fromEnvironment('SUPPORT_CONTACT');
 
@@ -37,12 +38,12 @@ class AppConfig extends GetxController {
   static const String _defaultSupportEmail = 'support@vbought.com';
   static const String _defaultSupportContact = '1-800-570-7777';
 
-  String websiteDomain =
-      _envDomain.isNotEmpty ? _envDomain : _defaultDomain;
+  String websiteDomain = _envDomain.isNotEmpty ? _envDomain : _defaultDomain;
   String accessKey =
       _envAccessKey.isNotEmpty ? _envAccessKey : _defaultAccessKey;
-  String socketUrl =
-      _envSocketUrl.isNotEmpty ? _normalizeTrailingSlash(_envSocketUrl) : _defaultSocketUrl;
+  String socketUrl = _envSocketUrl.isNotEmpty
+      ? _normalizeTrailingSlash(_envSocketUrl)
+      : _defaultSocketUrl;
   String appMode = _envAppMode.isNotEmpty ? _envAppMode : _defaultAppMode;
 
   String appName = _envAppName.isNotEmpty ? _envAppName : _defaultAppName;
@@ -53,6 +54,11 @@ class AppConfig extends GetxController {
       ? _envSupportContact
       : _defaultSupportContact;
   bool isOtpLogin = false;
+
+  /// Null means this store has not supplied a valid guest-checkout setting yet.
+  /// Callers should fail closed until a setting is known.
+  bool? guestCheckoutEnabled;
+  bool get isGuestCheckoutEnabled => guestCheckoutEnabled ?? false;
 
   String initialSlug = 'home';
   String activeThemeSlug = '';
@@ -142,6 +148,9 @@ class AppConfig extends GetxController {
 
       if (saved['isOtpLogin'] is bool) {
         isOtpLogin = saved['isOtpLogin'] as bool;
+      }
+      if (saved['guestCheckoutEnabled'] is bool) {
+        guestCheckoutEnabled = saved['guestCheckoutEnabled'] as bool;
       }
 
       final themeSlug = saved['activeThemeSlug']?.toString().trim() ?? '';
@@ -235,6 +244,25 @@ class AppConfig extends GetxController {
       isOtpLogin = settings['is_otp_login'] as bool;
     }
 
+    final nestedGuestCheckout = settings['guest_checkout'];
+    final nestedGuestCheckoutValue = nestedGuestCheckout is Map
+        ? _parseBoolean(nestedGuestCheckout['enabled'])
+        : null;
+    final flatGuestCheckoutValue =
+        _parseBoolean(settings['guest_checkout_enabled']);
+    if (nestedGuestCheckoutValue != null &&
+        flatGuestCheckoutValue != null &&
+        nestedGuestCheckoutValue != flatGuestCheckoutValue &&
+        kDebugMode) {
+      debugPrint(
+        'Conflicting guest-checkout settings; using '
+        'storeSettings.guest_checkout.enabled.',
+      );
+    }
+    guestCheckoutEnabled = nestedGuestCheckoutValue ??
+        flatGuestCheckoutValue ??
+        guestCheckoutEnabled;
+
     // Active theme metadata (e.g. foduu_ecommerce, zouhi, new_fastify_template).
     final activeTheme = settings['active_theme'] ??
         settings['app_theme'] ??
@@ -257,8 +285,8 @@ class AppConfig extends GetxController {
       ]);
       if (font != null) fontFamily = font;
 
-      borderRadiusOverride = _toDouble(activeTheme['border_radius']) ??
-          borderRadiusOverride;
+      borderRadiusOverride =
+          _toDouble(activeTheme['border_radius']) ?? borderRadiusOverride;
       buttonBorderRadiusOverride =
           _toDouble(activeTheme['button_border_radius']) ??
               buttonBorderRadiusOverride;
@@ -290,12 +318,15 @@ class AppConfig extends GetxController {
       'supportEmail': supportEmail,
       'supportContact': supportContact,
       'isOtpLogin': isOtpLogin,
+      if (guestCheckoutEnabled != null)
+        'guestCheckoutEnabled': guestCheckoutEnabled,
       'activeThemeSlug': activeThemeSlug,
       'activeThemeVersion': activeThemeVersion,
       'fontFamily': fontFamily,
       'borderRadiusOverride': borderRadiusOverride,
       'buttonBorderRadiusOverride': buttonBorderRadiusOverride,
-      if (authPref is Map) 'authPreference': Map<String, dynamic>.from(authPref),
+      if (authPref is Map)
+        'authPreference': Map<String, dynamic>.from(authPref),
     });
 
     update();
@@ -347,12 +378,25 @@ class AppConfig extends GetxController {
     final otpEnabled = authPref['otp_login'] == true ||
         authPref['mobile_login'] == true ||
         authPref['phone_login'] == true;
-    final emailEnabled = authPref['email_login'] == true ||
-        authPref['password_login'] == true;
+    final emailEnabled =
+        authPref['email_login'] == true || authPref['password_login'] == true;
     if (otpEnabled && !emailEnabled) return true;
     final loginType = authPref['login_type']?.toString().toLowerCase().trim();
     if (loginType == 'otp' || loginType == 'mobile') return true;
     return false;
+  }
+
+  static bool? _parseBoolean(dynamic value) {
+    if (value is bool) return value;
+    if (value is String) {
+      switch (value.trim().toLowerCase()) {
+        case 'true':
+          return true;
+        case 'false':
+          return false;
+      }
+    }
+    return null;
   }
 
   static String _cleanDomain(String raw) {

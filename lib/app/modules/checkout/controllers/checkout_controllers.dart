@@ -22,6 +22,7 @@ import '/components/paymentGateway/COD.dart';
 import '/components/paymentGateway/RazorPay.dart';
 import '/app/modules/address/controllers/address_list_controller.dart';
 import '/app/modules/auth/auth_details.dart';
+import '/core/config/app_config.dart';
 
 /// 'SANDBOX' for testing, 'PRODUCTION' for a real release build.
 const String kPhonePeEnvironment = 'SANDBOX';
@@ -269,6 +270,11 @@ class CheckOutController extends GetxController with BaseController {
 
   /// Opens the appropriate login screen and returns the user back to Checkout.
   void openLoginForCheckout() {
+    if (!AppConfig.instance.isGuestCheckoutEnabled &&
+        !AuthDetails.isUserLogin()) {
+      Get.offAllNamed(Routes.ONBOARDING);
+      return;
+    }
     // LoginView resolves mobile OTP, email OTP, or password from live settings.
     // The generated MOBILELOGIN route is not registered in this app.
     Get.toNamed(Routes.LOGIN, arguments: {'redirectRoute': Routes.CHECKOUT});

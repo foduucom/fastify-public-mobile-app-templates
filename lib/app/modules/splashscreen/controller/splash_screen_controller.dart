@@ -1,5 +1,7 @@
 import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
+import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
+import 'package:foduu_ecommerce/app/data/services/session_service.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/constants/dynamic_theme.dart';
 import 'package:foduu_ecommerce/core/config/app_config.dart';
@@ -7,76 +9,96 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
 class SplashScreenController extends GetxController with BaseController {
-  // Make these reactive using Rx
-  var isLoading = true.obs;
-  var progressValue = 0.0.obs; // Observable progress value
-  List list = [];
+  final isLoading = true.obs;
+  final progressValue = 0.0.obs;
+  final statusMessage = 'Preparing your store…'.obs;
+  final startupError = RxnString();
   final box = GetStorage();
 
   @override
   void onInit() {
     super.onInit();
-
-    // 1. Initialize the Theme Manager (delayed from main.dart)
-    Get.find<ThemeController>().initThemeManager().then((_) {
-      // 2. Then proceed to fetch the latest settings and route
-      fetchSettings();
-    });
+    fetchSettings();
   }
 
   Future<void> fetchSettings() async {
+    if (isLoading.value && progressValue.value > 0) return;
+
+    isLoading.value = true;
+    startupError.value = null;
+    progressValue.value = 0.08;
+    statusMessage.value = 'Checking your session…';
+
     try {
-      // Start progress
-      progressValue.value = 0.1;
-      await Future.delayed(
-          Duration(milliseconds: 100)); // Small delay for visual feedback
-
-      progressValue.value = 0.3;
-      var response = await BasicProvider('public-settings').getRequest();
-
-      progressValue.value = 0.6;
-
-      if (response != null) {
-        progressValue.value = 0.8;
-
-        final storeSettings = AppConfig.instance.applyPublicSettings(response);
-        if (storeSettings != null) {
-          final palette = AppConfig.instance.extractThemePalette(storeSettings);
-          if (palette != null) {
-            final themeUpdated = DynamicThemeManager().updateFromApi(palette);
-            if (themeUpdated) Get.find<ThemeController>().refreshTheme();
-          }
-        }
-
-        progressValue.value = 0.9;
-
-        // Route logged-in users and returning guests straight to the main app
-        bool isLogin = box.read('isLogin') == true || box.read('isLogin') == 'true';
-        bool isIntroViewed = box.read('isIntroViewed') == true;
-
-        if (isLogin || isIntroViewed) {
-          Get.offAllNamed(Routes.BOTTOMBAR);
-        } else {
-          // Route first-time unauthenticated users to onboarding
-          Get.offAllNamed(Routes.ONBOARDING);
-        }
-
-        progressValue.value = 1.0; // Complete
-      } else {
-        throw Exception('Failed to load settings');
+      // Session validation is bounded and preserves a stored session on
+      // transient network failures. Complete it before choosing an entry route.
+      if (AuthDetails.isUserLogin()) {
+        await SessionService.validateAtLaunch();
       }
-    } catch (e) {
-      print('Error fetching settings: $e');
-      // A server hiccup must never sign a returning user out or force login.
-      final isLogin = box.read('isLogin') == true || box.read('isLogin') == 'true';
-      final isIntroViewed = box.read('isIntroViewed') == true;
-      if (isLogin || isIntroViewed) {
-        Get.offAllNamed(Routes.BOTTOMBAR);
-      } else {
-        Get.offAllNamed(Routes.ONBOARDING);
+
+      progressValue.value = 0.32;
+      statusMessage.value = 'Loading store settings…';
+
+      // BasicProvider can return its stale cache when offline. Disable its long
+      // retry loop here so Splash can present a retry action promptly.
+      final response = await BasicProvider('public-settings')
+          .getRequest(retry: false)
+          .timeout(const Duration(seconds: 18));
+
+      progressValue.value = 0.72;
+      final settings = AppConfig.instance.applyPublicSettings(response);
+      if (settings == null) {
+        throw StateError('Store settings were missing from the response.');
       }
+
+      final palette = AppConfig.instance.extractThemePalette(settings);
+      if (palette != null && DynamicThemeManager().updateFromApi(palette)) {
+        Get.find<ThemeController>().refreshTheme();
+      }
+      // An absent or invalid palette does not block startup: ThemeManager
+      // supplies its neutral shell palette until a valid store theme is loaded.
+
+      progressValue.value = 1;
+      statusMessage.value = 'Ready';
+      _routeFromResolvedState();
+    } catch (error) {
+      startupError.value =
+          'We couldn’t load the latest store settings. Check your connection and retry, or continue with saved settings.';
+      statusMessage.value = 'Store setup needs attention';
+      // Fail closed for guest access when no saved policy exists. Continuing
+      // still opens the appropriate onboarding/login path instead of trapping
+      // the customer behind a theme-only screen.
+      Get.log('Splash startup settings failed: $error');
     } finally {
       isLoading.value = false;
+      if (SessionService.pendingNotice != null) {
+        Future.delayed(const Duration(milliseconds: 400),
+            SessionService.showPendingNotice);
+      }
     }
+  }
+
+  void continueWithSavedSettings() {
+    if (isLoading.value) return;
+    _routeFromResolvedState();
+  }
+
+  void _routeFromResolvedState() {
+    if (AuthDetails.isUserLogin()) {
+      Get.offAllNamed(Routes.BOTTOMBAR);
+      return;
+    }
+
+    // With guest checkout disabled (or not yet known), every unauthenticated
+    // launch goes through Onboarding before Login, including returning users.
+    if (!AppConfig.instance.isGuestCheckoutEnabled) {
+      Get.offAllNamed(Routes.ONBOARDING);
+      return;
+    }
+
+    final hasCompletedOnboarding = box.read('isIntroViewed') == true;
+    Get.offAllNamed(
+      hasCompletedOnboarding ? Routes.BOTTOMBAR : Routes.ONBOARDING,
+    );
   }
 }

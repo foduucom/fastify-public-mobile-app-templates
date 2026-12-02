@@ -12,22 +12,23 @@ class AboutHeroBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final slider = contentJson['slider'];
     final content = slider is Map ? slider['content'] : null;
-    final Map first = (content is List && content.isNotEmpty && content.first is Map)
-        ? content.first as Map
-        : const {};
+    final Map first =
+        (content is List && content.isNotEmpty && content.first is Map)
+            ? content.first as Map
+            : const {};
 
     final heading = (first['heading'] ?? '').toString().trim();
     final subHeading = (first['sub_heading'] ?? '').toString().trim();
-    final rawPath = (first['filePath'] ??
-            first['download_url'] ??
-            first['url'] ??
-            '')
-        .toString()
-        .trim();
+    final rawPath =
+        (first['filePath'] ?? first['download_url'] ?? first['url'] ?? '')
+            .toString()
+            .trim();
     final imageUrl =
         rawPath.isNotEmpty ? HelperFunctions().getImage(rawPath) : '';
 
-    final primary = Theme.of(context).colorScheme.primary;
+    final colors = Theme.of(context).colorScheme;
+    final primary = colors.primary;
+    final foreground = colors.onPrimary;
     final title = heading.isNotEmpty ? heading : 'About Us';
 
     return SizedBox(
@@ -50,8 +51,8 @@ class AboutHeroBanner extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  primary.withValues(alpha: 0.72),
-                  primary.withValues(alpha: 0.90),
+                  colors.scrim.withValues(alpha: 0.18),
+                  colors.scrim.withValues(alpha: 0.58),
                 ],
               ),
             ),
@@ -66,27 +67,27 @@ class AboutHeroBanner extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
+                      color: foreground.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.25),
+                        color: foreground.withValues(alpha: 0.28),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           Icons.home_outlined,
                           size: 13,
-                          color: Colors.white70,
+                          color: primary.withValues(alpha: 0.82),
                         ),
-                        SizedBox(width: 5),
+                        const SizedBox(width: 5),
                         Text(
                           'Home  /  About Us',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
-                            color: Colors.white70,
+                            color: primary.withValues(alpha: 0.82),
                             letterSpacing: 0.3,
                           ),
                         ),
@@ -97,10 +98,10 @@ class AboutHeroBanner extends StatelessWidget {
                   Text(
                     title,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      color: primary.withValues(alpha: 0.82),
                       letterSpacing: -0.3,
                     ),
                   ),
@@ -113,7 +114,7 @@ class AboutHeroBanner extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.white.withValues(alpha: 0.85),
+                        color: foreground.withValues(alpha: 0.88),
                       ),
                     ),
                   ],

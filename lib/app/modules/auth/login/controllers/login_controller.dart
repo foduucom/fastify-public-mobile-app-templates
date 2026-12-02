@@ -8,6 +8,7 @@ import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/core/services/cartServcie.dart';
 import 'package:foduu_ecommerce/core/services/wishlistService.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
+import 'package:foduu_ecommerce/core/config/app_config.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
@@ -32,6 +33,7 @@ class LoginController extends GetxController with BaseController {
   var isPasswordMode = false.obs;
   var isMobileOtpMode = false.obs;
   var authSettingsReady = false.obs;
+  var guestCheckoutEnabled = AppConfig.instance.isGuestCheckoutEnabled.obs;
   var customerAuthAvailable = true.obs;
   Function()? _authListener;
   String? redirectRoute;
@@ -65,6 +67,7 @@ class LoginController extends GetxController with BaseController {
   Future<void> refreshAuthSettings() async {
     authSettingsReady.value = false;
     final refreshed = await AuthSettingsHelper.refreshFromBackend();
+    guestCheckoutEnabled.value = AppConfig.instance.isGuestCheckoutEnabled;
     customerAuthAvailable.value = refreshed.available;
     if (refreshed.authType != null) {
       _applyAuthType(refreshed.authType!);

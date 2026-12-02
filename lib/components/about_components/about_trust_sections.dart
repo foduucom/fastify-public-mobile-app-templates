@@ -57,7 +57,7 @@ class _AboutSectionHeader extends StatelessWidget {
             style: TextStyle(
               fontSize: 13.5,
               height: 1.5,
-              color: context.onSurfaceColor.withValues(alpha: 0.72),
+              color: context.onSurfaceVariantColor,
             ),
           ),
         ],
@@ -169,7 +169,7 @@ class AboutMissionSection extends StatelessWidget {
                   color: context.surfaceColor,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: context.outlineColor.withValues(alpha: 0.14),
+                    color: context.outlineColor.withValues(alpha: 0.28),
                   ),
                   boxShadow: _aboutCardShadow(context),
                 ),
@@ -197,7 +197,7 @@ class AboutMissionSection extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11.5,
-                          color: context.onSurfaceColor.withValues(alpha: 0.65),
+                          color: context.onSurfaceVariantColor,
                         ),
                       ),
                     ],
@@ -264,7 +264,7 @@ class AboutKpiStatsGrid extends StatelessWidget {
               color: context.surfaceColor,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: context.outlineColor.withValues(alpha: 0.14),
+                color: context.outlineColor.withValues(alpha: 0.28),
               ),
               boxShadow: _aboutCardShadow(context),
             ),
@@ -313,7 +313,7 @@ class AboutKpiStatsGrid extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: context.onSurfaceColor.withValues(alpha: 0.78),
+                    color: context.onSurfaceVariantColor,
                     height: 1.2,
                   ),
                 ),
@@ -366,7 +366,7 @@ class AboutStandardsSection extends StatelessWidget {
                   color: context.surfaceColor,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: context.outlineColor.withValues(alpha: 0.14),
+                    color: context.outlineColor.withValues(alpha: 0.28),
                   ),
                   boxShadow: _aboutCardShadow(context),
                 ),
@@ -394,8 +394,7 @@ class AboutStandardsSection extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 13,
                                 height: 1.5,
-                                color: context.onSurfaceColor
-                                    .withValues(alpha: 0.72),
+                                color: context.onSurfaceVariantColor,
                               ),
                             ),
                           ],

@@ -41,8 +41,8 @@ class ContactHeroBannerWidget extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Colors.black.withValues(alpha: 0.45),
-                  context.primaryColor.withValues(alpha: 0.88),
+                  Theme.of(context).colorScheme.scrim.withValues(alpha: 0.30),
+                  Theme.of(context).colorScheme.scrim.withValues(alpha: 0.68),
                 ],
               ),
             ),
@@ -57,10 +57,10 @@ class ContactHeroBannerWidget extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
+                    color: context.primaryColor.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.28),
+                      color: context.primaryColor.withValues(alpha: 0.28),
                       width: 1,
                     ),
                   ),
@@ -69,14 +69,14 @@ class ContactHeroBannerWidget extends StatelessWidget {
                     children: [
                       Icon(Icons.home_outlined,
                           size: 13,
-                          color: Colors.white.withValues(alpha: 0.92)),
+                          color: context.primaryColor.withValues(alpha: 0.92)),
                       const SizedBox(width: 5),
                       Text(
                         'Home / Contact Us',
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
-                          color: Colors.white.withValues(alpha: 0.95),
+                          color: context.primaryColor.withValues(alpha: 0.95),
                         ),
                       ),
                     ],
@@ -85,10 +85,10 @@ class ContactHeroBannerWidget extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   data.heading.isNotEmpty ? data.heading : 'Contact Us',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    color: context.primaryColor,
                     letterSpacing: -0.4,
                   ),
                 ),
@@ -99,7 +99,7 @@ class ContactHeroBannerWidget extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      color: Colors.white.withValues(alpha: 0.9),
+                      color: context.onPrimaryColor.withValues(alpha: 0.9),
                     ),
                   ),
                 ],
@@ -112,7 +112,7 @@ class ContactHeroBannerWidget extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       height: 1.35,
-                      color: Colors.white.withValues(alpha: 0.8),
+                      color: context.onPrimaryColor.withValues(alpha: 0.8),
                     ),
                   ),
                 ],
@@ -268,7 +268,7 @@ class ContactIntroTextWidget extends StatelessWidget {
         style: TextStyle(
           fontSize: 13.5,
           height: 1.5,
-          color: context.onSurfaceColor.withValues(alpha: 0.68),
+          color: context.onSurfaceVariantColor,
         ),
       ),
     );
@@ -351,7 +351,6 @@ class ContactFormCardWidget extends StatelessWidget {
     FormSchemaField field, {
     required bool isLast,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final ctrl = formCtrl.controllerForField(field);
     final isEmail =
         field.type == 'email' || field.name.toLowerCase().contains('email');
@@ -406,10 +405,10 @@ class ContactFormCardWidget extends StatelessWidget {
                 ),
               ),
               if (field.required)
-                const Text(
+                Text(
                   ' *',
                   style: TextStyle(
-                    color: Colors.redAccent,
+                    color: context.errorColor,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -452,7 +451,7 @@ class ContactFormCardWidget extends StatelessWidget {
               hintText: placeholder,
               hintStyle: TextStyle(
                 fontSize: 13.5,
-                color: context.onSurfaceColor.withValues(alpha: 0.42),
+                color: context.onSurfaceVariantColor,
               ),
               prefixIcon: isMessage
                   ? Padding(
@@ -461,16 +460,16 @@ class ContactFormCardWidget extends StatelessWidget {
                       child: Icon(
                         _iconForField(field.name, field.type),
                         size: 20,
-                        color: context.onSurfaceColor.withValues(alpha: 0.55),
+                        color: context.onSurfaceVariantColor,
                       ),
                     )
                   : Icon(
                       _iconForField(field.name, field.type),
                       size: 20,
-                      color: context.onSurfaceColor.withValues(alpha: 0.55),
+                      color: context.onSurfaceVariantColor,
                     ),
               filled: true,
-              fillColor: context.backgroundColor,
+              fillColor: context.surfaceVariantColor,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14,
                 vertical: 14,
@@ -478,9 +477,7 @@ class ContactFormCardWidget extends StatelessWidget {
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: BorderSide(
-                  color: isDark
-                      ? Colors.white12
-                      : Colors.grey.withValues(alpha: 0.25),
+                  color: context.outlineColor,
                   width: 1,
                 ),
               ),
@@ -493,15 +490,15 @@ class ContactFormCardWidget extends StatelessWidget {
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(
-                  color: Colors.redAccent,
+                borderSide: BorderSide(
+                  color: context.errorColor,
                   width: 1,
                 ),
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(
-                  color: Colors.redAccent,
+                borderSide: BorderSide(
+                  color: context.errorColor,
                   width: 1.5,
                 ),
               ),
@@ -514,7 +511,6 @@ class ContactFormCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final formCtrl = _resolvedController;
 
     final trimmedTitle = data.title.trim();
@@ -530,12 +526,16 @@ class ContactFormCardWidget extends StatelessWidget {
           color: context.surfaceColor,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDark ? Colors.white12 : Colors.grey.withValues(alpha: 0.2),
+            color: context.outlineColor,
             width: 1,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
+              color: Theme.of(context).colorScheme.scrim.withValues(
+                    alpha: Theme.of(context).brightness == Brightness.dark
+                        ? 0.24
+                        : 0.06,
+                  ),
               blurRadius: 14,
               offset: const Offset(0, 4),
             ),
@@ -578,7 +578,7 @@ class ContactFormCardWidget extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         height: 1.45,
-                        color: context.onSurfaceColor.withValues(alpha: 0.68),
+                        color: context.onSurfaceVariantColor,
                       ),
                     ),
                   ],
@@ -655,20 +655,21 @@ class ContactFormCardWidget extends StatelessWidget {
                         backgroundColor: context.primaryColor,
                         disabledBackgroundColor:
                             context.primaryColor.withValues(alpha: 0.65),
-                        foregroundColor: Colors.white,
+                        foregroundColor: context.onPrimaryColor,
                         elevation: 2,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
                       child: isSubmitting
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.4,
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(Colors.white),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  context.onPrimaryColor,
+                                ),
                               ),
                             )
                           : const Row(
@@ -935,7 +936,7 @@ class ContactFaqAccordionWidget extends StatelessWidget {
               data.subtitle,
               style: TextStyle(
                 fontSize: 12.5,
-                color: context.onSurfaceColor.withValues(alpha: 0.65),
+                color: context.onSurfaceVariantColor,
               ),
             ),
           ],
@@ -965,8 +966,6 @@ class _FaqAccordionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Obx(() {
       final isExpanded = controller.expandedFaqIndex.value == index;
 
@@ -978,14 +977,16 @@ class _FaqAccordionTile extends StatelessWidget {
           border: Border.all(
             color: isExpanded
                 ? context.primaryColor.withValues(alpha: 0.5)
-                : (isDark
-                    ? Colors.white12
-                    : Colors.grey.withValues(alpha: 0.2)),
+                : context.outlineColor,
             width: isExpanded ? 1.5 : 1,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+              color: Theme.of(context).colorScheme.scrim.withValues(
+                    alpha: Theme.of(context).brightness == Brightness.dark
+                        ? 0.18
+                        : 0.04,
+                  ),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -1022,7 +1023,7 @@ class _FaqAccordionTile extends StatelessWidget {
                           Icons.keyboard_arrow_down_rounded,
                           color: isExpanded
                               ? context.primaryColor
-                              : context.onSurfaceColor.withValues(alpha: 0.6),
+                              : context.onSurfaceVariantColor,
                         ),
                       ),
                     ],
@@ -1039,7 +1040,7 @@ class _FaqAccordionTile extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12.5,
                       height: 1.55,
-                      color: context.onSurfaceColor.withValues(alpha: 0.75),
+                      color: context.onSurfaceVariantColor,
                     ),
                   ),
                 ),
@@ -1078,11 +1079,11 @@ class ContactFaqCtaWidget extends StatelessWidget {
         decoration: BoxDecoration(
           color: context.primaryColor,
           borderRadius: BorderRadius.circular(16),
-          boxShadow: const [
+          boxShadow: [
             BoxShadow(
-              color: Colors.black26,
+              color: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.2),
               blurRadius: 16,
-              offset: Offset(0, 6),
+              offset: const Offset(0, 6),
             ),
           ],
         ),
@@ -1102,17 +1103,17 @@ class ContactFaqCtaWidget extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
-                          color: context.primaryColor,
+                          color: context.onPrimaryColor.withValues(alpha: 0.82),
                           letterSpacing: 0.5,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         data.heading.isNotEmpty ? data.heading : 'Still Stuck?',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          color: context.onPrimaryColor,
                         ),
                       ),
                     ],
@@ -1123,11 +1124,13 @@ class ContactFaqCtaWidget extends StatelessWidget {
                     data.imageUrl,
                     width: 48,
                     height: 48,
-                    colorFilter:
-                        const ColorFilter.mode(Colors.white70, BlendMode.srcIn),
-                    placeholderBuilder: (_) => const Icon(
+                    colorFilter: ColorFilter.mode(
+                      context.onPrimaryColor.withValues(alpha: 0.85),
+                      BlendMode.srcIn,
+                    ),
+                    placeholderBuilder: (_) => Icon(
                       Icons.headset_mic_rounded,
-                      color: Colors.white70,
+                      color: context.onPrimaryColor.withValues(alpha: 0.85),
                       size: 40,
                     ),
                   ),
@@ -1139,7 +1142,7 @@ class ContactFaqCtaWidget extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 height: 1.5,
-                color: Colors.white.withValues(alpha: 0.75),
+                color: context.onPrimaryColor.withValues(alpha: 0.82),
               ),
             ),
             const SizedBox(height: 18),
@@ -1151,8 +1154,10 @@ class ContactFaqCtaWidget extends StatelessWidget {
                       Get.toNamed(Routes.SEARCH);
                     },
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white30),
+                      foregroundColor: context.onPrimaryColor,
+                      side: BorderSide(
+                        color: context.onPrimaryColor.withValues(alpha: 0.45),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -1172,8 +1177,8 @@ class ContactFaqCtaWidget extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: onOpenTicket,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: context.primaryColor,
-                      foregroundColor: Colors.white,
+                      backgroundColor: context.surfaceColor,
+                      foregroundColor: context.onSurfaceColor,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),

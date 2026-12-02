@@ -41,7 +41,7 @@ class AuthDetails with BaseController {
     }
   }
 
-  /// Marks onboarding as completed so returning users skip straight to login.
+  /// Marks onboarding as completed for returning-user routing decisions.
   static void markIntroViewed() {
     box.write('isIntroViewed', true);
   }

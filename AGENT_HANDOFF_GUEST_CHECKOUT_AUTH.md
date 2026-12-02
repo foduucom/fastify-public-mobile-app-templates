@@ -8,6 +8,13 @@
 
 This note describes the intent and implementation in that commit so a follow-up coding agent can continue the work with the same product goal in mind.
 
+### Repository snapshot and scope update
+
+- This handoff began as documentation for `a30c8c13`; later related commits are also present, including `c06212de` and current checkout `ac60f76d` (use `git log` for exact commit subjects and ordering).
+- This file now also records continuation work completed through **2026-12-02**, including support, wishlist, notifications, recently viewed, product purchase/reviews, and invoice download.
+- The current checkout has a local, uncommitted invoice client change matching a backend route confirmed by read-only inspection. Runtime download has not yet been confirmed.
+- The project Git root is `/Users/flutterdev/Desktop/fastify-public-mobile-app-templates`; this handoff is saved at that root.
+
 ## Product goal
 
 Let shoppers browse the store as guests, keep a guest's path through the cart and checkout intact, and ask them to authenticate only when the protected checkout action requires it. After successful authentication, return them to the checkout flow they started instead of dropping them at Home. The app's customer login and registration UI should follow the store's current public authentication settings, including email OTP, mobile OTP, and email/password modes.
@@ -26,6 +33,10 @@ The intended customer journey is:
 The previous flow treated authentication as an entry requirement for shopping. That creates friction before a customer has selected anything and breaks the buying journey when a guest reaches checkout. The commit changes the boundary: browsing and cart review are guest-capable, while delivery-address selection and order placement remain authenticated actions. Authentication is therefore a step inside the checkout journey, and the app must preserve the shopper's cart and intended destination while that step happens.
 
 This is also a store-configuration concern. The customer app can be deployed for stores with different auth providers and methods, so a screen must not assume email OTP is always enabled. It asks the public-settings endpoint for current settings when auth screens open, then renders the supported method. If auth is unavailable, the customer sees an explicit state instead of a stale or unusable form.
+
+### Broader product goal
+
+The larger goal is to make the native mobile storefront feel as capable and predictable as the parent store and leading large-marketplace apps, using the materials and APIs already available to this app. Prioritize correct cart/order state, security, and reliable recovery before visual polish. Guests should be able to discover products, retain shopping intent, and understand checkout requirements; authenticated customers should be able to finish checkout, track orders, contact support, and retrieve valid documents without losing their place. Match parent-store configuration where the backend exposes it. Do not invent unsupported backend capabilities or claim parity that has not been checked on-device.
 
 ## Desired behavior and acceptance criteria
 
@@ -292,3 +303,115 @@ The commit establishes the flow, but backend and navigation behavior should be c
 ## Verification status
 
 The guest-checkout flow described above was not runtime-verified in this session. For the auth parity follow-up, `flutter build apk --debug` succeeded and `git diff --check` passed, but the APK was not installed and the screen was not verified on-device. The backend cache diagnosis is based on read-only source inspection plus the current database value and app log evidence; no backend fix has been deployed. A follow-up agent should first apply the backend cache correction with appropriate write access, then validate all three auth methods on both storefront and mobile and remove the HTML parsing bridge once the API consistently returns the current setting.
+
+---
+
+## Conversation continuation: implementation record (2026-12-02)
+
+This section supplements the original guest-checkout handoff. It records the work discussed and implemented in the later part of the conversation. It is not a claim that the full app, all parent-store parity, or backend behavior has passed end-to-end verification.
+
+### Additional work completed
+
+#### 1. Support tickets and replies
+
+The support section was hardened for retry and partial-failure behavior:
+
+- Ticket lists retain existing data when refresh fails, represent load failure separately from an empty result, and provide retry/stale-data feedback.
+- Ticket create/close flows check for a usable response. Close actions update the intended ticket, guard repeat taps, and are hidden where the ticket is closed/resolved or the API says replies are unavailable.
+- Ticket detail/reply loading has explicit failure/retry handling. Replies are not enabled until ticket details load; failed sends preserve the draft and send state reacts to typing.
+- Attachment URL normalization prefers resolved URLs, upgrades same-store HTTP links to HTTPS, and rejects other insecure HTTP links.
+
+Primary files: `lib/app/modules/support_ticket/controllers/support_ticket_controller.dart`, `lib/app/modules/support_ticket/views/support_ticket_view.dart`, `lib/app/modules/support_ticket_details/controllers/support_ticket_details_controller.dart`, `lib/app/modules/support_ticket_details/views/support_ticket_details_view.dart`, and `lib/app/modules/support_ticket_details/widgets/chat_attachment_widget.dart`.
+
+Runtime contract for ticket API response shapes, upload limits, attachment authorization, and close semantics remains to be verified against backend/API behavior.
+
+#### 2. Wishlist and saved products
+
+- Wishlist remove actions in both list and grid views now use a common optimistic client flow, prevent duplicate removal for the same item, and restore the removed item if the API write fails.
+- Add/remove responses that contain a success message instead of a canonical list trigger a refresh so the UI can reconcile with server state.
+- Existing guest behavior remains a sign-in prompt; this work did not add a guest-persistent wishlist.
+
+Primary files: `lib/core/services/wishlistService.dart`, `lib/app/modules/wishlist/controllers/wishlist_controller.dart`, and `lib/app/modules/wishlist/views/wishlist_view.dart`.
+
+The backend's exact add/remove response contract and live failure behavior were not runtime-tested.
+
+#### 3. Notifications
+
+- Replaced a hardcoded sample notification screen with a feed sourced from persisted local push notifications.
+- The feed groups items by day, distinguishes unread notifications, supports marking one/all as read, and has an empty state and pull-to-refresh backed by local storage.
+- Failed notification sync attempts remain pending instead of being incorrectly marked synced after a retry threshold; read-state changes request a sync.
+
+Primary files: `lib/app/modules/notification/controller/notification_controller.dart`, `lib/app/modules/notification/views/notification_view.dart`, `lib/services/local_storage_notification_service.dart`, and `lib/services/notification_sync_service.dart`.
+
+No verified server-side notification-history API was found in the mobile code. The screen therefore shows locally received/persisted notifications; it does not promise cross-device history. Sync endpoint semantics and retry lifecycle remain unverified.
+
+#### 4. Recently viewed products
+
+- Added `RecentlyViewedService`, a device-local history capped at 20 entries and deduplicated by product ID. It stores only identifiers and limited display metadata needed for the carousel, not the full product payload.
+- Successful product-detail loads record a view. The search browse screen shows a clearable, horizontally scrolling carousel whose cards reopen the product through the existing route.
+- This is independent of the optional backend `recently_viewed` filter because that filter was not verified as a customer history API.
+
+Primary files: `lib/services/recently_viewed_service.dart`, `lib/main.dart`, `lib/app/modules/product/controllers/product_controller.dart`, and `lib/app/modules/search/views/search_view.dart`.
+
+Persistence, image mapping, accessibility, text scaling, and product navigation have static/code review only; device UX has not been confirmed.
+
+#### 5. Product detail, cart feedback, and reviews
+
+- Product add-to-cart now checks for usable product/variant IDs, selected variant availability, and quantity against available stock. It distinguishes guest local-cart success from account server-write success and shows the add confirmation only after the action is considered successful.
+- Guest/account mode is captured before awaiting the cart write, avoiding an auth-expiry race that could misclassify an account write as a guest success. Explicit failure statuses do not show the success sheet.
+- Product review submission is awaited, guarded against duplicate submissions, and keeps the draft open after failure. A successful submit requests fresh product reviews; loading accepts list and common nested-list response shapes.
+- Product pages display up to five available reviews. Guests receive a sign-in prompt before review submission.
+
+Primary files: `lib/app/modules/product/controllers/product_controller.dart` and `lib/app/modules/product/views/product_view.dart`.
+
+Review permissions, exact API payloads, whether reviews require a verified purchase, aggregation/rating updates, and all response shapes remain backend/runtime assumptions. Do not claim these until verified.
+
+#### 6. Invoice download: root cause and client correction
+
+The app log originally showed a 404 for the mobile request built as `/api/public/orders/exporttopdf/{orderId}`. The order detail API itself returned 200, and the screenshot showed the order as paid. The latest diagnostic identified a JSON 404 for that incorrect path, so this was not a PDF file-write/open failure.
+
+Read-only backend source inspection verified:
+
+- Customer route registration in backend `src/controllers/api/OrderController.ts` defines `GET /order/:id/invoice` (under the `/api` prefix).
+- `downloadInvoice()` requires an authenticated customer and calls `findOwnedOrder()`, which scopes the lookup to customer ID, website ID, and non-deleted order.
+- On success, backend responds with `Content-Type: application/pdf` and an attachment filename.
+- The POS PDF route is a separate staff/owner flow and is not the customer mobile route.
+
+The mobile client was corrected to call `order/{encodedOrderId}/invoice`, producing `/api/order/{id}/invoice` from the configured API base. Backend files/data were not changed.
+
+The client also now prevents duplicate download taps, has bounded connect/receive timeouts, validates the `%PDF-` signature before saving, reports status-specific errors, and logs sanitized request failure metadata without the order ID or response body. Full order/review response debug prints were removed from the order-detail controller.
+
+Primary files: `lib/app/modules/Profie/orders/orders_details/controller/orderdetails_controller.dart` and `lib/app/modules/Profie/orders/orders_details/view/orderdetails_view.dart`.
+
+**Important:** the route correction matches the backend source, but an actual app-to-backend download after the correction has not yet been performed. Verify an owned paid order on-device, including file opening and retry/error handling. Current user logs/screenshots contain customer personal data; redact them before sharing. Do not inspect or copy environment secrets into this handoff.
+
+### Verification performed for continuation work
+
+- Focused `dart analyze` runs were performed on the touched feature files; the final invoice-file checks reported no errors or warnings. Some unrelated analyzer infos (Flutter deprecations/style notices) may remain.
+- `git diff --check` passed after the invoice route change and during the other feature checks.
+- No device installation, E2E execution, full application build, backend mutation, or deployment was performed for these continuation changes.
+- Prior sections were often checked independently; do not treat focused analyzer success as a whole-app release gate.
+
+### Current repository/working-tree guidance
+
+- The current Git `HEAD` at handoff update is `ac60f76d` (`Improved checkout, cart recovery, orders, authentication, browsing, notifications, and support flows.`).
+- The invoice route correction is in the local working tree and has not been committed by this agent.
+- At the time this addendum was written, other user working-tree edits were present in `error.txt`, `log.txt`, `android/build/reports/problems/problems-report.html`, `lib/app/modules/Profie/orders/orders_details/view/orderdetails_view.dart`, and the about/contact/home UI files. Preserve these edits; do not reset, clean, or overwrite them while continuing.
+- The repository log files include unredacted personal/contact/address data and verbose catalog payloads. Avoid adding more sensitive payload logging, and do not paste these logs into public reports.
+
+### Recommended continuation order
+
+1. Run the app against the verified customer invoice route and confirm an authorized paid order downloads a valid PDF; confirm another account cannot retrieve it. If it fails, capture status/content type and a redacted server message, not the PDF or authorization header.
+2. Run focused guest checkout/authentication journeys on a device: fresh install, returning guest, guest cart, sign-in/register through each configured auth method, OTP redirect, cart merge, address/payment refresh, and session expiry.
+3. Validate cart merge behavior on duplicate lines, partial server failures, unavailable items, and retry. Preserve the local cart until the server confirms sync.
+4. Exercise support ticket create/list/detail/reply/close and attachments against API response variants and network failures; check duplicate taps and draft preservation.
+5. Check wishlist mutation reconciliation, notification local persistence/sync, recently viewed restart behavior, and review authorization on small phones, narrow heights, keyboard-open screens, and enlarged text.
+6. Review remaining privacy logging and accessibility: keyboard/semantics/focus, text scaling, contrast, and touch targets. The current work has not completed WCAG 2.2 AA or MASVS/ASVS review.
+7. Before release, run the full test/build/device matrix, verify configuration parity against the parent storefront, and define staged rollout/rollback. No release should be inferred from static analysis alone.
+
+### Explicitly unverified or backend-dependent
+
+- Storefront HTML parsing remains a temporary auth-parity bridge. Do not remove it until admin settings, API response, and rendered storefront forms agree reliably after the backend cache correction.
+- Auth and registration payload semantics, OTP provider readiness, phone-country assumptions, redirect stack behavior, duplicate address listeners, and logout/session-expiry state still need device/API verification.
+- Customer wishlist persistence for guests, server notification history, cross-device recently viewed, review purchase eligibility, and invoice generation policies were not established by the client source alone.
+- Do not access payment card data or log it. Payment SDK scope, gateway tokenization, and PCI responsibilities require a separate review; this conversation did not audit them.

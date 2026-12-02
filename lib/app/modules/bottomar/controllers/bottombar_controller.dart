@@ -8,6 +8,7 @@ import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/constants/constants.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:foduu_ecommerce/app/data/services/session_service.dart';
+import 'package:foduu_ecommerce/core/config/app_config.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
@@ -155,8 +156,11 @@ class BottombarController extends GetxController with BaseController {
     await SessionService.clearLocalSession();
     SessionService.unsubscribeFromPushInBackground(userId);
     isLogin(false);
-    // Return to Home in Guest Mode instead of forcing a login screen.
-    Get.offAllNamed(Routes.BOTTOMBAR);
+    Get.offAllNamed(
+      AppConfig.instance.isGuestCheckoutEnabled
+          ? Routes.BOTTOMBAR
+          : Routes.ONBOARDING,
+    );
   }
 
   getUserDetails() async {

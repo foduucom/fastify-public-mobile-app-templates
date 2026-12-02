@@ -272,8 +272,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
                 ),
                 const SizedBox(height: 8),
                 Divider(
-                    height: 1,
-                    color: context.outlineColor.withOpacity(0.4)),
+                    height: 1, color: context.outlineColor.withOpacity(0.4)),
                 const SizedBox(height: 8),
               ],
 
@@ -302,12 +301,9 @@ class _CustomDrawerState extends State<CustomDrawer> {
               if (_hc.drawernavigationItems.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Divider(
-                    height: 1,
-                    color: context.outlineColor.withOpacity(0.4)),
+                    height: 1, color: context.outlineColor.withOpacity(0.4)),
                 const SizedBox(height: 8),
-                ..._hc.drawernavigationItems
-                    .map(_buildCmsDynamicItem)
-                    .toList(),
+                ..._hc.drawernavigationItems.map(_buildCmsDynamicItem).toList(),
               ],
 
               const SizedBox(height: 20),
@@ -369,8 +365,8 @@ class _CustomDrawerState extends State<CustomDrawer> {
                     (cat['children'] as List?)?.isNotEmpty ?? false;
 
                 return ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 20, vertical: 6),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
                   title: Text(
                     name,
                     style: const TextStyle(
@@ -378,8 +374,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
                   ),
                   trailing: hasChildren
                       ? Icon(Icons.arrow_forward_ios_rounded,
-                          size: 13,
-                          color: context.onSurfaceVariantColor)
+                          size: 13, color: context.onSurfaceVariantColor)
                       : null,
                   onTap: () {
                     if (hasChildren) {
@@ -423,8 +418,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
               ? Center(
                   child: Text(
                     'No subcategories found.',
-                    style:
-                        TextStyle(color: context.onSurfaceVariantColor),
+                    style: TextStyle(color: context.onSurfaceVariantColor),
                   ),
                 )
               : ListView.separated(
@@ -439,18 +433,17 @@ class _CustomDrawerState extends State<CustomDrawer> {
                   itemBuilder: (_, i) {
                     final sub = children[i];
                     final name = sub['name']?.toString() ??
-                        sub['text']?.toString() ?? '';
+                        sub['text']?.toString() ??
+                        '';
                     final hasNestedChildren =
                         (sub['children'] as List?)?.isNotEmpty ?? false;
 
                     return ListTile(
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 20, vertical: 6),
-                      title: Text(name,
-                          style: const TextStyle(fontSize: 14)),
+                      title: Text(name, style: const TextStyle(fontSize: 14)),
                       trailing: Icon(Icons.arrow_forward_ios_rounded,
-                          size: 13,
-                          color: context.onSurfaceVariantColor),
+                          size: 13, color: context.onSurfaceVariantColor),
                       onTap: () {
                         if (hasNestedChildren) {
                           _goToLevel(2, parent: sub);
@@ -476,8 +469,8 @@ class _CustomDrawerState extends State<CustomDrawer> {
   // HEADER — minimalist light, always shown for guest & logged-in
   // ──────────────────────────────────────────────────────────────────────────
 
-  Widget _buildHeader(BuildContext context, bool isLoggedIn,
-      dynamic authdetails) {
+  Widget _buildHeader(
+      BuildContext context, bool isLoggedIn, dynamic authdetails) {
     return Container(
       padding: EdgeInsets.only(
         top: MediaQuery.of(context).padding.top + 16,
@@ -506,8 +499,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border:
-                    Border.all(color: context.primaryColor, width: 2),
+                border: Border.all(color: context.primaryColor, width: 2),
                 boxShadow: [
                   BoxShadow(
                     color: context.primaryColor.withOpacity(0.12),
@@ -518,7 +510,9 @@ class _CustomDrawerState extends State<CustomDrawer> {
               ),
               child: ClipOval(
                 child: isLoggedIn &&
-                        (authdetails['featured_image'] ?? '').toString().isNotEmpty
+                        (authdetails['featured_image'] ?? '')
+                            .toString()
+                            .isNotEmpty
                     ? CachedNetworkImage(
                         width: 46,
                         height: 46,
@@ -583,8 +577,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
                   const SizedBox(height: 3),
                   Text(
                     isLoggedIn
-                        ? (authdetails['email']?.toString() ??
-                            'View Account')
+                        ? (authdetails['email']?.toString() ?? 'View Account')
                         : 'Sign in to access your account',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -627,7 +620,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: context.onSurfaceColor.withOpacity(0.03),
             blurRadius: 10,
             offset: const Offset(0, -4),
           ),
@@ -641,13 +634,12 @@ class _CustomDrawerState extends State<CustomDrawer> {
             // Support pill
             Container(
               margin: const EdgeInsets.only(bottom: 10),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: context.primaryColor.withOpacity(0.07),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                    color: context.primaryColor.withOpacity(0.15)),
+                border:
+                    Border.all(color: context.primaryColor.withOpacity(0.15)),
               ),
               child: Row(
                 children: [
@@ -688,8 +680,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
                   },
                   itemBuilder: (_) => const [
                     PopupMenuItem(
-                        value: ThemeMode.system,
-                        child: Text('System Default')),
+                        value: ThemeMode.system, child: Text('System Default')),
                     PopupMenuItem(
                         value: ThemeMode.light, child: Text('Light Mode')),
                     PopupMenuItem(
@@ -713,20 +704,19 @@ class _CustomDrawerState extends State<CustomDrawer> {
                         Get.back();
                         await Get.find<BottombarController>().logout();
                       },
-                      icon: const Icon(Icons.logout_rounded,
-                          size: 18, color: Colors.white),
-                      label: const Text(
+                      icon: Icon(Icons.logout_rounded,
+                          size: 18, color: context.colorScheme.onError),
+                      label: Text(
                         'Logout',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13.5,
-                          color: Colors.white,
+                          color: context.colorScheme.onError,
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.redAccent,
-                        padding:
-                            const EdgeInsets.symmetric(vertical: 12),
+                        backgroundColor: context.errorColor,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -738,19 +728,19 @@ class _CustomDrawerState extends State<CustomDrawer> {
                         Get.back();
                         Get.toNamed(Routes.LOGIN);
                       },
-                      icon: const Icon(Icons.login_rounded,
-                          size: 18, color: Colors.white),
-                      label: const Text(
+                      icon: Icon(Icons.login_rounded,
+                          size: 18, color: context.onPrimaryColor),
+                      label: Text(
                         'Sign In / Register',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13.5,
-                          color: Colors.white,
+                          color: context.onPrimaryColor,
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
-                        padding:
-                            const EdgeInsets.symmetric(vertical: 12),
+                        backgroundColor: context.primaryColor,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -793,8 +783,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -852,7 +841,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
             height: 14,
             width: 140,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.surfaceVariantColor,
               borderRadius: BorderRadius.circular(4),
             ),
           ),
@@ -860,7 +849,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
             height: 14,
             width: 20,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.surfaceVariantColor,
               borderRadius: BorderRadius.circular(4),
             ),
           ),
@@ -884,8 +873,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
         leading: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
         title: Text(
           text,
-          style:
-              const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         childrenPadding: const EdgeInsets.only(left: 16),
         children: children.map<Widget>((child) {
@@ -936,4 +924,3 @@ class _CustomDrawerState extends State<CustomDrawer> {
     super.dispose();
   }
 }
-

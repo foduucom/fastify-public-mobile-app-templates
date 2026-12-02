@@ -43,10 +43,10 @@ class OrderdetailView extends GetView<OrderdetailController> {
           actions: [
             Obx(() => IconButton(
                   tooltip: 'Refresh order status',
-                  onPressed: controller.isLoading.value ||
-                          controller.id.value == '0'
-                      ? null
-                      : controller.fetchOrderDetail,
+                  onPressed:
+                      controller.isLoading.value || controller.id.value == '0'
+                          ? null
+                          : controller.fetchOrderDetail,
                   icon: const Icon(Icons.refresh),
                 )),
           ],
@@ -114,8 +114,18 @@ class OrderdetailView extends GetView<OrderdetailController> {
             try {
               final dt = DateTime.parse(rawDate.toString()).toLocal();
               const months = [
-                'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-                'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+                'Jan',
+                'Feb',
+                'Mar',
+                'Apr',
+                'May',
+                'Jun',
+                'Jul',
+                'Aug',
+                'Sep',
+                'Oct',
+                'Nov',
+                'Dec'
               ];
               formattedDate = '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
             } catch (_) {
@@ -125,19 +135,19 @@ class OrderdetailView extends GetView<OrderdetailController> {
 
           // Extract status label
           final String rawStatus = (orderData['status'] is Map
-                  ? orderData['status']['name']
-                  : orderData['status'])
-              ?.toString()
-              .trim() ?? '';
-          final String orderStatusLabel = rawStatus.isNotEmpty
-              ? rawStatus
-              : 'Status unavailable';
+                      ? orderData['status']['name']
+                      : orderData['status'])
+                  ?.toString()
+                  .trim() ??
+              '';
+          final String orderStatusLabel =
+              rawStatus.isNotEmpty ? rawStatus : 'Status unavailable';
           final bool trackingAvailable = currentStage > 0;
           final normalizedOrderStatus = orderStatusLabel.toLowerCase();
           final bool isCompletedOrder =
               normalizedOrderStatus.contains('delivered') ||
-              normalizedOrderStatus == 'complete' ||
-              normalizedOrderStatus == 'completed';
+                  normalizedOrderStatus == 'complete' ||
+                  normalizedOrderStatus == 'completed';
           final statusColor = !trackingAvailable
               ? colorScheme.onSurfaceVariant
               : isCompletedOrder
@@ -149,8 +159,8 @@ class OrderdetailView extends GetView<OrderdetailController> {
               const SizedBox(height: 8),
               if (controller.fetchFailed.value)
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 20, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                   child: Material(
                     color: colorScheme.errorContainer.withValues(alpha: 0.35),
                     borderRadius: BorderRadius.circular(10),
@@ -179,7 +189,8 @@ class OrderdetailView extends GetView<OrderdetailController> {
 
               // ── Order Header Summary (Parent Website Standard) ──
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -306,7 +317,8 @@ class OrderdetailView extends GetView<OrderdetailController> {
 
               // ── Compact Order Progress Stepper ─────────────────
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -345,88 +357,89 @@ class OrderdetailView extends GetView<OrderdetailController> {
                         ],
                       ),
                       if (trackingAvailable) ...[
-                      const SizedBox(height: 16),
-                      // Horizontal milestone steps
-                      Row(
-                        children: List.generate(controller.stages.length, (index) {
-                          final stepNumber = index + 1;
-                          final bool isStepDone = stepNumber <= currentStage ||
-                              isCompletedOrder;
-                          final bool isLast =
-                              index == controller.stages.length - 1;
+                        const SizedBox(height: 16),
+                        // Horizontal milestone steps
+                        Row(
+                          children:
+                              List.generate(controller.stages.length, (index) {
+                            final stepNumber = index + 1;
+                            final bool isStepDone =
+                                stepNumber <= currentStage || isCompletedOrder;
+                            final bool isLast =
+                                index == controller.stages.length - 1;
 
-                          return Expanded(
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 24,
-                                  height: 24,
-                                  decoration: BoxDecoration(
-                                    color: isStepDone
-                                        ? colorScheme.primary
-                                        : colorScheme.surfaceContainerHighest,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
+                            return Expanded(
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 24,
+                                    height: 24,
+                                    decoration: BoxDecoration(
                                       color: isStepDone
                                           ? colorScheme.primary
-                                          : colorScheme.outline
-                                              .withValues(alpha: 0.3),
-                                      width: 2,
+                                          : colorScheme.surfaceContainerHighest,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: isStepDone
+                                            ? colorScheme.primary
+                                            : colorScheme.outline
+                                                .withValues(alpha: 0.3),
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      isStepDone ? Icons.check : Icons.circle,
+                                      size: isStepDone ? 14 : 6,
+                                      color: isStepDone
+                                          ? colorScheme.onPrimary
+                                          : colorScheme.outline,
                                     ),
                                   ),
-                                  child: Icon(
-                                    isStepDone ? Icons.check : Icons.circle,
-                                    size: isStepDone ? 14 : 6,
-                                    color: isStepDone
-                                        ? colorScheme.onPrimary
-                                        : colorScheme.outline,
-                                  ),
-                                ),
-                                if (!isLast)
-                                  Expanded(
-                                    child: Container(
-                                      height: 3,
-                                      color: isStepDone &&
-                                              (stepNumber < currentStage ||
-                                                  isCompletedOrder)
-                                          ? colorScheme.primary
-                                          : colorScheme.outline
-                                              .withValues(alpha: 0.2),
+                                  if (!isLast)
+                                    Expanded(
+                                      child: Container(
+                                        height: 3,
+                                        color: isStepDone &&
+                                                (stepNumber < currentStage ||
+                                                    isCompletedOrder)
+                                            ? colorScheme.primary
+                                            : colorScheme.outline
+                                                .withValues(alpha: 0.2),
+                                      ),
                                     ),
-                                  ),
-                              ],
+                                ],
+                              ),
+                            );
+                          }),
+                        ),
+                        const SizedBox(height: 8),
+                        // Labels for start and end
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              controller.stages.first,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: colorScheme.onSurfaceVariant,
+                                fontFamily: 'lato',
+                              ),
                             ),
-                          );
-                        }),
-                      ),
-                      const SizedBox(height: 8),
-                      // Labels for start and end
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            controller.stages.first,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: colorScheme.onSurfaceVariant,
-                              fontFamily: 'lato',
+                            Text(
+                              controller.stages.last,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: isCompletedOrder
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                color: isCompletedOrder
+                                    ? colorScheme.primary
+                                    : colorScheme.onSurfaceVariant,
+                                fontFamily: 'lato',
+                              ),
                             ),
-                          ),
-                          Text(
-                            controller.stages.last,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isCompletedOrder
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: isCompletedOrder
-                                  ? colorScheme.primary
-                                  : colorScheme.onSurfaceVariant,
-                              fontFamily: 'lato',
-                            ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
                       ] else ...[
                         const SizedBox(height: 12),
                         Text(
@@ -491,8 +504,14 @@ class OrderdetailView extends GetView<OrderdetailController> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    onPressed: () => controller.downloadAndSavePDF(
-                        orderData['_id'] ?? controller.id.value),
+                    onPressed: controller.downloading.value
+                        ? null
+                        : () => controller.downloadAndSavePDF(
+                              (orderData['_id'] ??
+                                      orderData['id'] ??
+                                      controller.id.value)
+                                  .toString(),
+                            ),
                     child: controller.downloading.value
                         ? HelperFunctions().loadingIndicator(
                             color: colorScheme.onPrimary,
@@ -677,7 +696,8 @@ class PaymentTransactionsCard extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: context.semanticColors.success.withValues(alpha: 0.08),
+                    color:
+                        context.semanticColors.success.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                         color: context.semanticColors.success
@@ -737,7 +757,8 @@ class PaymentTransactionsCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: pendingAmount > 0
                         ? colorScheme.error.withValues(alpha: 0.08)
-                        : context.semanticColors.success.withValues(alpha: 0.08),
+                        : context.semanticColors.success
+                            .withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: pendingAmount > 0
@@ -820,7 +841,8 @@ class PaymentTransactionsCard extends StatelessWidget {
                 color: context.semanticColors.success.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                    color: context.semanticColors.success.withValues(alpha: 0.4)),
+                    color:
+                        context.semanticColors.success.withValues(alpha: 0.4)),
               ),
               child: Row(
                 children: [
@@ -1019,10 +1041,9 @@ class ShippingAddress extends StatelessWidget {
   Widget build(BuildContext context) {
     final Map? addressMap = address is Map ? address as Map : null;
 
-    final String recipientName =
-        _clean(addressMap?['name'] ?? customerName);
-    final String phone = _clean(
-        addressMap?['mobile'] ?? addressMap?['phone'] ?? mobileNo);
+    final String recipientName = _clean(addressMap?['name'] ?? customerName);
+    final String phone =
+        _clean(addressMap?['mobile'] ?? addressMap?['phone'] ?? mobileNo);
     final String houseNo = _clean(addressMap?['house_no']);
     final String street =
         _clean(addressMap?['address'] ?? addressMap?['street']);
@@ -1032,9 +1053,8 @@ class ShippingAddress extends StatelessWidget {
     final String pincode =
         _clean(addressMap?['pincode'] ?? addressMap?['postal_code']);
 
-    final streetParts = [houseNo, street, landmark]
-        .where((part) => part.isNotEmpty)
-        .toList();
+    final streetParts =
+        [houseNo, street, landmark].where((part) => part.isNotEmpty).toList();
     final String streetLine = streetParts.join(', ');
 
     final localityParts =
@@ -1067,10 +1087,8 @@ class ShippingAddress extends StatelessWidget {
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: Theme.of(context)
-                .colorScheme
-                .outline
-                .withValues(alpha: 0.16),
+            color:
+                Theme.of(context).colorScheme.outline.withValues(alpha: 0.16),
           ),
         ),
         child: Column(
@@ -1134,8 +1152,7 @@ class ShippingAddress extends StatelessWidget {
                   Text(
                     phone,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color:
-                              Theme.of(context).colorScheme.onSurfaceVariant,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontWeight: FontWeight.w500,
                         ),
                   ),
@@ -1182,14 +1199,12 @@ class ShippingAddress extends StatelessWidget {
               Row(
                 children: [
                   Icon(Icons.account_balance_wallet_outlined,
-                      size: 15,
-                      color: Theme.of(context).colorScheme.primary),
+                      size: 15, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 6),
                   Text(
                     'Payment Method: '.tr,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color:
-                              Theme.of(context).colorScheme.onSurfaceVariant,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                   ),
                   Text(
@@ -1508,13 +1523,14 @@ reviewModal(OrderdetailController controller) {
                 },
                 // cursorColor: themePrimaryColor,
                 decoration: InputDecoration(
-                  contentPadding: const EdgeInsets.fromLTRB(10.0, 10.0, 10.0, 10.0),
+                  contentPadding:
+                      const EdgeInsets.fromLTRB(10.0, 10.0, 10.0, 10.0),
                   focusedBorder: OutlineInputBorder(
-                      borderSide:
-                          BorderSide(color: Get.theme.colorScheme.primary, width: 1)),
+                      borderSide: BorderSide(
+                          color: Get.theme.colorScheme.primary, width: 1)),
                   enabledBorder: OutlineInputBorder(
-                      borderSide:
-                          BorderSide(color: Get.theme.colorScheme.outline, width: 1)),
+                      borderSide: BorderSide(
+                          color: Get.theme.colorScheme.outline, width: 1)),
                 ),
                 minLines: 1,
                 keyboardType: TextInputType.multiline,

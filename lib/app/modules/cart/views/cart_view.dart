@@ -11,6 +11,7 @@ import 'package:foduu_ecommerce/components/commonWidgets/secondary_app_header.da
 import 'package:foduu_ecommerce/components/shimmer/cart_shimmer.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:foduu_ecommerce/constants/product_helper.dart';
+import 'package:foduu_ecommerce/core/config/app_config.dart';
 import 'package:get/get.dart';
 
 class CartView extends GetView<CartController> {
@@ -843,10 +844,12 @@ class CartView extends GetView<CartController> {
                       }
                       Get.toNamed(Routes.ADDRESS_LIST);
                     } else {
-                      // Parity with parent website (foduu-electro.foduu.store):
-                      // guests can proceed into Checkout to review their order
-                      // summary and sign in inline to save an address.
-                      Get.toNamed(Routes.CHECKOUT);
+                      if (!AppConfig.instance.isGuestCheckoutEnabled) {
+                        Get.offAllNamed(Routes.ONBOARDING);
+                      } else {
+                        // Guests can review Checkout and sign in inline.
+                        Get.toNamed(Routes.CHECKOUT);
+                      }
                     }
                   },
                   style: ElevatedButton.styleFrom(

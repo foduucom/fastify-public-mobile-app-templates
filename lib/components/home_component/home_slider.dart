@@ -192,7 +192,6 @@ class _FoduuSliderState extends State<FoduuSlider>
                         // Determine text color based on background
                         final bool isDarkBackground =
                             sliderItem['dark_background'] ?? true;
-                        final Color textColor = Colors.white;
                         final Color buttonColor =
                             Theme.of(context).primaryColor;
                         final String cleanTitle = _cleanHtml(title);
@@ -211,10 +210,10 @@ class _FoduuSliderState extends State<FoduuSlider>
                                   "No link associated with this slide.");
                             } else if (sliderType == 'categories') {
                               openShop({
-                                    'source': 'category',
-                                    'productId': normalizedLink,
-                                    'name': title
-                                  });
+                                'source': 'category',
+                                'productId': normalizedLink,
+                                'name': title
+                              });
                             } else if (sliderType == 'blog') {
                               Get.toNamed(Routes.BLOG_DETAILS, arguments: {
                                 'id': normalizedLink,
@@ -258,12 +257,11 @@ class _FoduuSliderState extends State<FoduuSlider>
                                           imageUrl: _imageUrls[index],
                                           fit: BoxFit.cover,
                                           width: double.infinity,
-                                          errorWidget:
-                                              ((context, url, error) =>
-                                                  const AppImagePlaceholder(
-                                                    radius: 16,
-                                                    fit: BoxFit.cover,
-                                                  )),
+                                          errorWidget: ((context, url, error) =>
+                                              const AppImagePlaceholder(
+                                                radius: 16,
+                                                fit: BoxFit.cover,
+                                              )),
                                           progressIndicatorBuilder:
                                               ((context, url, progress) =>
                                                   Container(
@@ -314,19 +312,28 @@ class _FoduuSliderState extends State<FoduuSlider>
                                       children: [
                                         Builder(
                                           builder: (context) {
-                                            final badgeText = (sliderItem['badge'] ??
+                                            final badgeText = (sliderItem[
+                                                        'badge'] ??
                                                     sliderItem['tag'] ??
-                                                    (cleanTitle.toLowerCase().contains('offer')
+                                                    (cleanTitle
+                                                            .toLowerCase()
+                                                            .contains('offer')
                                                         ? 'Limited Time Offer'
-                                                        : cleanTitle.toLowerCase().contains('sale')
+                                                        : cleanTitle
+                                                                .toLowerCase()
+                                                                .contains(
+                                                                    'sale')
                                                             ? 'Flash Sale'
                                                             : 'New Arrival'))
                                                 .toString();
                                             return Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                  horizontal: 10, vertical: 3.5),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 3.5),
                                               decoration: BoxDecoration(
-                                                color: Colors.white.withOpacity(0.22),
+                                                color: Colors.white
+                                                    .withOpacity(0.22),
                                                 borderRadius:
                                                     BorderRadius.circular(20),
                                                 border: Border.all(
@@ -407,13 +414,15 @@ class _FoduuSliderState extends State<FoduuSlider>
                                               ),
                                             ],
                                           ),
-                                          child: const Row(
+                                          child: Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Text(
                                                 'Shop Now',
                                                 style: TextStyle(
-                                                  color: Colors.white,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onPrimary,
                                                   fontSize: 11.5,
                                                   fontWeight: FontWeight.w700,
                                                   letterSpacing: 0.2,
@@ -423,7 +432,9 @@ class _FoduuSliderState extends State<FoduuSlider>
                                               Icon(
                                                 Icons.arrow_forward_rounded,
                                                 size: 13,
-                                                color: Colors.white,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onPrimary,
                                               ),
                                             ],
                                           ),
