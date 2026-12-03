@@ -66,6 +66,12 @@ class AuthDetails with BaseController {
     }
   }
 
+  /// True only when the persisted login flag is backed by an access token.
+  static bool hasLocalCustomerSession() {
+    final token = getToken()?.trim();
+    return isUserLogin() && token != null && token.isNotEmpty;
+  }
+
   static String? getToken() {
     var token = box.read('token');
     //print("Get Token: $token");

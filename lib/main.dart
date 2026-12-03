@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:foduu_ecommerce/core/config/app_config.dart';
 import 'package:foduu_ecommerce/core/services/wishlistService.dart';
 import 'package:foduu_ecommerce/core/studio_socket_routing.dart';
-import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import '/constants/constants.dart';
 import '/core/services/cartServcie.dart';
 import '/constants/dynamic_theme.dart';
@@ -27,42 +26,6 @@ import 'firebase_options.dart';
 import 'package:foduu_ecommerce/components/resilience/reconnecting_banner.dart';
 import 'package:foduu_ecommerce/services/api_cache.dart';
 import 'package:foduu_ecommerce/services/api_health_service.dart';
-
-bool _guestPolicyRedirectPending = false;
-
-void _enforceGuestEntryPolicy(String? routeName) {
-  if (routeName == null ||
-      routeName.isEmpty ||
-      AppConfig.instance.isGuestCheckoutEnabled ||
-      AuthDetails.isUserLogin() ||
-      _guestPolicyRedirectPending) {
-    return;
-  }
-
-  const routesAvailableBeforeLogin = {
-    Routes.SPLASH,
-    Routes.ONBOARDING,
-    Routes.INTRO,
-    Routes.LOGIN,
-    Routes.REGISTER,
-    Routes.OTP,
-    Routes.MOBILELOGIN,
-    Routes.MOBILELOGINOTP,
-    Routes.FORGETPASSWORD,
-    Routes.CREATENEWPASSWORD,
-  };
-  if (routesAvailableBeforeLogin.contains(routeName)) return;
-
-  _guestPolicyRedirectPending = true;
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!AuthDetails.isUserLogin() &&
-        !AppConfig.instance.isGuestCheckoutEnabled &&
-        Get.currentRoute != Routes.ONBOARDING) {
-      Get.offAllNamed(Routes.ONBOARDING);
-    }
-    _guestPolicyRedirectPending = false;
-  });
-}
 
 Future<void> main() async {
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
@@ -137,8 +100,6 @@ class MyApp extends StatelessWidget {
           title: appName,
           initialRoute: initialRoute,
           getPages: AppPages.routes,
-          routingCallback: (routing) =>
-              _enforceGuestEntryPolicy(routing?.current),
           theme: themeController.lightTheme,
           darkTheme: themeController.darkTheme,
           themeMode: themeController.themeMode,

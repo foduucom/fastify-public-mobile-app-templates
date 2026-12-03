@@ -11,6 +11,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:foduu_ecommerce/helpers/dialog_helper.dart';
 import '../widgets/paypal_view.dart';
 import '/app/routes/app_pages.dart';
+import '/app/routes/auth_navigation.dart';
 import '/app/controllers/api_exception_handle_controller.dart';
 import '/app/data/basic_provider.dart';
 import '/constants/helper_functions.dart';
@@ -42,6 +43,7 @@ const String kPhonePeAppScheme = 'foduuecommerceapp2';
 
 class CheckOutController extends GetxController with BaseController {
   final guestCheckoutFormKey = GlobalKey<FormState>();
+  final guestDeliveryFormKey = GlobalKey<FormState>();
   final guestNameController = TextEditingController();
   final guestEmailController = TextEditingController();
   final guestMobileController = TextEditingController();
@@ -59,6 +61,7 @@ class CheckOutController extends GetxController with BaseController {
   final guestSelectedState = <String, dynamic>{}.obs;
   final guestTermsAccepted = false.obs;
   final hasTriedGuestCheckout = false.obs;
+  final hasTriedGuestDelivery = false.obs;
   final guestAuthType = ''.obs;
   final guestAuthReady = false.obs;
   final guestAuthAvailable = false.obs;
@@ -66,6 +69,9 @@ class CheckOutController extends GetxController with BaseController {
   final isGuestRegistrationInProgress = false.obs;
   final isSavingGuestAddress = false.obs;
   final bool isGuestCheckoutFlow = !AuthDetails.isUserLogin();
+  bool get isGuestCheckoutAllowed => AppConfig.instance.isGuestCheckoutEnabled;
+  bool get isGuestCheckoutActive =>
+      isGuestCheckoutFlow && isGuestCheckoutAllowed;
   String? _guestAddressId;
   static const String _pendingOrderStorageKey = 'checkout_pending_order';
   Map<String, dynamic>? _pendingOrderResponse;
@@ -258,7 +264,7 @@ class CheckOutController extends GetxController with BaseController {
     _authWorker = ever<bool>(AuthDetails.loggedIn, (loggedIn) {
       if (loggedIn && !isClosed) unawaited(_refreshCheckoutAccountState());
     });
-    if (isGuestCheckoutFlow) {
+    if (isGuestCheckoutActive) {
       unawaited(_refreshGuestAuthSettings());
       unawaited(_selectDefaultGuestCountry());
     }
@@ -324,7 +330,11 @@ class CheckOutController extends GetxController with BaseController {
 
   Future<void> startGuestCheckoutRegistration() async {
     if (isGuestRegistrationInProgress.value) return;
-    if (!isGuestCheckoutFlow || AuthDetails.isUserLogin()) {
+    if (!isGuestCheckoutAllowed) {
+      openLoginForCheckout();
+      return;
+    }
+    if (!isGuestCheckoutActive || AuthDetails.isUserLogin()) {
       await processOrder();
       return;
     }
@@ -340,20 +350,8 @@ class CheckOutController extends GetxController with BaseController {
       );
       return;
     }
-    if (isGuestCountryLoading.value) {
-      HelperFunctions().showSnackBarError(
-        'Delivery locations are still loading. Please try again in a moment.',
-      );
-      return;
-    }
     hasTriedGuestCheckout.value = true;
     if (!(guestCheckoutFormKey.currentState?.validate() ?? false)) return;
-    if (guestSelectedCountry.isEmpty || guestSelectedState.isEmpty) {
-      HelperFunctions().showSnackBarError(
-        'Select your delivery country and state to continue.',
-      );
-      return;
-    }
     if (!guestTermsAccepted.value) {
       HelperFunctions().showSnackBarError(
         'Please accept the Terms and Privacy Policy to create your account.',
@@ -391,8 +389,15 @@ class CheckOutController extends GetxController with BaseController {
           'mobile': phone.number,
           'country_code': phone.countryCode.replaceAll(RegExp(r'[^0-9]'), ''),
         });
-        if (registrationResult['success'] != true &&
-            !_isExistingAccountRegistration(registrationResult)) {
+        final existingAccount =
+            _isExistingAccountRegistration(registrationResult);
+        debugPrint(
+          'Guest checkout registration result: mode=$authType, '
+          'status=${registrationResult['statusCode']}, '
+          'success=${registrationResult['success'] == true}, '
+          'existingAccount=$existingAccount.',
+        );
+        if (registrationResult['success'] != true && !existingAccount) {
           _showRegistrationFailure(registrationResult);
           return;
         }
@@ -410,6 +415,11 @@ class CheckOutController extends GetxController with BaseController {
           'context': 'login',
           'redirectRoute': Routes.CHECKOUT,
         });
+        HelperFunctions().showSnackBarSuccess(
+          existingAccount
+              ? 'Account found. Sign-in code sent to your phone.'
+              : 'Verification code sent to your phone.',
+        );
         return;
       }
 
@@ -422,6 +432,13 @@ class CheckOutController extends GetxController with BaseController {
       }
       final registerResult =
           await RegisterProvider().registerCustomerResult(registrationPayload);
+      final existingAccount = _isExistingAccountRegistration(registerResult);
+      debugPrint(
+        'Guest checkout registration result: mode=$authType, '
+        'status=${registerResult['statusCode']}, '
+        'success=${registerResult['success'] == true}, '
+        'existingAccount=$existingAccount.',
+      );
 
       if (authType == 'password') {
         if (registerResult['success'] != true) {
@@ -440,7 +457,7 @@ class CheckOutController extends GetxController with BaseController {
       }
 
       if (registerResult['success'] != true) {
-        if (!_isExistingAccountRegistration(registerResult)) {
+        if (!existingAccount) {
           _showRegistrationFailure(registerResult);
           return;
         }
@@ -454,6 +471,9 @@ class CheckOutController extends GetxController with BaseController {
           'context': 'login',
           'redirectRoute': Routes.CHECKOUT,
         });
+        HelperFunctions().showSnackBarSuccess(
+          'Account found. Sign-in code sent to your email.',
+        );
         return;
       }
 
@@ -464,6 +484,9 @@ class CheckOutController extends GetxController with BaseController {
         'context': 'register',
         'redirectRoute': Routes.CHECKOUT,
       });
+      HelperFunctions().showSnackBarSuccess(
+        'Verification code sent to your email.',
+      );
     } catch (error) {
       debugPrint('Guest checkout registration failed: $error');
       HelperFunctions().showSnackBarError(
@@ -648,23 +671,10 @@ class CheckOutController extends GetxController with BaseController {
   }
 
   Future<bool> _saveGuestAddress() async {
-    if (_guestAddressId != null) {
-      selectedAddressData.value = {
-        '_id': _guestAddressId,
-        'name': guestNameController.text.trim(),
-        'email': guestEmailController.text.trim(),
-        'mobile': _guestAddressMobile,
-        'street': guestStreetController.text.trim(),
-        'landmark': guestLandmarkController.text.trim(),
-        'city': guestCityController.text.trim(),
-        'state': Map<String, dynamic>.from(guestSelectedState),
-        'country': Map<String, dynamic>.from(guestSelectedCountry),
-        'postal_code': guestPostalCodeController.text.trim(),
-      };
-      return true;
-    }
-
     if (isSavingGuestAddress.value) return false;
+    // The customer may have edited delivery details after an earlier attempt.
+    // Always resolve an address ID from the current form values.
+    _guestAddressId = null;
     isSavingGuestAddress.value = true;
     try {
       final addressController = Get.isRegistered<AddressListController>()
@@ -681,9 +691,18 @@ class CheckOutController extends GetxController with BaseController {
         }
       }
 
+      final addressMobile = _guestAddressMobile;
+      if (addressMobile.isEmpty) {
+        HelperFunctions().showSnackBarError(
+          'Add a valid delivery phone number to continue.',
+        );
+        return false;
+      }
+
       final payload = <String, dynamic>{
         'name': guestNameController.text.trim(),
         'email': guestEmailController.text.trim(),
+        'mobile': addressMobile,
         'street': guestStreetController.text.trim(),
         'landmark': guestLandmarkController.text.trim(),
         'country': guestSelectedCountry['_id'],
@@ -693,8 +712,6 @@ class CheckOutController extends GetxController with BaseController {
         'address_type': 'Home',
         'is_default': 1,
       };
-      final addressMobile = _guestAddressMobile;
-      if (addressMobile.isNotEmpty) payload['mobile'] = addressMobile;
       final response = await BasicProvider('customer/addresses/add')
           .postRequest(payload)
           .catchError(handleError);
@@ -732,11 +749,6 @@ class CheckOutController extends GetxController with BaseController {
 
   /// Opens the appropriate login screen and returns the user back to Checkout.
   void openLoginForCheckout({String? email}) {
-    if (!AppConfig.instance.isGuestCheckoutEnabled &&
-        !AuthDetails.isUserLogin()) {
-      Get.offAllNamed(Routes.ONBOARDING);
-      return;
-    }
     // LoginView resolves mobile OTP, email OTP, or password from live settings.
     // The generated MOBILELOGIN route is not registered in this app.
     Get.toNamed(Routes.LOGIN, arguments: {
@@ -859,7 +871,9 @@ class CheckOutController extends GetxController with BaseController {
       guestMobileController.text.replaceAll(RegExp(r'[^0-9]'), '');
 
   String get _guestAddressMobile {
-    if (guestAuthType.value == 'mobile_otp') return _guestNationalMobile;
+    if (guestMobileController.text.trim().isNotEmpty) {
+      return _guestNationalMobile;
+    }
     String findMobile(dynamic value) {
       if (value is! Map) return '';
       final direct =
@@ -1408,7 +1422,7 @@ class CheckOutController extends GetxController with BaseController {
       return;
     }
     if (!AuthDetails.isUserLogin()) {
-      if (isGuestCheckoutFlow) {
+      if (isGuestCheckoutFlow && isGuestCheckoutAllowed) {
         await startGuestCheckoutRegistration();
       } else {
         openLoginForCheckout();
@@ -1416,7 +1430,15 @@ class CheckOutController extends GetxController with BaseController {
       return;
     }
 
-    if (isGuestCheckoutFlow) {
+    if (isGuestCheckoutActive) {
+      hasTriedGuestDelivery.value = true;
+      if (!(guestDeliveryFormKey.currentState?.validate() ?? false)) return;
+      if (guestSelectedCountry.isEmpty || guestSelectedState.isEmpty) {
+        HelperFunctions().showSnackBarError(
+          'Select your delivery country and state to continue.',
+        );
+        return;
+      }
       if (!await _ensureServerCartReady()) return;
       if (!await _saveGuestAddress()) return;
     } else if (CartService.to.pendingGuestCartCount > 0) {
@@ -1600,8 +1622,10 @@ class CheckOutController extends GetxController with BaseController {
     final id = _pendingOrderId;
     final orderNo = _pendingOrderNo;
     _clearPendingOrder();
-    Get.offAllNamed(Routes.ORDERSUCCESS,
-        arguments: {'id': id, 'order_no': orderNo});
+    AuthNavigation.offAllToProtected(
+      Routes.ORDERSUCCESS,
+      arguments: {'id': id, 'order_no': orderNo},
+    );
   }
 
   void _clearPendingOrder() {
@@ -1617,7 +1641,10 @@ class CheckOutController extends GetxController with BaseController {
 
   void _openPendingOrderDetails() {
     if (_pendingOrderId.isEmpty) return;
-    Get.toNamed(Routes.ORDER_DETAILS, arguments: {'id': _pendingOrderId});
+    AuthNavigation.toProtected(
+      Routes.ORDER_DETAILS,
+      arguments: {'id': _pendingOrderId},
+    );
   }
 
   Future<void> _processGatewayPayment({
@@ -1718,7 +1745,10 @@ class CheckOutController extends GetxController with BaseController {
       onPressed: () {
         Get.back();
         // Navigate to order success page
-        Get.offAllNamed(Routes.ORDERSUCCESS, arguments: orderId);
+        AuthNavigation.offAllToProtected(
+          Routes.ORDERSUCCESS,
+          arguments: orderId,
+        );
       },
     );
   }

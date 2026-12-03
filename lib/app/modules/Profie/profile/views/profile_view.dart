@@ -6,6 +6,7 @@ import 'package:foduu_ecommerce/app/modules/Profie/profile/views/editprofile_vie
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/app/modules/bottomar/controllers/bottombar_controller.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
+import 'package:foduu_ecommerce/app/routes/auth_navigation.dart';
 import 'package:foduu_ecommerce/components/commonWidgets/user_avatar.dart';
 import 'package:foduu_ecommerce/constants/dynamic_theme.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
@@ -82,7 +83,7 @@ class ProfileView extends GetView<ProfileController> {
                   iconBgColor: Colors.deepPurple,
                   title: "My Orders",
                   subtitle: "Track, return, or reorder items",
-                  onTap: () => Get.toNamed(Routes.ORDERS),
+                  onTap: () => AuthNavigation.toProtected(Routes.ORDERS),
                 ),
                 _buildTile(
                   context: context,
@@ -98,7 +99,7 @@ class ProfileView extends GetView<ProfileController> {
                   iconBgColor: Colors.teal,
                   title: "Saved Addresses",
                   subtitle: "Home, work & delivery addresses",
-                  onTap: () => Get.toNamed(Routes.ADDRESS_LIST),
+                  onTap: () => AuthNavigation.toProtected(Routes.ADDRESS_LIST),
                 ),
                 _buildTile(
                   context: context,
@@ -125,7 +126,8 @@ class ProfileView extends GetView<ProfileController> {
                   iconBgColor: Colors.amber.shade800,
                   title: "Support Tickets",
                   subtitle: "View and raise support requests",
-                  onTap: () => Get.toNamed(Routes.SUPPORT_TICKET),
+                  onTap: () =>
+                      AuthNavigation.toProtected(Routes.SUPPORT_TICKET),
                 ),
                 _buildTile(
                   context: context,
@@ -133,7 +135,7 @@ class ProfileView extends GetView<ProfileController> {
                   iconBgColor: Colors.orange,
                   title: "My Reviews",
                   subtitle: "Reviews & ratings you've posted",
-                  onTap: () => Get.toNamed(Routes.MY_REVIEWS),
+                  onTap: () => AuthNavigation.toProtected(Routes.MY_REVIEWS),
                 ),
                 _buildTile(
                   context: context,
@@ -348,7 +350,7 @@ class ProfileView extends GetView<ProfileController> {
             title: "Orders",
             icon: Icons.local_shipping_outlined,
             color: Colors.deepPurple,
-            onTap: () => Get.toNamed(Routes.ORDERS),
+            onTap: () => AuthNavigation.toProtected(Routes.ORDERS),
             valueWidget: const Icon(
               Icons.arrow_forward_ios,
               size: 14,
@@ -382,7 +384,7 @@ class ProfileView extends GetView<ProfileController> {
               title: "Addresses",
               icon: Icons.place_outlined,
               color: Colors.teal,
-              onTap: () => Get.toNamed(Routes.ADDRESS_LIST),
+              onTap: () => AuthNavigation.toProtected(Routes.ADDRESS_LIST),
               valueText: count.toString(),
             );
           }),

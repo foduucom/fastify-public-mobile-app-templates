@@ -70,6 +70,7 @@ import 'package:foduu_ecommerce/app/modules/termsandcondition/bindings/termsandc
 import 'package:foduu_ecommerce/app/modules/termsandcondition/views/termsandcondition_view.dart';
 import 'package:foduu_ecommerce/app/modules/wishlist/bindings/wishlist_binding.dart';
 import 'package:foduu_ecommerce/app/modules/wishlist/views/wishlist_view.dart';
+import 'package:foduu_ecommerce/app/routes/middleware/require_customer_auth_middleware.dart';
 import 'package:get/get.dart';
 part 'app_routes.dart';
 
@@ -104,11 +105,13 @@ class AppPages {
       name: _Paths.ADDRESS_LIST,
       page: () => AddressListView(),
       binding: AddressListBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
     GetPage(
       name: _Paths.ADDRESS_FORM,
       page: () => AddressFormView(),
       binding: AddressFormBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
 
     // GetPage(
@@ -199,6 +202,7 @@ class AppPages {
             name: _Paths.ORDERSUCCESS,
             page: () => OrdersucessView(),
             binding: OrderResponseBinding(),
+            middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
           ),
         ]),
 
@@ -236,18 +240,21 @@ class AppPages {
       name: _Paths.ORDERS,
       page: () => OrdersView(),
       binding: OrdersBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
 
     GetPage(
       name: _Paths.ORDER_DETAILS,
       page: () => OrderdetailView(),
       binding: OrderdetailBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
 
     GetPage(
       name: _Paths.ORDER_PRODUCTS,
       page: () => OrderdetailView(),
       binding: OrderdetailBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
     // GetPage(
     //   name: _Paths.LOGIN,
@@ -280,12 +287,6 @@ class AppPages {
       name: _Paths.PAYMENT,
       page: () => CheckoutViews(),
       binding: CheckOutBinding(),
-    ),
-
-    GetPage(
-      name: _Paths.ADDRESS_FORM,
-      page: () => AddressListView(),
-      binding: AddressListBinding(),
     ),
 
     GetPage(
@@ -355,16 +356,19 @@ class AppPages {
       name: _Paths.SUPPORT_TICKET,
       page: () => const SupportTicketView(),
       binding: SupportTicketBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
     GetPage(
       name: _Paths.SUPPORT_TICKET_DETAILS,
       page: () => const SupportTicketDetailsView(),
       binding: SupportTicketDetailsBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
     GetPage(
       name: _Paths.MY_REVIEWS,
       page: () => const MyReviewsView(),
       binding: MyReviewsBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
     GetPage(
       name: _Paths.BLOG,

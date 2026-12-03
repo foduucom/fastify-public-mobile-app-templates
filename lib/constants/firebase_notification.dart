@@ -9,6 +9,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
+import 'package:foduu_ecommerce/app/routes/auth_navigation.dart';
 import 'package:foduu_ecommerce/constants/dynamic_theme.dart';
 import 'package:foduu_ecommerce/models/local_notification.dart';
 import 'package:foduu_ecommerce/services/local_storage_notification_service.dart';
@@ -214,7 +215,10 @@ class FirebaseHelpers {
       if (type == 'order') {
         final id = data['order_id'] ?? data['id'];
         if (id != null) {
-          Get.toNamed(Routes.ORDER_DETAILS, arguments: {'id': id});
+          AuthNavigation.toProtected(
+            Routes.ORDER_DETAILS,
+            arguments: {'id': id},
+          );
           return;
         }
       }

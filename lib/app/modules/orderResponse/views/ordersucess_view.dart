@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../controllers/ordersucess_controller.dart';
 import '/app/routes/app_pages.dart';
+import '/app/routes/auth_navigation.dart';
 import 'package:get/get.dart';
 import '/constants/dynamic_theme.dart';
 import '/constants/helper_functions.dart';
@@ -474,7 +475,7 @@ class OrdersucessView extends GetView<OrderSuccessController> {
                             onPressed: controller.id.value.isEmpty ||
                                     controller.id.value == '0'
                                 ? null
-                                : () => Get.toNamed(
+                                : () => AuthNavigation.toProtected(
                                       Routes.ORDER_DETAILS,
                                       arguments: {'id': controller.id.value},
                                     ),

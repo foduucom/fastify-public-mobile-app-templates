@@ -7,11 +7,11 @@ import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/app/modules/bottomar/controllers/bottombar_controller.dart';
 import 'package:foduu_ecommerce/app/modules/cart/controllers/cart_controller.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
+import 'package:foduu_ecommerce/app/routes/auth_navigation.dart';
 import 'package:foduu_ecommerce/components/commonWidgets/secondary_app_header.dart';
 import 'package:foduu_ecommerce/components/shimmer/cart_shimmer.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:foduu_ecommerce/constants/product_helper.dart';
-import 'package:foduu_ecommerce/core/config/app_config.dart';
 import 'package:get/get.dart';
 
 class CartView extends GetView<CartController> {
@@ -828,6 +828,18 @@ class CartView extends GetView<CartController> {
                         color: colorScheme.primary,
                       ),
                     ),
+                    if (!AuthDetails.isUserLogin()) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        'Shop as guest; an account is needed to place an order.',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -842,14 +854,11 @@ class CartView extends GetView<CartController> {
                         _showPendingGuestCartReview(context);
                         return;
                       }
-                      Get.toNamed(Routes.ADDRESS_LIST);
+                      AuthNavigation.toProtected(Routes.ADDRESS_LIST);
                     } else {
-                      if (!AppConfig.instance.isGuestCheckoutEnabled) {
-                        Get.offAllNamed(Routes.ONBOARDING);
-                      } else {
-                        // Guests can review Checkout and sign in inline.
-                        Get.toNamed(Routes.CHECKOUT);
-                      }
+                      // Guests can review Checkout; signing in is required
+                      // there only when this store has disabled guest checkout.
+                      Get.toNamed(Routes.CHECKOUT);
                     }
                   },
                   style: ElevatedButton.styleFrom(

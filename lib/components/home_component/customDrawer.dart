@@ -7,6 +7,7 @@ import 'package:foduu_ecommerce/app/modules/bottomar/controllers/bottombar_contr
 import 'package:foduu_ecommerce/app/modules/homepage/controllers/homepage_controller.dart';
 import 'package:foduu_ecommerce/app/modules/shop/shop_navigation.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
+import 'package:foduu_ecommerce/app/routes/auth_navigation.dart';
 import 'package:foduu_ecommerce/components/drawerList.dart';
 import 'package:foduu_ecommerce/constants/dynamic_theme.dart';
 import 'package:foduu_ecommerce/constants/constants.dart';
@@ -237,7 +238,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
                   subtitle: 'Ongoing & recent order history',
                   onTap: () {
                     Get.back();
-                    Get.toNamed(Routes.ORDERS);
+                    AuthNavigation.toProtected(Routes.ORDERS);
                   },
                 ),
                 DrawerTile(
@@ -252,7 +253,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
                   subtitle: 'View & raise tickets',
                   onTap: () {
                     Get.back();
-                    Get.toNamed(Routes.SUPPORT_TICKET);
+                    AuthNavigation.toProtected(Routes.SUPPORT_TICKET);
                   },
                 ),
                 DrawerTile(
@@ -261,7 +262,7 @@ class _CustomDrawerState extends State<CustomDrawer> {
                   subtitle: 'Your product reviews',
                   onTap: () {
                     Get.back();
-                    Get.toNamed(Routes.MY_REVIEWS);
+                    AuthNavigation.toProtected(Routes.MY_REVIEWS);
                   },
                 ),
                 DrawerTile(

@@ -40,8 +40,7 @@ class _LoginViewState extends State<LoginView> {
         leadingWidth: 77,
         actions: [
           Obx(() {
-            if (!controller.authSettingsReady.value ||
-                !controller.guestCheckoutEnabled.value) {
+            if (!controller.authSettingsReady.value) {
               return const SizedBox.shrink();
             }
             return InkWell(

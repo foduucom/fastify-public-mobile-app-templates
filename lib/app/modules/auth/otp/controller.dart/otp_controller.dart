@@ -7,7 +7,6 @@ import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
 import 'package:foduu_ecommerce/app/modules/auth/otp/provider/otp_provider.dart';
-import 'package:foduu_ecommerce/app/modules/auth/register/provider/register_provider.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/constants/app_exceptions.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
@@ -29,6 +28,7 @@ class OtpController extends GetxController with BaseController {
   final box = GetStorage();
   var otpCode = "".obs;
   var activeIndex = 0.obs;
+  final otpResetVersion = 0.obs;
   var countdown = 30.obs; // Countdown in seconds
   Timer? _countdownTimer;
 
@@ -40,6 +40,7 @@ class OtpController extends GetxController with BaseController {
   var otpContext = OtpContext.login.obs;
   String? redirectRoute;
   dynamic redirectArgs;
+  Map<String, String>? redirectParameters;
 
   final OtpProvider otpProvider = OtpProvider();
 
@@ -55,6 +56,12 @@ class OtpController extends GetxController with BaseController {
       countryCode.value = args['country_code'] ?? '';
       redirectRoute = args['redirectRoute']?.toString();
       redirectArgs = args['redirectArgs'];
+      final parameters = args['redirectParameters'];
+      if (parameters is Map) {
+        redirectParameters = parameters.map(
+          (key, value) => MapEntry(key.toString(), value.toString()),
+        );
+      }
 
       String contextStr =
           args['context'] ?? 'forgot_password'; // Default to forgot_password
@@ -93,6 +100,7 @@ class OtpController extends GetxController with BaseController {
   void clearOtp() {
     otpCode.value = "";
     activeIndex.value = 0;
+    otpResetVersion.value++;
   }
 
   void updateOtp(String otp) {
@@ -105,6 +113,7 @@ class OtpController extends GetxController with BaseController {
   }
 
   Future<void> verifyOtp({required String otp}) async {
+    if (isLoading.value) return;
     if (otp.isEmpty || otp.length < 6) {
       HelperFunctions().showSnackBarError("Please enter the 6-digit OTP");
       return;
@@ -130,86 +139,74 @@ class OtpController extends GetxController with BaseController {
       isLoading(false);
       print('OTP verification error: $error');
       HelperFunctions().showSnackBarError(
-        error is StateError
-            ? error.message.toString()
-            : 'OTP verification failed. Please try again.',
+        _userFacingOtpError(
+            error, 'OTP verification failed. Please try again.'),
       );
     }
   }
 
-  /// Complete OTP-based registration using POST auth/register with email + name + otp
+  /// Verify the OTP for a customer created by the initial registration call.
   Future<void> _verifyRegisterOtp(String otp) async {
-    final response = await RegisterProvider().otpRegister(
-      email.value.trim(),
-      otp,
-      name: name.value.trim(),
+    final response = await otpProvider.verifyOtp(
+      email: email.value.trim(),
+      otp: otp,
     );
     final statusCode = int.tryParse(response['statusCode']?.toString() ?? '');
     if (statusCode == 200 || statusCode == 201) {
       await _handleSuccessResponse(response);
     } else {
       isLoading(false);
-      // Error snackbar already shown by RegisterProvider
+      HelperFunctions()
+          .showSnackBarError('OTP verification failed. Try again.');
     }
   }
 
 // For forgot password verification
   Future<void> _verifyForgotPasswordOtp(String otp) async {
-    try {
-      final response = await otpProvider.verifyOtp(
-        email: email.value.isNotEmpty ? email.value : null,
-        mobile: mobile.value.isNotEmpty ? mobile.value : null,
-        countryCode: countryCode.value.isNotEmpty ? countryCode.value : null,
-        otp: otp,
-      );
+    final response = await otpProvider.verifyOtp(
+      email: email.value.isNotEmpty ? email.value : null,
+      mobile: mobile.value.isNotEmpty ? mobile.value : null,
+      countryCode: countryCode.value.isNotEmpty ? countryCode.value : null,
+      otp: otp,
+    );
 
-      if (response != null && response['statusCode'] == 200) {
-        await _handleSuccessResponse(response);
-      } else {
-        // FIX: Handle null or invalid response
-        final errorMessage = response?['body']?['message']?.toString() ??
-            'Invalid response from server';
-        throw Exception("Invalid response from server");
-      }
-    } catch (error) {
-      print('OTP verification error type: ${error.runtimeType}');
-      print('OTP verification error: $error');
-
-      // FIX: Handle different error types
-      String errorMessage = "OTP verification failed. Please try again.";
-
-      if (error is FormatException) {
-        errorMessage = error.message ?? 'Invalid OTP format';
-      } else if (error is UnAuthorizedException) {
-        errorMessage = error.toString();
-      } else if (error is Exception) {
-        errorMessage = error.toString();
-      } else if (error is String) {
-        errorMessage = error;
-      }
-
-      HelperFunctions().showSnackBarError(errorMessage);
+    if (response['statusCode'] == 200) {
+      await _handleSuccessResponse(response);
+    } else {
+      throw StateError(
+          'The verification service returned an invalid response.');
     }
   }
 
 // For login/register verification
   Future<void> _verifyAuthOtp(String otp) async {
-    try {
-      final response = await otpProvider.verifyOtp(
-        email: email.value.isNotEmpty ? email.value : null,
-        mobile: mobile.value.isNotEmpty ? mobile.value : null,
-        countryCode: countryCode.value.isNotEmpty ? countryCode.value : null,
-        otp: otp,
-      );
+    final response = await otpProvider.verifyOtp(
+      email: email.value.isNotEmpty ? email.value : null,
+      mobile: mobile.value.isNotEmpty ? mobile.value : null,
+      countryCode: countryCode.value.isNotEmpty ? countryCode.value : null,
+      otp: otp,
+    );
 
-      if (response != null && response['statusCode'] == 200) {
-        await _handleSuccessResponse(response);
-      } else {
-        throw Exception("Invalid response from server");
-      }
-    } catch (e) {
-      rethrow;
+    if (response['statusCode'] == 200) {
+      await _handleSuccessResponse(response);
+    } else {
+      throw StateError(
+          'The verification service returned an invalid response.');
     }
+  }
+
+  String _userFacingOtpError(Object error, String fallback) {
+    if (error is StateError) return error.message.toString();
+    if (error is FormatException) {
+      return error.message ?? 'Enter a valid verification code.';
+    }
+    if (error is AppException) {
+      return error.message?.trim().isNotEmpty == true
+          ? error.message!.trim()
+          : fallback;
+    }
+    final message = error.toString().replaceFirst('Exception: ', '').trim();
+    return message.isNotEmpty ? message : fallback;
   }
 
   /// Handle successful OTP verification with cookie-based auth
@@ -299,6 +296,8 @@ class OtpController extends GetxController with BaseController {
       if (email.value.isNotEmpty) 'email': email.value,
       if (mobile.value.isNotEmpty) 'mobile': mobile.value,
       if (countryCode.value.isNotEmpty) 'country_code': countryCode.value,
+      if (redirectArgs != null) 'redirectArgs': redirectArgs,
+      if (redirectParameters != null) 'redirectParameters': redirectParameters,
     });
     HelperFunctions().showSnackBarError(message);
   }
@@ -417,35 +416,28 @@ class OtpController extends GetxController with BaseController {
 
   /// Resend OTP
   Future<void> resendOtp() async {
-    if (isResendVisible.value) {
-      isResendVisible(false);
-      countdown.value = 30;
+    if (isLoading.value || !isResendVisible.value) return;
+
+    isLoading(true);
+    try {
+      await otpProvider.resendOtp(
+        email: email.value.isNotEmpty ? email.value : null,
+        mobile: mobile.value.isNotEmpty ? mobile.value : null,
+        countryCode: countryCode.value.isNotEmpty ? countryCode.value : null,
+      );
+      clearOtp();
       startCountdown();
-
-      isLoading(true);
-
-      try {
-        if (otpContext.value == OtpContext.register) {
-          final result = await RegisterProvider()
-              .sendOtp(email.value.trim(), name.value.trim());
-          if (result != null) {
-            HelperFunctions().showSnackBarSuccess('OTP resent successfully');
-          }
-        } else {
-          await otpProvider.resendOtp(
-            email: email.value.isNotEmpty ? email.value : null,
-            mobile: mobile.value.isNotEmpty ? mobile.value : null,
-            countryCode:
-                countryCode.value.isNotEmpty ? countryCode.value : null,
-          );
-          HelperFunctions().showSnackBarSuccess('OTP resent successfully');
-        }
-        isLoading(false);
-      } catch (error) {
-        isLoading(false);
-        HelperFunctions().showSnackBarError('Failed to resend OTP');
-        print('Error resending OTP: $error');
-      }
+      HelperFunctions().showSnackBarSuccess('OTP resent successfully');
+    } catch (error) {
+      // Keep resend available if the request failed so the user can retry.
+      isResendVisible(true);
+      countdown.value = 0;
+      HelperFunctions().showSnackBarError(
+        _userFacingOtpError(error, 'Failed to resend OTP. Please try again.'),
+      );
+      print('Error resending OTP: $error');
+    } finally {
+      isLoading(false);
     }
   }
 
@@ -478,7 +470,11 @@ class OtpController extends GetxController with BaseController {
             name != Routes.REGISTER;
       });
       if (Get.currentRoute != target) {
-        Get.toNamed(target, arguments: redirectArgs);
+        Get.toNamed(
+          target,
+          arguments: redirectArgs,
+          parameters: redirectParameters,
+        );
       }
       return;
     }

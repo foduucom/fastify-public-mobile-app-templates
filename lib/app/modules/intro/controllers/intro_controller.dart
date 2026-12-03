@@ -1,7 +1,5 @@
 import 'package:flutter/cupertino.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
-import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
-import 'package:foduu_ecommerce/core/config/app_config.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
@@ -27,11 +25,7 @@ class IntroController extends GetxController {
   void onProceedNext() {
     try {
       box.write("isIntroViewed", true);
-      Get.offAllNamed(
-        (AuthDetails.isUserLogin() || AppConfig.instance.isGuestCheckoutEnabled)
-            ? Routes.BOTTOMBAR
-            : Routes.LOGIN,
-      );
+      Get.offAllNamed(Routes.BOTTOMBAR);
     } catch (e) {
       print('home controller $e');
     }

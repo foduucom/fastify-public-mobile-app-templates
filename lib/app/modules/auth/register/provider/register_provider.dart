@@ -24,7 +24,6 @@ class RegisterProvider extends GetConnect {
         "access-key": ACCESS_KEY,
       },
     );
-
     dynamic responseBody;
     if (response.body.isNotEmpty) {
       try {
@@ -36,7 +35,12 @@ class RegisterProvider extends GetConnect {
       responseBody = {'message': 'Empty response from server'};
     }
 
-    if (response.statusCode == 200 || response.statusCode == 201) {
+    final success = _isSuccessfulResponse(response.statusCode, responseBody);
+    print(
+      'POST auth/register returned ${response.statusCode} '
+      '(success: $success, error toast enabled: $showError).',
+    );
+    if (success) {
       return {
         'body': responseBody,
         'headers': response.headers,
@@ -107,7 +111,12 @@ class RegisterProvider extends GetConnect {
       } catch (_) {
         body = {'message': response.body};
       }
-      if (response.statusCode == 200 || response.statusCode == 201) {
+      final success = _isSuccessfulResponse(response.statusCode, body);
+      print(
+        'POST auth/login OTP request returned ${response.statusCode} '
+        '(success: $success).',
+      );
+      if (success) {
         return {'body': body, 'statusCode': response.statusCode};
       }
       final message = body is Map
@@ -122,35 +131,29 @@ class RegisterProvider extends GetConnect {
     }
   }
 
-  Future<Map<String, dynamic>?> sendOtp(String email, String name) async {
-    try {
-      final result = await _postRegister({"email": email, "name": name});
-      if (result['success'] != true) {
-        return null;
-      }
-      return result;
-    } catch (e) {
-      HelperFunctions().showSnackBarError('Failed to send OTP: $e');
-      rethrow;
-    }
-  }
+  bool _isSuccessfulResponse(int statusCode, dynamic body) {
+    if (statusCode != 200 && statusCode != 201) return false;
+    if (body is! Map) return true;
 
-  /// Complete OTP-based registration with email, name, and 6-digit OTP.
-  Future<Map<String, dynamic>> otpRegister(
-    String email,
-    String otp, {
-    String? name,
-  }) async {
-    try {
-      return await _postRegister({
-        "email": email,
-        "otp": otp,
-        if (name != null && name.isNotEmpty) "name": name,
-      });
-    } catch (e) {
-      HelperFunctions().showSnackBarError('Failed to verify OTP: $e');
-      rethrow;
+    final success = body['success'];
+    final normalizedSuccess = success?.toString().trim().toLowerCase();
+    if (normalizedSuccess == 'false' || normalizedSuccess == '0') return false;
+
+    final status = body['status']?.toString().trim().toLowerCase();
+    if (status != null &&
+        {'error', 'failed', 'failure', 'false'}.contains(status)) {
+      return false;
     }
+
+    final message =
+        (body['message'] ?? body['error'])?.toString().toLowerCase();
+    if (message != null &&
+        (message.contains('already registered') ||
+            message.contains('already exists') ||
+            message.contains('already in use'))) {
+      return false;
+    }
+    return true;
   }
 
   /// Register the user via password-based method (legacy/optional fallback).

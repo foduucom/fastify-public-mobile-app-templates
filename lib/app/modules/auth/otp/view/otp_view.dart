@@ -11,6 +11,30 @@ import 'package:get/get.dart';
 class OTPView extends GetView<OtpController> {
   const OTPView({Key? key}) : super(key: key);
 
+  String _destinationMessage(OtpController controller) {
+    final email = controller.email.value.trim();
+    if (email.isNotEmpty) {
+      final parts = email.split('@');
+      if (parts.length == 2 && parts.first.isNotEmpty) {
+        final visiblePrefix =
+            parts.first.length == 1 ? parts.first : parts.first.substring(0, 1);
+        return 'We sent a verification code to $visiblePrefix•••@${parts.last}';
+      }
+      return 'We sent a verification code to your email address';
+    }
+
+    final mobile = controller.mobile.value.replaceAll(RegExp(r'\D'), '');
+    if (mobile.isNotEmpty) {
+      final lastDigits =
+          mobile.length > 4 ? mobile.substring(mobile.length - 4) : mobile;
+      final countryCode =
+          controller.countryCode.value.replaceAll(RegExp(r'\D'), '');
+      final prefix = countryCode.isEmpty ? '' : '+$countryCode ';
+      return 'We sent a verification code to $prefix•••• $lastDigits';
+    }
+    return 'Enter the 6-digit verification code sent to you';
+  }
+
   @override
   Widget build(BuildContext context) {
     var width = Get.width;
@@ -62,9 +86,7 @@ class OTPView extends GetView<OtpController> {
                         ),
                         const SizedBox(height: 8),
                         AppText(
-                          controller.email.value.isNotEmpty
-                              ? "We sent a verification code to ${controller.email.value}"
-                              : "Enter the 6-digit verification code sent to you",
+                          _destinationMessage(controller),
                           fontSize: height * 0.018,
                           height: 1.4,
                           letterSpacing: 0,
@@ -79,18 +101,26 @@ class OTPView extends GetView<OtpController> {
                   SizedBox(height: height * 0.02),
 
                   // OTP Input Widget
-                  Center(
-                    child: OtpInputWidget(
-                      length: 6,
-                      controller: controller,
-                      onCompleted: (otp) {
-                        // Auto-verify when OTP is complete
-                        if (otp.length == 6) {
-                          controller.verifyOtp(otp: otp);
-                        }
-                      },
+                  Obx(
+                    () => Center(
+                      child: OtpInputWidget(
+                        key: ValueKey(controller.otpResetVersion.value),
+                        length: 6,
+                        controller: controller,
+                      ),
                     ),
                   ),
+
+                  if (controller.redirectRoute == Routes.CHECKOUT) ...[
+                    const SizedBox(height: 12),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: () => Get.back(),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Wrong contact? Go back to edit'),
+                      ),
+                    ),
+                  ],
 
                   SizedBox(height: height * 0.04),
 

@@ -6,14 +6,14 @@ import 'package:foduu_ecommerce/app/modules/auth/login/components/app_text.dart'
 
 class OtpInputWidget extends StatefulWidget {
   final int length;
-  final Function(String) onCompleted;
+  final ValueChanged<String>? onCompleted;
   final FocusNode? focusNode;
   final OtpController controller;
 
   const OtpInputWidget({
     Key? key,
     this.length = 6,
-    required this.onCompleted,
+    this.onCompleted,
     this.focusNode,
     required this.controller,
   }) : super(key: key);
@@ -116,7 +116,7 @@ class _OtpInputWidgetState extends State<OtpInputWidget> {
   void _checkOtpComplete() {
     final otp = _otpValues.join();
     if (otp.length == widget.length) {
-      widget.onCompleted(otp);
+      widget.onCompleted?.call(otp);
     }
     // Update controller
     widget.controller.otpCode.value = otp;
@@ -156,7 +156,9 @@ class _OtpInputWidgetState extends State<OtpInputWidget> {
                   widget.controller.setActive(index);
                 },
                 child: Container(
-                  width: widget.length == 4 ? width * 0.18 : width * 0.14, // Responsive width
+                  width: widget.length == 4
+                      ? width * 0.18
+                      : width * 0.14, // Responsive width
                   height: height * 0.08,
                   padding: EdgeInsets.symmetric(
                     horizontal: width * 0.04,

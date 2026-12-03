@@ -110,6 +110,13 @@ class ProfileController extends GetxController with BaseController {
   }
 
   Future<void> fetchDataFromServer() async {
+    if (!AuthDetails.hasLocalCustomerSession()) {
+      profiledata.clear();
+      addresses.clear();
+      if (!_isDisposed) isLoading(false);
+      return;
+    }
+
     try {
       isLoading(true);
       // Switched from "public/customer/profile" to "auth/customer/profile" as requested

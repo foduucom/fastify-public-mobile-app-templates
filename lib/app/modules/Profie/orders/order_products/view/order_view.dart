@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '/components/app_image_placeholder.dart';
 import '/app/routes/app_pages.dart';
+import '/app/routes/auth_navigation.dart';
 import '/constants/dynamic_theme.dart';
 import '/constants/helper_functions.dart';
 import 'package:get/get.dart';
@@ -56,8 +57,10 @@ class OrderProductsView extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () =>
-                Get.toNamed(Routes.ORDER_DETAILS, arguments: {'id': mongoId}),
+            onPressed: () => AuthNavigation.toProtected(
+              Routes.ORDER_DETAILS,
+              arguments: {'id': mongoId},
+            ),
             child: Text(
               'View Details'.tr,
               style: TextStyle(
@@ -288,14 +291,16 @@ class OrderProductsView extends StatelessWidget {
                 color: context.semanticColors.warning.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                    color: context.semanticColors.warning.withValues(alpha: 0.3)),
+                    color:
+                        context.semanticColors.warning.withValues(alpha: 0.3)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(Icons.sticky_note_2_outlined,
                       size: 14,
-                      color: context.semanticColors.warning.withValues(alpha: 0.8)),
+                      color: context.semanticColors.warning
+                          .withValues(alpha: 0.8)),
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(

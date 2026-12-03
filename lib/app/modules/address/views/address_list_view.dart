@@ -5,6 +5,7 @@ import '/components/buttons/bottombutton.dart';
 import '/components/commonWidgets/secondary_app_header.dart';
 import '/constants/helper_functions.dart';
 import '/app/routes/app_pages.dart';
+import '/app/routes/auth_navigation.dart';
 import '../controllers/address_list_controller.dart';
 
 class AddressListView extends GetView<AddressListController> {
@@ -26,7 +27,7 @@ class AddressListView extends GetView<AddressListController> {
           showRight: true,
           rightIcon: Icons.add,
           onRightIconTap: () async {
-            await Get.toNamed(Routes.ADDRESS_FORM);
+            await AuthNavigation.toProtected(Routes.ADDRESS_FORM);
             controller.refreshAddresses();
           },
         ),
@@ -306,7 +307,8 @@ class AddressListView extends GetView<AddressListController> {
                                                 label: "Edit",
                                                 icon: Icons.edit_outlined,
                                                 onTap: () async {
-                                                  await Get.toNamed(
+                                                  await AuthNavigation
+                                                      .toProtected(
                                                     Routes.ADDRESS_FORM,
                                                     arguments: {
                                                       'isEdit': true,
@@ -346,7 +348,7 @@ class AddressListView extends GetView<AddressListController> {
                       // Outlined Add New Address Button in list
                       OutlinedButton.icon(
                         onPressed: () async {
-                          await Get.toNamed(Routes.ADDRESS_FORM);
+                          await AuthNavigation.toProtected(Routes.ADDRESS_FORM);
                           controller.refreshAddresses();
                         },
                         icon: const Icon(Icons.add_rounded, size: 18),
@@ -445,7 +447,7 @@ class AddressListView extends GetView<AddressListController> {
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: () async {
-                await Get.toNamed(Routes.ADDRESS_FORM);
+                await AuthNavigation.toProtected(Routes.ADDRESS_FORM);
                 controller.refreshAddresses();
               },
               icon: const Icon(Icons.add, size: 18),

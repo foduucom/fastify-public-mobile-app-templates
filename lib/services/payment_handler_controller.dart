@@ -4,6 +4,7 @@ import 'package:razorpay_flutter/razorpay_flutter.dart'; // Assuming this packag
 import 'package:foduu_ecommerce/services/payment_service.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart'; // For navigation
+import 'package:foduu_ecommerce/app/routes/auth_navigation.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 
@@ -101,18 +102,27 @@ class PaymentHandlerController extends GetxController {
         // The ordersucess_view.dart will handle displaying the final status based on fetched order details.
         debugPrint(
             'Navigating to order response page for order: $_currentOrderId');
-        Get.offAllNamed(Routes.ORDERSUCCESS, arguments: _currentOrderId);
+        AuthNavigation.offAllToProtected(
+          Routes.ORDERSUCCESS,
+          arguments: _currentOrderId,
+        );
       } catch (e) {
         HelperFunctions().hideOverlayLoader();
         debugPrint('An error occurred during payment confirmation: $e');
         HelperFunctions().showSnackBarError(
             'An error occurred during payment confirmation. Please try again.');
-        Get.offAllNamed(Routes.ORDERSUCCESS, arguments: _currentOrderId);
+        AuthNavigation.offAllToProtected(
+          Routes.ORDERSUCCESS,
+          arguments: _currentOrderId,
+        );
       }
     } else {
       HelperFunctions()
           .showSnackBarError('Missing payment details from Razorpay.');
-      Get.offAllNamed(Routes.ORDERSUCCESS, arguments: _currentOrderId);
+      AuthNavigation.offAllToProtected(
+        Routes.ORDERSUCCESS,
+        arguments: _currentOrderId,
+      );
     }
   }
 

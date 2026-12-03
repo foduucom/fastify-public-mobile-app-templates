@@ -65,9 +65,8 @@ class SplashScreenController extends GetxController with BaseController {
       startupError.value =
           'We couldn’t load the latest store settings. Check your connection and retry, or continue with saved settings.';
       statusMessage.value = 'Store setup needs attention';
-      // Fail closed for guest access when no saved policy exists. Continuing
-      // still opens the appropriate onboarding/login path instead of trapping
-      // the customer behind a theme-only screen.
+      // Storefront access remains available while settings are offline. Checkout
+      // uses the saved guest-checkout value and requires sign-in when disabled.
       Get.log('Splash startup settings failed: $error');
     } finally {
       isLoading.value = false;
@@ -89,13 +88,8 @@ class SplashScreenController extends GetxController with BaseController {
       return;
     }
 
-    // With guest checkout disabled (or not yet known), every unauthenticated
-    // launch goes through Onboarding before Login, including returning users.
-    if (!AppConfig.instance.isGuestCheckoutEnabled) {
-      Get.offAllNamed(Routes.ONBOARDING);
-      return;
-    }
-
+    // The guest-checkout setting controls order placement, not storefront
+    // access. Unauthenticated customers may browse regardless of its value.
     final hasCompletedOnboarding = box.read('isIntroViewed') == true;
     Get.offAllNamed(
       hasCompletedOnboarding ? Routes.BOTTOMBAR : Routes.ONBOARDING,

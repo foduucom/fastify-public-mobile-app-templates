@@ -4,6 +4,7 @@ import 'package:foduu_ecommerce/components/buttons/appbutton.dart';
 import 'package:foduu_ecommerce/constants/constants.dart';
 import '/app/modules/bottomar/controllers/bottombar_controller.dart';
 import '/app/routes/app_pages.dart';
+import '/app/routes/auth_navigation.dart';
 import '/constants/dynamic_theme.dart';
 import '/constants/helper_functions.dart';
 import 'package:get/get.dart';
@@ -99,7 +100,10 @@ class OrderCard extends StatelessWidget {
   void _openOrder() {
     final rawId = (item['_id'] ?? item['id'] ?? '').toString();
     if (rawId.isNotEmpty) {
-      Get.toNamed(Routes.ORDER_DETAILS, arguments: {'id': rawId});
+      AuthNavigation.toProtected(
+        Routes.ORDER_DETAILS,
+        arguments: {'id': rawId},
+      );
     }
   }
 

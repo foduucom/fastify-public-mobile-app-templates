@@ -1,7 +1,6 @@
 import 'package:get_storage/get_storage.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
 import 'package:foduu_ecommerce/core/config/app_config.dart';
-import 'package:http/http.dart' as http;
 
 /// Helper class to manage authentication settings from API
 class AuthSettingsHelper {
@@ -38,20 +37,19 @@ class AuthSettingsHelper {
       }
       final settings = AppConfig.instance.applyPublicSettings(response);
       final preference = settings?['auth_preference'];
-      final storefrontMode = await _readRenderedStorefrontAuth();
       final apiMethod = preference is Map
           ? _normalizeAuthType(preference['auth_method']?.toString())
           : null;
-      // An explicit auth_method from the backend is the source of truth.
-      // The rendered storefront form is only a fallback for older APIs that
-      // omit the method (or when public-settings is unavailable).
-      final method = apiMethod ?? storefrontMode?.authType;
+      // The public API is the source of truth for which credentials the
+      // backend accepts. Inferring this from storefront HTML can select a
+      // different flow (for example, email OTP when the API requires mobile
+      // OTP) and leave the customer on an unusable verification screen.
+      final method = apiMethod;
       if (method == null) {
         return const AuthPreferenceRefreshResult.unavailable();
       }
       print(
-        'Customer auth mode resolved to $method from '
-        '${apiMethod != null ? 'public-settings' : 'storefront fallback'}.',
+        'Customer auth mode resolved to $method from public-settings.',
       );
 
       // Persist the resolved mode so Login, Registration, and Checkout render
@@ -87,50 +85,11 @@ class AuthSettingsHelper {
             ? false
             : apiAvailabilityKnown
                 ? apiAllowsAuth
-                : storefrontMode?.available ?? apiAllowsAuth,
+                : true,
       );
     } catch (e) {
       print('Could not refresh customer auth preference: $e');
       return const AuthPreferenceRefreshResult.unavailable();
-    }
-  }
-
-  /// Read the customer sign-in form as rendered by the parent storefront.
-  /// This is used to bridge the backend's stale public-settings cache until
-  /// its cache-key bug is corrected.
-  static Future<AuthPreferenceRefreshResult?>
-      _readRenderedStorefrontAuth() async {
-    try {
-      final uri = Uri.https(AppConfig.instance.websiteDomain, '/');
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
-      if (response.statusCode != 200) return null;
-      final html = response.body;
-      if (html.contains('Customer Logins Disabled')) {
-        return const AuthPreferenceRefreshResult.unavailable();
-      }
-
-      final formStart = html.indexOf('id="customerLoginForm"');
-      if (formStart < 0) return null;
-      final formEnd = html.indexOf('</form>', formStart);
-      if (formEnd < 0) return null;
-      final form = html.substring(formStart, formEnd);
-      final isMobile = RegExp(r'<input[^>]+name="mobile"', caseSensitive: false)
-          .hasMatch(form);
-      final hasPassword = RegExp(
-        r'<input[^>]+(?:id="loginPassword"|name="password")',
-        caseSensitive: false,
-      ).hasMatch(form);
-      return AuthPreferenceRefreshResult(
-        authType: isMobile
-            ? 'mobile_otp'
-            : hasPassword
-                ? 'password'
-                : 'otp',
-        available: true,
-      );
-    } catch (e) {
-      print('Could not read storefront login mode: $e');
-      return null;
     }
   }
 

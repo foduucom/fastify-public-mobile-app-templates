@@ -38,6 +38,7 @@ class LoginController extends GetxController with BaseController {
   Function()? _authListener;
   String? redirectRoute;
   dynamic redirectArgs;
+  Map<String, String>? redirectParameters;
 
   // Toggle password visibility (kept for compatibility)
   void togglePasswordVisibility() {
@@ -55,6 +56,12 @@ class LoginController extends GetxController with BaseController {
     if (args is Map) {
       redirectRoute = args['redirectRoute']?.toString();
       redirectArgs = args['redirectArgs'];
+      final parameters = args['redirectParameters'];
+      if (parameters is Map) {
+        redirectParameters = parameters.map(
+          (key, value) => MapEntry(key.toString(), value.toString()),
+        );
+      }
       final email = args['email']?.toString().trim();
       if (email != null && email.isNotEmpty) {
         emailController.text = email;
@@ -237,6 +244,8 @@ class LoginController extends GetxController with BaseController {
           'context': 'login', // Explicitly set context
           if (redirectRoute != null) 'redirectRoute': redirectRoute,
           if (redirectArgs != null) 'redirectArgs': redirectArgs,
+          if (redirectParameters != null)
+            'redirectParameters': redirectParameters,
         });
       }
     } catch (e, stackTrace) {
@@ -383,7 +392,11 @@ class LoginController extends GetxController with BaseController {
             name != Routes.REGISTER;
       });
       if (Get.currentRoute != target) {
-        Get.toNamed(target, arguments: redirectArgs);
+        Get.toNamed(
+          target,
+          arguments: redirectArgs,
+          parameters: redirectParameters,
+        );
       }
       return;
     }

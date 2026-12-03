@@ -104,12 +104,8 @@ class SessionService {
       await clearLocalSession();
       unsubscribeFromPushInBackground(userId);
 
-      final guestCheckoutEnabled = AppConfig.instance.isGuestCheckoutEnabled;
-      pendingNotice = guestCheckoutEnabled
-          ? "Your session expired. You are browsing as a guest."
-          : "Your session expired. Please sign in again.";
-      final destination =
-          guestCheckoutEnabled ? Routes.BOTTOMBAR : Routes.ONBOARDING;
+      pendingNotice = "Your session expired. You are browsing as a guest.";
+      const destination = Routes.BOTTOMBAR;
       if (Get.currentRoute != destination) {
         Get.offAllNamed(destination);
       }
