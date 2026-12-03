@@ -208,7 +208,29 @@ class AppPages {
 
     GetPage(
       name: _Paths.PRODUCTDETAILS,
-      page: () => ProductView(),
+      page: () {
+        final arguments = Get.arguments;
+        final argumentProductId =
+            arguments is Map ? arguments['productId']?.toString() : null;
+        final productTag = argumentProductId?.trim().isNotEmpty == true
+            ? argumentProductId
+            : null;
+        return ProductView(tag: productTag);
+      },
+      binding: ProductBinding(),
+    ),
+    GetPage(
+      name: '${_Paths.PRODUCTDETAILS}/:productId',
+      page: () {
+        final routeProductId = Get.parameters['productId']?.toString();
+        final arguments = Get.arguments;
+        final argumentProductId =
+            arguments is Map ? arguments['productId']?.toString() : null;
+        final productTag = routeProductId?.trim().isNotEmpty == true
+            ? routeProductId
+            : argumentProductId;
+        return ProductView(tag: productTag);
+      },
       binding: ProductBinding(),
     ),
 

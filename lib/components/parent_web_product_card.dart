@@ -156,13 +156,16 @@ class ParentWebProductCard extends StatelessWidget {
   Widget _buildGridCard(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final priceInfo = ProductHelper.calculatePriceInfo(product);
+    final displayProduct = ProductHelper.normalizeProductSummary(product);
+    final priceInfo = ProductHelper.calculatePriceInfo(displayProduct);
 
     final imageUrl = ProductHelper.getProductImage(product);
     final hasValidImage =
         imageUrl.isNotEmpty && imageUrl != HelperFunctions.getNoImage();
     final productName = ProductHelper.getProductName(product);
     final priceStr = priceInfo['productPrice']?.toString() ?? '0';
+    final hasPrice = HelperFunctions.parseAmount(priceStr) > 0;
+    final priceLabel = hasPrice ? ProductHelper.formatPrice(priceStr) : '—';
     final regularPriceStr = priceInfo['salePrice']?.toString() ?? '';
     final discountRateStr = priceInfo['discountRate']?.toString() ?? '';
     final hasDiscount = discountRateStr.trim().isNotEmpty;
@@ -172,9 +175,11 @@ class ParentWebProductCard extends StatelessWidget {
     final categoryText = _resolveCategoryLabel();
 
     final avgRating =
-        double.tryParse((product['average_rating'] ?? 0).toString()) ?? 0.0;
+        double.tryParse((displayProduct['average_rating'] ?? 0).toString()) ??
+            0.0;
     final ratingCount =
-        int.tryParse((product['rating_count'] ?? 0).toString()) ?? 0;
+        int.tryParse((displayProduct['rating_count'] ?? 0).toString()) ?? 0;
+    final hasRatingCount = displayProduct['rating_count'] != null;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -182,7 +187,8 @@ class ParentWebProductCard extends StatelessWidget {
         final isUltraCompact = constraints.maxWidth < 100;
         final cardPadding = isUltraCompact ? 4.0 : (isCompact ? 6.0 : 8.0);
         final actionSize = isUltraCompact ? 20.0 : (isCompact ? 24.0 : 28.0);
-        final actionIconSize = isUltraCompact ? 11.0 : (isCompact ? 13.0 : 15.0);
+        final actionIconSize =
+            isUltraCompact ? 11.0 : (isCompact ? 13.0 : 15.0);
 
         return GestureDetector(
           onTap: _navigateToDetail,
@@ -237,8 +243,8 @@ class ParentWebProductCard extends StatelessWidget {
                                     vertical: isCompact ? 2 : 3),
                                 decoration: BoxDecoration(
                                   color: colorScheme.error,
-                                  borderRadius: BorderRadius.circular(
-                                      isCompact ? 4 : 5),
+                                  borderRadius:
+                                      BorderRadius.circular(isCompact ? 4 : 5),
                                 ),
                                 child: Text(
                                   badgeText,
@@ -400,7 +406,7 @@ class ParentWebProductCard extends StatelessWidget {
                       Text(
                         avgRating > 0
                             ? '(${avgRating.toStringAsFixed(1)})'
-                            : '($ratingCount)',
+                            : (hasRatingCount ? '($ratingCount)' : '(—)'),
                         style: textTheme.labelSmall?.copyWith(
                           fontSize: isCompact ? 9 : 10.5,
                           color: context.onSurfaceVariantColor,
@@ -420,9 +426,10 @@ class ParentWebProductCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        ProductHelper.formatPrice(priceStr),
+                        priceLabel,
                         style: textTheme.titleSmall?.copyWith(
-                          fontSize: isUltraCompact ? 11 : (isCompact ? 12.5 : 14),
+                          fontSize:
+                              isUltraCompact ? 11 : (isCompact ? 12.5 : 14),
                           fontWeight: FontWeight.w800,
                           color: context.onSurfaceColor,
                         ),

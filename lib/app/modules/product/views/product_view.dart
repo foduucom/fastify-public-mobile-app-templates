@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import '/components/app_image_placeholder.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
@@ -26,10 +27,16 @@ import 'package:get/get.dart';
 import 'package:shimmer/shimmer.dart';
 
 class ProductView extends GetView<ProductController> {
-  ProductView({Key? key}) : super(key: key);
+  @override
+  final String? tag;
+
+  ProductView({Key? key, this.tag}) : super(key: key);
 
   ColorScheme get colorScheme => Theme.of(Get.context!).colorScheme;
   TextTheme get textTheme => Theme.of(Get.context!).textTheme;
+
+  @override
+  ProductController get controller => Get.find<ProductController>(tag: tag);
 
   WishlistController wishListController = Get.find<WishlistController>();
 
@@ -177,14 +184,19 @@ class ProductView extends GetView<ProductController> {
                                         : 9,
                                     height: 9,
                                     margin: const EdgeInsets.all(4),
-                                    decoration: BoxDecoration(
-                                      color:
-                                          controller.selectedPageIndex.value ==
-                                                  index
-                                              ? colorScheme.primary
-                                              : colorScheme.outline
-                                                  .withOpacity(0.5),
-                                      borderRadius: BorderRadius.circular(20),
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 220),
+                                      curve: Curves.easeInOut,
+                                      decoration: BoxDecoration(
+                                        color: controller
+                                                    .selectedPageIndex.value ==
+                                                index
+                                            ? colorScheme.primary
+                                            : colorScheme.outline
+                                                .withOpacity(0.5),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
                                     ),
                                   );
                                 }),
@@ -1107,31 +1119,36 @@ class ProductView extends GetView<ProductController> {
             child: Obx(() {
               final hasVariant = controller.selectedVariantData != null;
               final inStock = controller.selectedVariantInStock;
-              final canAdd = controller.canAddSelectedVariant;
+              final wasAdded = controller.isSelectedVariantAddedToCart;
               return PrimaryActionButton(
                 text: !hasVariant
                     ? 'Unavailable'
-                    : inStock
-                        ? 'Add Cart'
-                        : 'Out of Stock',
+                    : !inStock
+                        ? 'Out of Stock'
+                        : wasAdded
+                            ? 'View Cart'
+                            : 'Add Cart',
+                backgroundColor: wasAdded ? Colors.green.shade700 : null,
                 isLoading: controller.isLoading.value,
-                onPressed: !canAdd
+                onPressed: !hasVariant || !inStock
                     ? null
-                    : () async {
-                        HelperFunctions().showOverlayLoader();
-                        try {
-                          final added = await controller.addToCart();
-                          HelperFunctions().hideOverlayLoader();
-                          if (added == true && Get.context != null) {
-                            _showAddedToCartBottomSheet(
-                                Get.context!, controller);
-                          }
-                        } catch (e) {
-                          HelperFunctions().hideOverlayLoader();
-                          HelperFunctions().showSnackBarError(
-                              'Failed to add to cart. Please try again.');
-                        }
-                      },
+                    : wasAdded
+                        ? () => Get.toNamed(Routes.CART)
+                        : () async {
+                            HelperFunctions().showOverlayLoader();
+                            try {
+                              final added = await controller.addToCart();
+                              HelperFunctions().hideOverlayLoader();
+                              if (added == true && Get.context != null) {
+                                _showAddedToCartBottomSheet(
+                                    Get.context!, controller);
+                              }
+                            } catch (e) {
+                              HelperFunctions().hideOverlayLoader();
+                              HelperFunctions().showSnackBarError(
+                                  'Failed to add to cart. Please try again.');
+                            }
+                          },
               );
             }),
           ),
@@ -1552,16 +1569,7 @@ class ProductView extends GetView<ProductController> {
                   width: 160,
                   child: ParentWebProductCard(
                     product: Map<String, dynamic>.from(product),
-                    onTap: () {
-                      Get.toNamed(
-                        Routes.PRODUCTDETAILS,
-                        arguments: {
-                          'productId':
-                              (product['_id'] ?? product['id']).toString(),
-                        },
-                        preventDuplicates: false,
-                      );
-                    },
+                    onTap: () => _openRecommendedProduct(product),
                   ),
                 );
               },
@@ -1741,17 +1749,7 @@ class ProductView extends GetView<ProductController> {
                       if (product is! Map) return const SizedBox.shrink();
                       return ParentWebProductCard(
                         product: Map<String, dynamic>.from(product),
-                        onTap: () {
-                          Get.back(); // close bottom sheet
-                          Get.toNamed(
-                            Routes.PRODUCTDETAILS,
-                            arguments: {
-                              'productId':
-                                  (product['_id'] ?? product['id']).toString(),
-                            },
-                            preventDuplicates: false,
-                          );
-                        },
+                        onTap: () => _openRecommendedProduct(product),
                       );
                     },
                   ),
@@ -1787,6 +1785,23 @@ class ProductView extends GetView<ProductController> {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _openRecommendedProduct(Map product) async {
+    final productId = ProductHelper.getProductId(
+      Map<String, dynamic>.from(product),
+    );
+    if (productId.trim().isEmpty || productId == 'null') return;
+
+    // Dismiss the sheet first. The product-specific route keeps its controller
+    // isolated from the detail page already underneath it.
+    if (Get.isBottomSheetOpen == true) Get.back();
+    await Future<void>.delayed(Duration.zero);
+    await Get.toNamed(
+      '${Routes.PRODUCTDETAILS}/${Uri.encodeComponent(productId)}',
+      arguments: {'productId': productId},
+      preventDuplicates: false,
     );
   }
 }
@@ -2044,7 +2059,7 @@ class _OrderButtonState extends State<OrderButton>
   }
 }
 
-class ProductGallery extends StatelessWidget {
+class ProductGallery extends StatefulWidget {
   final ProductController controller;
   final List productGallery;
 
@@ -2055,6 +2070,44 @@ class ProductGallery extends StatelessWidget {
     required this.controller,
     required this.productGallery,
   });
+
+  @override
+  State<ProductGallery> createState() => _ProductGalleryState();
+}
+
+class _ProductGalleryState extends State<ProductGallery> {
+  late final PageController _galleryPageController;
+
+  ProductController get controller => widget.controller;
+  List get productGallery => widget.productGallery;
+  ColorScheme get colorScheme => Theme.of(context).colorScheme;
+
+  @override
+  void initState() {
+    super.initState();
+    _galleryPageController = PageController(
+      initialPage: widget.controller.selectedImageIndex.value,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant ProductGallery oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!listEquals(oldWidget.productGallery, widget.productGallery)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_galleryPageController.hasClients) return;
+        _galleryPageController.jumpToPage(0);
+        widget.controller.selectedImageIndex.value = 0;
+        widget.controller.selectedPageIndex.value = 0;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _galleryPageController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2069,31 +2122,25 @@ class ProductGallery extends StatelessWidget {
       print("Gallery rebuilding with ${productGallery.length} images");
 
       if (productGallery.isEmpty) {
-        return _buildShimmerLoading(height, width);
-      } else {
-        return _buildGalleryWithThumbnails(context, height, width);
+        return _buildMissingImage(height, width);
       }
+      return _buildGalleryWithThumbnails(context, height, width);
     });
   }
 
-  Widget _buildShimmerLoading(double height, double width) {
+  Widget _buildMissingImage(double height, double width) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8.0),
-      child: Shimmer.fromColors(
-        enabled: true,
-        direction: ShimmerDirection.ltr,
-        loop: 0,
-        period: const Duration(seconds: 1),
-        baseColor: colorScheme.surfaceVariant,
-        highlightColor: colorScheme.onSurfaceVariant.withOpacity(0.1),
-        child: SizedBox(
-          height: height * 0.47,
-          width: width * 0.92,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(height * 0.028),
-              color: Colors.red,
-            ),
+      child: SizedBox(
+        width: width * 0.92,
+        height: height * 0.47,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(height * 0.028),
+          child: const AppImagePlaceholder(
+            width: double.infinity,
+            height: double.infinity,
+            radius: 0,
+            fit: BoxFit.contain,
           ),
         ),
       ),
@@ -2131,12 +2178,24 @@ class ProductGallery extends StatelessWidget {
       }).toList();
     } catch (e) {
       print("Error parsing gallery images: $e");
-      return SizedBox.shrink();
+      return _buildMissingImage(height, width);
+    }
+
+    // A backend gallery can contain placeholder records without a usable path.
+    // Treat those the same as an absent image so the gallery keeps its shimmer.
+    imagePaths = imagePaths
+        .map((path) => path.trim())
+        .where((path) => path.isNotEmpty && path != assetURL)
+        .toList();
+
+    if (imagePaths.isEmpty) {
+      return _buildMissingImage(height, width);
     }
 
     // Ensure selectedImageIndex is valid
     if (controller.selectedImageIndex.value >= imagePaths.length) {
       controller.selectedImageIndex.value = 0;
+      controller.selectedPageIndex.value = 0;
     }
 
     return Container(
@@ -2144,32 +2203,43 @@ class ProductGallery extends StatelessWidget {
       height: height * 0.47,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(height * 0.028),
-        image: imagePaths.isNotEmpty
-            ? DecorationImage(
-                image: CachedNetworkImageProvider(
-                  imagePaths[controller.selectedImageIndex.value],
-                ),
-                fit: BoxFit.cover,
-              )
-            : null,
         color: Colors.grey.shade200, // Fallback color
       ),
-      child: imagePaths.isEmpty
-          ? Center(child: Text('No images available'))
-          : Stack(
+      child: Stack(
               children: [
-                // Full screen tap (Move this BEFORE thumbnails so thumbnails are clickable)
-                Positioned.fill(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(height * 0.028),
+                  child: PageView.builder(
+                    controller: _galleryPageController,
+                    itemCount: imagePaths.length,
+                    onPageChanged: (index) {
+                      controller.selectedImageIndex.value = index;
+                      controller.selectedPageIndex.value = index;
+                    },
+                    itemBuilder: (context, index) => GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () {
                         Get.to(
                           () => ImageSlider(),
                           arguments: {"images": productGallery},
                         );
                       },
-                      borderRadius: BorderRadius.circular(height * 0.028),
+                      child: CachedNetworkImage(
+                        imageUrl: imagePaths[index],
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                        placeholder: (_, __) => const AppImagePlaceholder(
+                          width: double.infinity,
+                          height: double.infinity,
+                          radius: 0,
+                        ),
+                        errorWidget: (_, __, ___) => const AppImagePlaceholder(
+                          width: double.infinity,
+                          height: double.infinity,
+                          radius: 0,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -2200,6 +2270,14 @@ class ProductGallery extends StatelessWidget {
                         return GestureDetector(
                           onTap: () {
                             controller.selectedImageIndex.value = index;
+                            controller.selectedPageIndex.value = index;
+                            if (_galleryPageController.hasClients) {
+                              _galleryPageController.animateToPage(
+                                index,
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeInOut,
+                              );
+                            }
                           },
                           child: Container(
                             width: height * 0.085,

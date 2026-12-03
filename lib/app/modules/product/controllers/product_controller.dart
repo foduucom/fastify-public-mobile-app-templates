@@ -2,6 +2,7 @@ import 'dart:async';
 import "package:share_plus/share_plus.dart";
 import "package:foduu_ecommerce/constants/constants.dart";
 import "package:foduu_ecommerce/constants/helper_functions.dart";
+import "package:foduu_ecommerce/constants/product_helper.dart";
 import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
@@ -36,6 +37,7 @@ class ProductController extends GetxController
   var similarProduct = [].obs;
   var selectedPageIndex = 0.obs;
   var isAlreadyInCart = false.obs;
+
   var getYourSize = "S".obs;
   var productReview = [].obs;
   var isReviewSubmitting = false.obs;
@@ -95,6 +97,27 @@ class ProductController extends GetxController
   bool get canAddSelectedVariant =>
       selectedVariantData != null && selectedVariantInStock && !isLoading.value;
 
+  bool get isSelectedVariantAddedToCart {
+    final productId =
+        (productDetials['_id'] ?? productDetials['id'] ?? '').toString();
+    final selectedVariantId =
+        (selectedVariantData?['_id'] ?? selectedVariantData?['id'] ?? '')
+            .toString();
+    if (productId.isEmpty || selectedVariantId.isEmpty) return false;
+
+    return CartService.to.cartItems.any((item) {
+      final product = item['product_id'] ?? item['product'];
+      final variant = item['variant_id'] ?? item['variant'];
+      final cartProductId = product is Map
+          ? (product['_id'] ?? product['id'] ?? '').toString()
+          : (product ?? '').toString();
+      final cartVariantId = variant is Map
+          ? (variant['_id'] ?? variant['id'] ?? '').toString()
+          : (variant ?? '').toString();
+      return cartProductId == productId && cartVariantId == selectedVariantId;
+    });
+  }
+
   // var pinCodeController;
   final count = 1.obs;
   final checkController = TextEditingController();
@@ -120,13 +143,16 @@ class ProductController extends GetxController
         initialPage: _currentPage, viewportFraction: 0.8, keepPage: true);
     pinCodeController = TextEditingController();
     try {
-      var argument = Get.arguments;
-      if (argument != null) {
-        productId = argument['productId'];
-        box.write('tempProductId', productId);
-      } else {
-        productId = box.read('tempProductId');
-      }
+      final routeProductId = Get.parameters['productId']?.toString();
+      final arguments = Get.arguments;
+      final argumentProductId =
+          arguments is Map ? arguments['productId']?.toString() : null;
+      productId = (routeProductId?.trim().isNotEmpty ?? false)
+          ? routeProductId
+          : ((argumentProductId?.trim().isNotEmpty ?? false)
+              ? argumentProductId
+              : box.read('tempProductId'));
+      if (productId != null) box.write('tempProductId', productId);
     } catch (e) {
       print('product details init error $e');
     }
@@ -146,25 +172,12 @@ class ProductController extends GetxController
     if (slug.isNotEmpty) {
       getRelatedProducts(slug);
     }
-    getSimilarProduct(cateogries).then((_) {
-      if (relatedProducts.isEmpty &&
-          !isRelatedLoading.value &&
-          similarProduct.isNotEmpty) {
-        final fallback = similarProduct
-            .where((p) =>
-                p is Map &&
-                (p['_id'] ?? p['id']).toString() != productId.toString())
-            .toList();
-        relatedProducts.addAll(fallback);
-      }
-    });
+    // The category-wise endpoint currently returns 404 on this store. Related
+    // products is the supported source and is fetched above when a slug exists.
     extractAttributes();
     // ✅ ADD THIS: Initialize selectors after extracting attributes
     initializeSelectors();
     getVariantDetails();
-    if (productId != null && productId.toString().trim().isNotEmpty) {
-      unawaited(getProductReview(productId.toString()));
-    }
     controller = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: 300),
@@ -297,7 +310,7 @@ class ProductController extends GetxController
   }
 
   /// Fetch recommended products via the related-products API (matches vIsioninfra).
-  /// Falls back to [similarProduct] if the endpoint returns nothing.
+  /// Enriches incomplete summaries from the product detail endpoint.
   Future<void> getRelatedProducts(String slug) async {
     isRelatedLoading.value = true;
     try {
@@ -308,28 +321,77 @@ class ProductController extends GetxController
         print("⚠️ Related products endpoint not available: $e");
         return null;
       });
-      if (response != null && response is Map && response['data'] != null) {
-        final items = (response['data'] as List)
+      final dynamic data = response is Map ? response['data'] : null;
+      final dynamic nestedItems = data is Map
+          ? (data['products'] ??
+              data['related_products'] ??
+              data['relatedProducts'] ??
+              data['items'] ??
+              data['results'])
+          : null;
+      final dynamic responseItems = response is Map
+          ? (data is List
+              ? data
+              : (nestedItems is List
+                  ? nestedItems
+                  : (response['products'] ??
+                      response['related_products'] ??
+                      response['relatedProducts'] ??
+                      response['items'] ??
+                      response['results'])))
+          : null;
+      final itemsList = responseItems is List ? responseItems : <dynamic>[];
+      if (itemsList.isNotEmpty) {
+        final items = itemsList
             .where((p) =>
                 p is Map &&
                 (p['_id'] ?? p['id']).toString() != productId.toString())
+            .map((p) => Map<String, dynamic>.from(p as Map))
             .toList();
-        relatedProducts.addAll(items);
-      }
 
-      // Fallback: use category-based similar products if related is empty
-      if (relatedProducts.isEmpty && similarProduct.isNotEmpty) {
-        final fallback = similarProduct
-            .where((p) =>
-                p is Map &&
-                (p['_id'] ?? p['id']).toString() != productId.toString())
-            .toList();
-        relatedProducts.addAll(fallback);
+        final enrichedItems = <Map<String, dynamic>>[];
+        for (var start = 0; start < items.length; start += 4) {
+          final end = (start + 4 < items.length) ? start + 4 : items.length;
+          final batch = items.sublist(start, end);
+          enrichedItems
+              .addAll(await Future.wait(batch.map(_enrichRelatedProduct)));
+        }
+        relatedProducts.assignAll(enrichedItems);
       }
     } catch (e) {
       print('related product error $e');
     } finally {
       isRelatedLoading.value = false;
+    }
+  }
+
+  Future<Map<String, dynamic>> _enrichRelatedProduct(
+      Map<String, dynamic> product) async {
+    final normalized = ProductHelper.normalizeProductSummary(product);
+    if (ProductHelper.hasUsablePrice(normalized) &&
+        ProductHelper.hasUsableRatingSummary(normalized)) {
+      return normalized;
+    }
+
+    final id = (product['_id'] ?? product['id'])?.toString() ?? '';
+    if (id.isEmpty) return normalized;
+    try {
+      final response = await BasicProvider('products/$id').getRequest();
+      final detail = response is Map && response['data'] is Map
+          ? Map<String, dynamic>.from(response['data'] as Map)
+          : (response is Map
+              ? Map<String, dynamic>.from(response)
+              : <String, dynamic>{});
+      final nestedDetail = detail['product'] is Map
+          ? Map<String, dynamic>.from(detail['product'] as Map)
+          : detail;
+      return ProductHelper.normalizeProductSummary({
+        ...normalized,
+        ...nestedDetail,
+      });
+    } catch (error) {
+      debugPrint('Related product summary unavailable for $id: $error');
+      return normalized;
     }
   }
 
@@ -380,40 +442,13 @@ class ProductController extends GetxController
           return false;
         }
       }
-      await getProductReview(productId.toString());
+      await getProductDetials(id: productId.toString());
       return true;
     } catch (error) {
       debugPrint('Product review submission failed: $error');
       return false;
     } finally {
       isReviewSubmitting.value = false;
-    }
-  }
-
-  Future<void> getProductReview(String productId) async {
-    try {
-      final response =
-          await BasicProvider("public/reviews/product-wise/$productId")
-              .getRequest(useCache: false)
-              .catchError((error) {
-        debugPrint('Product reviews endpoint unavailable: $error');
-        return null;
-      });
-      final List? reviews = response is List
-          ? response
-          : response is Map
-              ? response['reviews'] is List
-                  ? response['reviews'] as List
-                  : response['data'] is List
-                      ? response['data'] as List
-                      : response['data'] is Map &&
-                              response['data']['reviews'] is List
-                          ? response['data']['reviews'] as List
-                          : null
-              : null;
-      if (reviews != null) productReview.assignAll(reviews);
-    } catch (error) {
-      debugPrint('Product reviews load failed: $error');
     }
   }
 
@@ -429,6 +464,14 @@ class ProductController extends GetxController
     isLoading.value = false;
 
     productDetials.value = response;
+    final embeddedReviews = response is Map
+        ? (response['reviews'] is List
+            ? response['reviews'] as List
+            : (response['data'] is Map && response['data']['reviews'] is List
+                ? response['data']['reviews'] as List
+                : null))
+        : null;
+    if (embeddedReviews != null) productReview.assignAll(embeddedReviews);
     if (Get.isRegistered<RecentlyViewedService>()) {
       unawaited(RecentlyViewedService.to
           .record(Map<String, dynamic>.from(productDetials)));

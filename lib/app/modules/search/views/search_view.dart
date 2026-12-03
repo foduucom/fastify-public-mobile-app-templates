@@ -640,7 +640,9 @@ class SearchView extends GetView<SearchsController> {
 
   Widget _autocompleteProductTile(BuildContext context, dynamic item) {
     if (item is! Map) return const SizedBox.shrink();
-    final itemMap = Map<String, dynamic>.from(item);
+    final itemMap = ProductHelper.normalizeProductSummary(
+      Map<String, dynamic>.from(item),
+    );
     final name = (itemMap['name'] ?? itemMap['title'] ?? '').toString();
     final id = (itemMap['_id'] ?? itemMap['id'] ?? '').toString();
 
@@ -651,8 +653,12 @@ class SearchView extends GetView<SearchsController> {
     final priceInfo = ProductHelper.calculatePriceInfo(itemMap);
     final priceStr = priceInfo['productPrice']?.toString() ?? '';
     final regularPriceStr = priceInfo['salePrice']?.toString() ?? '';
-    final formattedPrice = ProductHelper.formatPrice(priceStr);
-    final formattedRegular = ProductHelper.formatPrice(regularPriceStr);
+    final hasPrice = HelperFunctions.parseAmount(priceStr) > 0;
+    final formattedPrice = hasPrice ? ProductHelper.formatPrice(priceStr) : '';
+    final formattedRegular = hasPrice &&
+            HelperFunctions.parseAmount(regularPriceStr) > 0
+        ? ProductHelper.formatPrice(regularPriceStr)
+        : '';
 
     return InkWell(
       borderRadius: BorderRadius.circular(10),

@@ -3,6 +3,174 @@ import 'package:foduu_ecommerce/constants/helper_functions.dart';
 
 /// Helper class for product-related calculations and utilities
 class ProductHelper {
+  static const _priceKeys = [
+    'price',
+    'regular_price',
+    'regularPrice',
+    'base_price',
+    'mrp',
+    'selling_price',
+    'product_price',
+    'productPrice',
+    'current_price',
+    'currentPrice',
+    'min_price',
+    'lowest_price',
+    'lowestPrice',
+    'amount',
+    'value',
+  ];
+
+  static const _salePriceKeys = [
+    'sale_price',
+    'salePrice',
+    'special_price',
+    'discounted_price',
+    'discount_price',
+    'discountPrice',
+  ];
+
+  static dynamic _firstValue(Iterable<dynamic> values) {
+    for (final value in values) {
+      if (value != null && value.toString().trim().isNotEmpty) return value;
+    }
+    return null;
+  }
+
+  static dynamic _valueFrom(dynamic source, List<String> keys) {
+    if (source is! Map) return null;
+    for (final key in keys) {
+      final value = source[key];
+      if (value is Map) {
+        final nested = _firstPositiveValue([
+          value['amount'],
+          value['value'],
+          value['price'],
+        ]);
+        if (nested != null) return nested;
+      }
+      if (value != null && HelperFunctions.parseAmount(value) > 0) {
+        return value;
+      }
+    }
+    return null;
+  }
+
+  /// Normalizes common product summary fields used by cards and recommendations.
+  static Map<String, dynamic> normalizeProductSummary(
+      Map<String, dynamic> product) {
+    final normalized = Map<String, dynamic>.from(product);
+    final nestedProduct = product['product'] is Map
+        ? Map<String, dynamic>.from(product['product'] as Map)
+        : <String, dynamic>{};
+    final pricing = product['pricing'] is Map
+        ? product['pricing']
+        : nestedProduct['pricing'];
+    final sources = [product, nestedProduct, pricing];
+
+    // Search summaries may carry a placeholder `price: 0` alongside the
+    // actual price in `pricing`, or inside a nested product object. Prefer a
+    // positive price across those sources so a placeholder cannot mask it.
+    final currentPrice = _firstPositiveValue(
+      sources.map((source) => _valueFrom(source, _priceKeys)),
+    );
+    if (currentPrice != null) {
+      normalized['price'] = currentPrice;
+    }
+    final salePrice = _firstPositiveValue(
+      sources.map((source) => _valueFrom(source, _salePriceKeys)),
+    );
+    if (salePrice != null) {
+      normalized['sale_price'] = salePrice;
+    }
+
+    final reviews = product['reviews'] ?? nestedProduct['reviews'];
+    final ratingInfo = product['rating'] is Map
+        ? product['rating']
+        : (product['reviews'] is Map
+            ? product['reviews']
+            : (nestedProduct['rating'] is Map
+                ? nestedProduct['rating']
+                : (reviews is Map ? reviews : null)));
+    final averageCandidates = [
+      product['average_rating'],
+      product['averageRating'],
+      product['avg_rating'],
+      product['rating_average'],
+      nestedProduct['average_rating'],
+      nestedProduct['averageRating'],
+      nestedProduct['avg_rating'],
+      nestedProduct['rating_average'],
+      product['rating'] is! Map ? product['rating'] : null,
+      ratingInfo is Map ? ratingInfo['average'] : null,
+      ratingInfo is Map ? ratingInfo['average_rating'] : null,
+      ratingInfo is Map ? ratingInfo['value'] : null,
+    ];
+    final reviewRatings = reviews is List
+        ? reviews
+            .whereType<Map>()
+            .map((review) =>
+                HelperFunctions.parseAmount(review['rating'] ?? review['rate']))
+            .where((rating) => rating > 0)
+            .toList()
+        : <double>[];
+    final reviewAverage = reviewRatings.isEmpty
+        ? null
+        : reviewRatings.reduce((a, b) => a + b) / reviewRatings.length;
+    final average = _firstPositiveValue(averageCandidates) ??
+        (reviewAverage ?? _firstValue(averageCandidates));
+    final countCandidates = [
+      product['rating_count'],
+      product['review_count'],
+      product['reviews_count'],
+      product['total_reviews'],
+      product['totalReviews'],
+      nestedProduct['rating_count'],
+      nestedProduct['review_count'],
+      nestedProduct['reviews_count'],
+      nestedProduct['total_reviews'],
+      nestedProduct['totalReviews'],
+      ratingInfo is Map ? ratingInfo['count'] : null,
+      ratingInfo is Map ? ratingInfo['total'] : null,
+    ];
+    final reviewListCount = reviews is List ? reviews.length : null;
+    final count = _firstPositiveValue(countCandidates) ??
+        (reviewListCount != null && reviewListCount > 0
+            ? reviewListCount
+            : (_firstValue(countCandidates) ?? reviewListCount));
+
+    if (normalized['average_rating'] == null && average != null) {
+      normalized['average_rating'] = average;
+    }
+    if (normalized['rating_count'] == null && count != null) {
+      normalized['rating_count'] = count;
+    }
+    return normalized;
+  }
+
+  static dynamic _firstPositiveValue(Iterable<dynamic> values) {
+    for (final value in values) {
+      if (value != null && HelperFunctions.parseAmount(value) > 0) {
+        return value;
+      }
+    }
+    return null;
+  }
+
+  static bool hasUsablePrice(Map<String, dynamic> product) {
+    final normalized = normalizeProductSummary(product);
+    final priceInfo = calculatePriceInfo(normalized);
+    return HelperFunctions.parseAmount(priceInfo['productPrice']) > 0;
+  }
+
+  static bool hasUsableRatingSummary(Map<String, dynamic> product) {
+    final normalized = normalizeProductSummary(product);
+    final average = HelperFunctions.parseAmount(normalized['average_rating']);
+    final count = HelperFunctions.parseAmount(normalized['rating_count']);
+    final reviews = normalized['reviews'];
+    return average > 0 || count > 0 || (reviews is List && reviews.isNotEmpty);
+  }
+
   /// Format a price value with currency symbol
   static String formatPrice(dynamic val) {
     if (val == null) return '';
@@ -46,9 +214,11 @@ class ProductHelper {
     }
 
     final variant = variants[variantIndex];
-    final salePrice =
-        HelperFunctions.parseAmount(variant['sale_price'] ?? variant['price']);
-    final regularPrice = HelperFunctions.parseAmount(variant['price']);
+    final salePrice = HelperFunctions.parseAmount(
+      _valueFrom(variant, _salePriceKeys) ?? _valueFrom(variant, _priceKeys),
+    );
+    final regularPrice =
+        HelperFunctions.parseAmount(_valueFrom(variant, _priceKeys));
 
     String productPrice = salePrice.toString();
     String discountPrice = regularPrice.toString();
@@ -76,15 +246,7 @@ class ProductHelper {
     final List variants = product['variants'] ?? [];
 
     if (variants.isEmpty) {
-      return {
-        'productType': 'variable',
-        'lowestPrice': '0',
-        'highestPrice': '0',
-        'productPrice': '0',
-        'salePrice': '0',
-        'discountRate': '',
-        'hasValidVariants': false,
-      };
+      return _calculateSimpleProductPrice(product);
     }
 
     double minPrice = double.infinity;
@@ -92,8 +254,11 @@ class ProductHelper {
     double minOriginalPrice = double.infinity;
 
     for (var variant in variants) {
-      double price = HelperFunctions.parseAmount(variant['price']);
-      double salePrice = HelperFunctions.parseAmount(variant['sale_price']);
+      if (variant is! Map) continue;
+      double price =
+          HelperFunctions.parseAmount(_valueFrom(variant, _priceKeys));
+      double salePrice =
+          HelperFunctions.parseAmount(_valueFrom(variant, _salePriceKeys));
 
       // Use sale price only if > 0
       double effectivePrice =
@@ -112,7 +277,10 @@ class ProductHelper {
       }
     }
 
-    if (minPrice == double.infinity) minPrice = 0;
+    if (minPrice == double.infinity) {
+      return _calculateSimpleProductPrice(product);
+    }
+
     if (minOriginalPrice == double.infinity) minOriginalPrice = minPrice;
 
     // Calculate discount if applicable
@@ -141,18 +309,34 @@ class ProductHelper {
       Map<String, dynamic> product) {
     var source = product;
 
-    // If variants exist, prioritize the first variant for pricing
-    if (product['variants'] != null &&
-        (product['variants'] as List).isNotEmpty) {
-      source = product['variants'][0];
+    // Use the first variant that actually contains a price. Some related
+    // product payloads include unpriced option records before the priced one.
+    final variants = product['variants'];
+    if (variants is List) {
+      for (final variant in variants) {
+        if (variant is! Map) continue;
+        final variantPrice =
+            HelperFunctions.parseAmount(_valueFrom(variant, _priceKeys));
+        final variantSalePrice = HelperFunctions.parseAmount(
+          _valueFrom(variant, _salePriceKeys),
+        );
+        if (variantPrice > 0 || variantSalePrice > 0) {
+          source = Map<String, dynamic>.from(variant);
+          break;
+        }
+      }
     }
 
-    final salePrice = HelperFunctions.parseAmount(source['sale_price']);
-    final regularPrice = HelperFunctions.parseAmount(source['price']);
+    final salePrice =
+        HelperFunctions.parseAmount(_valueFrom(source, _salePriceKeys));
+    final regularPrice =
+        HelperFunctions.parseAmount(_valueFrom(source, _priceKeys));
 
-    String productPrice = (salePrice > 0 && salePrice < regularPrice)
-        ? salePrice.toString()
-        : regularPrice.toString();
+    final effectivePrice =
+        salePrice > 0 && (regularPrice <= 0 || salePrice < regularPrice)
+            ? salePrice
+            : regularPrice;
+    String productPrice = effectivePrice.toString();
     String discountPrice = (salePrice > 0 && salePrice < regularPrice)
         ? regularPrice.toString()
         : "";

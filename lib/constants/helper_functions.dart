@@ -15,7 +15,18 @@ class HelperFunctions {
   static double parseAmount(dynamic value) {
     if (value == null) return 0.0;
     if (value is num) return value.toDouble();
-    return double.tryParse(value.toString()) ?? 0.0;
+    if (value is Map) {
+      for (final key in ['amount', 'value', 'price']) {
+        final parsed = parseAmount(value[key]);
+        if (parsed > 0) return parsed;
+      }
+      return 0.0;
+    }
+    final normalized = value.toString().replaceAll(',', '').trim();
+    final direct = double.tryParse(normalized);
+    if (direct != null) return direct;
+    final match = RegExp(r'-?\d+(?:\.\d+)?').firstMatch(normalized);
+    return match == null ? 0.0 : (double.tryParse(match.group(0)!) ?? 0.0);
   }
 
   static String getNoImage() {

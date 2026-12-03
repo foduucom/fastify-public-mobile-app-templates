@@ -320,7 +320,9 @@ class SearchsController extends GetxController
       _localAutocomplete(trimmed);
     } catch (_) {
       // Fallback: If network endpoint fails, perform quick local matching from cached lists
-      _localAutocomplete(trimmed);
+      if (token == _autocompleteToken) {
+        _localAutocomplete(trimmed);
+      }
     } finally {
       if (token == _autocompleteToken) {
         isAutocompleteLoading.value = false;
