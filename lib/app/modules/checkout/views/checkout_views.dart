@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:foddu/app/modules/address/controllers/address_list_controller.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
 import 'package:get/get.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:foddu/components/buttons/primary_action_button.dart';
 import 'package:foddu/components/commonWidgets/secondary_app_header.dart';
-import 'package:foddu/constants/dynamic_theme.dart';
-import 'package:foddu/helpers/dialog_helper.dart';
 import 'package:foddu/app/modules/cart/controllers/cart_controller.dart';
 import '../controllers/checkout_controllers.dart';
-import '/constants/constants.dart';
 import '/constants/theme.dart';
 
 class CheckoutViews extends GetView<CheckOutController> {
@@ -130,8 +128,10 @@ class CheckoutViews extends GetView<CheckOutController> {
                 _showEditAddressBottomSheet(width, height, context);
               } else {
                 // If no address selected, navigate to address list
-                Get.toNamed(Routes.ADDRESS_LIST,
-                    arguments: {'selectMode': true})?.then((_) {
+                AuthNavigation.toProtected(
+                  Routes.ADDRESS_LIST,
+                  arguments: {'selectMode': true},
+                )?.then((_) {
                   // Refresh address when coming back
                   controller.refreshAddress();
                 });
@@ -158,11 +158,8 @@ class CheckoutViews extends GetView<CheckOutController> {
   void _showEditAddressBottomSheet(
       double width, double height, BuildContext context) {
     // Get the selected address data from controller
-    final selectedAddressMap = controller.selectedAddressData.value;
-
-    print('Selected Address Map: $selectedAddressMap'); // Debug print
-    print(
-        'Selected Address Map Type: ${selectedAddressMap.runtimeType}'); // Debug print
+    final selectedAddressMap =
+        Map<String, dynamic>.from(controller.selectedAddressData);
 
     if (selectedAddressMap.isEmpty) {
       Get.snackbar(
@@ -178,15 +175,14 @@ class CheckoutViews extends GetView<CheckOutController> {
     // Make sure we're passing the address as a Map
     final addressData = Map<String, dynamic>.from(selectedAddressMap);
 
-    print('Address Data to pass: $addressData'); // Debug print
-
     // Navigate to AddressFormView in edit mode
-    Get.toNamed(
+    AuthNavigation.toProtected(
       Routes.ADDRESS_FORM,
       arguments: {'isEdit': true, 'address': addressData},
     )?.then((result) {
       // Refresh address when coming back from edit
       if (result == true) {
+        if (!context.mounted) return;
         controller.refreshAddress();
 
         // Also refresh the address list controller to ensure data is in sync
@@ -287,7 +283,6 @@ class CheckoutViews extends GetView<CheckOutController> {
     }
     return GestureDetector(
       onTap: () {
-        print('Tapped: ${option['method']} at index $index');
         controller.selectedIndex.value = index;
         controller.deliveryOption.value = option;
       },
@@ -708,7 +703,11 @@ class CheckoutViews extends GetView<CheckOutController> {
                 text: controller.isSubmittingOrder.value ||
                         controller.isChoosingCodPrepayment.value
                     ? 'Processing...'
-                    : 'Pay Now',
+                    : controller.hasPendingPayment.value
+                        ? (controller.canRetryPendingPayment.value
+                            ? 'Retry Payment'
+                            : 'Check Payment Status')
+                        : 'Pay Now',
                 onPressed: controller.isSubmittingOrder.value ||
                         controller.isChoosingCodPrepayment.value
                     ? null

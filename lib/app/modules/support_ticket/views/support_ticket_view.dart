@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
 import 'package:foddu/constants/helper_functions.dart';
 import 'package:foddu/constants/support_ticket_status.dart';
 import 'package:get/get.dart';
@@ -83,8 +84,10 @@ class SupportTicketView extends GetView<SupportTicketController> {
                     final id = ticket['id'] ??
                         ticket['_id'] ??
                         ticket['ticket_number'];
-                    Get.toNamed(Routes.SUPPORT_TICKET_DETAILS,
-                        arguments: {'id': id});
+                    AuthNavigation.toProtected(
+                      Routes.SUPPORT_TICKET_DETAILS,
+                      arguments: {'id': id},
+                    );
                   },
                   onClose: (ticket['status'] ?? '').toString().toLowerCase() ==
                           'closed'

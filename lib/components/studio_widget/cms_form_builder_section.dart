@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:foddu/app/data/models/form_schema_model.dart';
 import 'package:foddu/app/data/services/cms_form_service.dart';
@@ -142,14 +141,22 @@ class _CmsFormBuilderSectionState extends State<CmsFormBuilderSection> {
           payload[field.name] = _controllers[field.name]?.text.trim() ?? '';
         }
       }
-      payload['type'] = Platform.isAndroid ? 'Android App' : 'iOS App';
+      payload['type'] = kIsWeb
+          ? 'Web App'
+          : switch (defaultTargetPlatform) {
+              TargetPlatform.android => 'Android App',
+              TargetPlatform.iOS => 'iOS App',
+              _ => 'Mobile App',
+            };
       final response = await _service.submit(_formSlug, payload);
       if (response == null) {
         throw StateError('The form could not be submitted.');
       }
       if (!mounted) return;
-      final responseMessage = response is Map
-          ? (response['message'] ?? response['data'])?.toString()
+      final rawMessage =
+          response is Map ? response['message'] ?? response['data'] : null;
+      final responseMessage = rawMessage is String && rawMessage.length <= 240
+          ? rawMessage.trim()
           : null;
       Get.snackbar(
         'Submitted',
@@ -164,11 +171,11 @@ class _CmsFormBuilderSectionState extends State<CmsFormBuilderSection> {
       _selectedOptions.updateAll((_, __) => '');
       _checks.updateAll((_, __) => false);
       _formKey.currentState?.reset();
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       Get.snackbar(
         'Unable to submit',
-        e.toString().replaceFirst('Exception:', '').trim(),
+        'We could not send your message. Please try again.',
         snackPosition: SnackPosition.BOTTOM,
       );
     } finally {

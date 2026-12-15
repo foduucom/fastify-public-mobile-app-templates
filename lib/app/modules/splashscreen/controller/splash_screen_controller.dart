@@ -5,6 +5,7 @@ import 'package:foddu/app/data/basic_provider.dart';
 import 'package:foddu/app/routes/app_pages.dart';
 import 'package:foddu/app/data/services/session_service.dart';
 import 'package:foddu/constants/dynamic_theme.dart';
+import 'package:foddu/core/config/app_config.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
@@ -51,18 +52,20 @@ class SplashScreenController extends GetxController with BaseController {
       if (response != null) {
         progressValue.value = 0.8;
 
-        var authPreference = response['storeSettings']?['auth_preference'];
+        final settings = AppConfig.instance.applyPublicSettings(response);
+        if (settings == null) {
+          throw StateError('Store settings were missing from the response.');
+        }
+
+        final authPreference = settings['auth_preference'];
 
         // Save auth preference for use throughout the app
         box.write('auth_preference', authPreference);
-        print('Auth Preference saved: $authPreference');
-        print('swapnil splash screen response $response');
+        Get.log('Store settings loaded.');
 
-        if (response['storeSettings']['app_theme_color'] != null) {
-          print(
-              'App Theme Color: ${response['storeSettings']['app_theme_color']}');
-          DynamicThemeManager()
-              .updateFromApi(response['storeSettings']['app_theme_color']);
+        final palette = AppConfig.instance.extractThemePalette(settings);
+        if (palette != null) {
+          DynamicThemeManager().updateFromApi(palette);
 
           // Trigger app-wide theme rebuild
           Get.find<ThemeController>().refreshTheme();
@@ -77,7 +80,7 @@ class SplashScreenController extends GetxController with BaseController {
         throw Exception('Failed to load settings');
       }
     } catch (e) {
-      print('Error fetching settings: $e');
+      Get.log('Error fetching store settings: $e');
       // A settings outage must not bypass validation of a stored session.
       await _routeAfterSettings();
     } finally {

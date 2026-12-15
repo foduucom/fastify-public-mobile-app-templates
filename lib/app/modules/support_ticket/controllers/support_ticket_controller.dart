@@ -22,6 +22,9 @@ class SupportTicketController extends GetxController with BaseController {
       isLoading.value = true;
       var response = await BasicProvider("customer/support-tickets").getRequest(
           queryParams: {'page': 1, 'limit': 10}).catchError(handleError);
+      if (!_isSuccessfulApiResponse(response)) {
+        throw StateError('The support ticket response was not successful.');
+      }
 
       List rawTickets = [];
       Map<String, dynamic> rawPagination = {};
@@ -50,7 +53,7 @@ class SupportTicketController extends GetxController with BaseController {
         ..addAll(rawTickets);
       pagination.value = rawPagination;
     } catch (e) {
-      debugPrint('getSupportTickets error: $e');
+      debugPrint('Support ticket fetch failed (${e.runtimeType}).');
       HelperFunctions().showSnackBarError('Failed to load support tickets');
     } finally {
       isLoading.value = false;
@@ -97,14 +100,14 @@ class SupportTicketController extends GetxController with BaseController {
           .postRequest(form)
           .catchError(handleError);
 
-      if (response == null) return false;
+      if (!_isSuccessfulApiResponse(response)) return false;
 
       HelperFunctions()
           .showSnackBarSuccess('Support ticket created successfully');
       await getSupportTickets();
       return true;
     } catch (e) {
-      debugPrint('createSupportTicket error: $e');
+      debugPrint('Support ticket creation failed (${e.runtimeType}).');
       HelperFunctions().showSnackBarError('Failed to create support ticket');
       return false;
     }
@@ -112,8 +115,13 @@ class SupportTicketController extends GetxController with BaseController {
 
   Future<bool> closeSupportTicket(String id, int index) async {
     try {
-      await BasicProvider("customer/support-tickets/$id/close")
-          .postRequest({}).catchError(handleError);
+      final response = await BasicProvider(
+        'customer/support-tickets/${Uri.encodeComponent(id)}/close',
+      ).postRequest({}).catchError(handleError);
+      if (!_isSuccessfulApiResponse(response)) {
+        HelperFunctions().showSnackBarError('Failed to close support ticket');
+        return false;
+      }
 
       if (index >= 0 && index < supportTickets.length) {
         final ticket = Map<String, dynamic>.from(supportTickets[index]);
@@ -125,9 +133,19 @@ class SupportTicketController extends GetxController with BaseController {
           .showSnackBarSuccess('Support ticket closed successfully');
       return true;
     } catch (e) {
-      debugPrint('closeSupportTicket error: $e');
+      debugPrint('Support ticket close failed (${e.runtimeType}).');
       HelperFunctions().showSnackBarError('Failed to close support ticket');
       return false;
     }
+  }
+
+  bool _isSuccessfulApiResponse(dynamic response) {
+    if (response == null) return false;
+    if (response is! Map) return true;
+    final status = int.tryParse(
+      (response['status'] ?? response['statusCode'] ?? '').toString(),
+    );
+    return response['success'] != false &&
+        (status == null || (status >= 200 && status < 400));
   }
 }

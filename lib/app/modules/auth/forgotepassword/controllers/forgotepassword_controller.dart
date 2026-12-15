@@ -15,6 +15,7 @@ class ForgotepasswordController extends GetxController {
   }
 
   Future<void> sendResetLink() async {
+    if (isLoading.value) return;
     final email = emailController.text.trim();
     if (!GetUtils.isEmail(email)) {
       Get.snackbar('Invalid email', 'Enter a valid email address.');

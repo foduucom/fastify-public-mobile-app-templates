@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_paypal_payment/flutter_paypal_payment.dart';
 import 'package:get/get.dart';
 
@@ -48,17 +47,14 @@ class PayPalPayment {
           ],
           note: "Contact us for any questions on your order.",
           onSuccess: (Map params) async {
-            debugPrint("PayPal Success: $params");
             Get.back(); // close the WebView before resuming order flow
             if (!completer.isCompleted) completer.complete();
           },
           onError: (error) {
-            debugPrint("PayPal Error: $error");
             if (!completer.isCompleted) completer.completeError(error);
             Get.back(); // close the WebView on error
           },
           onCancel: () {
-            debugPrint("PayPal Cancelled");
             Get.back(); // close the WebView on cancel
             if (!completer.isCompleted) {
               completer.completeError("PayPal payment was cancelled");

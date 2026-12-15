@@ -106,12 +106,10 @@ class ProfileController extends GetxController with BaseController {
         "new_password": newPasswordController.text,
         "confirm_password": comfirmPasswordController.text
       };
-      print(form);
       var response = await BasicProvider("public/customer/change/password")
           .postRequest(form)
           .catchError(handleError);
       if (response == null) return;
-      print('passowrd 111 $response');
       Get.back();
       newPasswordController.text = '';
       oldPasswordController.text = '';
@@ -121,7 +119,10 @@ class ProfileController extends GetxController with BaseController {
       comfirmPasswordObsecureValue.value = true;
       HelperFunctions().showSnackBarSuccess('Password Change successfully');
     } catch (e) {
-      print('profile update error $e');
+      debugPrint('Password update failed (${e.runtimeType}).');
+      HelperFunctions().showSnackBarError(
+        'The password could not be updated. Please try again.',
+      );
     }
   }
 
@@ -322,8 +323,8 @@ class ProfileController extends GetxController with BaseController {
 
               // Total & Date
               final currency = (recent['currency'] ?? '₹').toString();
-              final total = (recent['total'] ?? recent['grand_total'] ?? '')
-                  .toString();
+              final total =
+                  (recent['total'] ?? recent['grand_total'] ?? '').toString();
               recentOrderTotal.value =
                   total.isNotEmpty ? '$currency$total' : '';
 

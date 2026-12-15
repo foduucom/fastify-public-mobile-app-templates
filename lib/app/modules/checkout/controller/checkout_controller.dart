@@ -98,8 +98,6 @@ class CheckoutController extends GetxController {
         'primary_method': apiMethod,
       };
 
-      debugPrint('🛒 Creating order: $body');
-
       // BasicProvider returns body["data"] directly
       final result = await BasicProvider('order/create').postRequest(body);
 
@@ -115,7 +113,7 @@ class CheckoutController extends GetxController {
         });
       }
     } catch (e) {
-      debugPrint('Place order error: $e');
+      debugPrint('Legacy checkout request failed (${e.runtimeType}).');
       Get.snackbar(
         '❌ Error',
         'Failed to place order. Please try again.',

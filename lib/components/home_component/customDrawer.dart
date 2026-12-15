@@ -3,6 +3,7 @@ import 'package:foddu/app/modules/auth/auth_details.dart';
 import 'package:foddu/app/modules/bottomar/controllers/bottombar_controller.dart';
 import 'package:foddu/app/modules/homepage/controllers/homepage_controller.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
 import 'package:foddu/components/drawerList.dart';
 import 'package:foddu/constants/dynamic_theme.dart';
 import 'package:foddu/constants/constants.dart';
@@ -79,7 +80,7 @@ class CustomDrawer extends GetView<HomepageController> {
                         subtitle: 'Track your purchases',
                         onTap: () {
                           Get.back();
-                          Get.toNamed(Routes.ORDERS);
+                          AuthNavigation.toProtected(Routes.ORDERS);
                         },
                       ),
                       DrawerTile(
@@ -88,7 +89,7 @@ class CustomDrawer extends GetView<HomepageController> {
                         subtitle: 'View & raise tickets',
                         onTap: () {
                           Get.back();
-                          Get.toNamed(Routes.SUPPORT_TICKET);
+                          AuthNavigation.toProtected(Routes.SUPPORT_TICKET);
                         },
                       ),
                       DrawerTile(
@@ -97,7 +98,7 @@ class CustomDrawer extends GetView<HomepageController> {
                         subtitle: 'Your product reviews',
                         onTap: () {
                           Get.back();
-                          Get.toNamed(Routes.MY_REVIEWS);
+                          AuthNavigation.toProtected(Routes.MY_REVIEWS);
                         },
                       ),
                     ],
@@ -139,7 +140,7 @@ class CustomDrawer extends GetView<HomepageController> {
                         subtitle: 'Track your purchases',
                         onTap: () {
                           Get.back();
-                          Get.toNamed(Routes.ORDERS);
+                          AuthNavigation.toProtected(Routes.ORDERS);
                         },
                       ),
                       DrawerTile(
@@ -148,7 +149,7 @@ class CustomDrawer extends GetView<HomepageController> {
                         subtitle: 'View & raise tickets',
                         onTap: () {
                           Get.back();
-                          Get.toNamed(Routes.SUPPORT_TICKET);
+                          AuthNavigation.toProtected(Routes.SUPPORT_TICKET);
                         },
                       ),
                     ],
@@ -202,7 +203,10 @@ class CustomDrawer extends GetView<HomepageController> {
         } else {
           isOtpLogin
               ? Get.toNamed(Routes.MOBILELOGIN)
-              : Get.toNamed(Routes.LOGIN);
+              : AuthNavigation.toAfterLogin(
+                  Routes.BOTTOMBAR,
+                  arguments: {'initialPageIndex': accountTabIndex},
+                );
         }
       },
       child: Container(
@@ -354,7 +358,10 @@ class CustomDrawer extends GetView<HomepageController> {
                     Get.back();
                     isOtpLogin
                         ? Get.toNamed(Routes.MOBILELOGIN)
-                        : Get.toNamed(Routes.LOGIN);
+                        : AuthNavigation.toAfterLogin(
+                            Routes.BOTTOMBAR,
+                            arguments: {'initialPageIndex': accountTabIndex},
+                          );
                   },
                   icon: const Icon(Icons.login_rounded, size: 18),
                   label: const Text(

@@ -68,15 +68,13 @@ class PaymentHandlerController extends GetxController {
     try {
       _razorpay.open(options);
     } catch (e) {
-      debugPrint('Error opening Razorpay: $e');
+      debugPrint('Razorpay could not open (${e.runtimeType}).');
       HelperFunctions()
           .showSnackBarError('Error initiating payment. Please try again.');
     }
   }
 
   void _handleRazorpayPaymentSuccess(PaymentSuccessResponse response) async {
-    debugPrint('Razorpay Success: ${response.paymentId}');
-
     if (_currentOrderId == null || _currentPaymentIntentId == null) {
       HelperFunctions()
           .showSnackBarError('Payment context missing. Please try again.');
@@ -89,7 +87,7 @@ class PaymentHandlerController extends GetxController {
     if (paymentId != null && razorpaySignature != null) {
       HelperFunctions().showOverlayLoader();
       try {
-        await PaymentService.to.confirmPayment(
+        final confirmation = await PaymentService.to.confirmPayment(
           orderId: _currentOrderId!,
           paymentIntentId: _currentPaymentIntentId!,
           paymentId: paymentId,
@@ -97,17 +95,16 @@ class PaymentHandlerController extends GetxController {
         );
 
         HelperFunctions().hideOverlayLoader();
+        if (confirmation == null) return;
 
-        // The ordersucess_view.dart will handle displaying the final status based on fetched order details.
-        debugPrint(
-            'Navigating to order response page for order: $_currentOrderId');
+        // The order screen is reached only after server confirmation.
         Get.offAllNamed(Routes.ORDERSUCCESS, arguments: _currentOrderId);
       } catch (e) {
         HelperFunctions().hideOverlayLoader();
-        debugPrint('An error occurred during payment confirmation: $e');
+        debugPrint('Razorpay confirmation failed (${e.runtimeType}).');
         HelperFunctions().showSnackBarError(
-            'An error occurred during payment confirmation. Please try again.');
-        Get.offAllNamed(Routes.ORDERSUCCESS, arguments: _currentOrderId);
+          'Payment status could not be confirmed. Check Orders before retrying.',
+        );
       }
     } else {
       HelperFunctions()
@@ -117,19 +114,17 @@ class PaymentHandlerController extends GetxController {
   }
 
   void _handleRazorpayPaymentError(PaymentFailureResponse response) {
-    debugPrint(
-        'Razorpay Error: Code ${response.code} - Description: ${response.message}');
     HelperFunctions().hideOverlayLoader();
-    HelperFunctions().showSnackBarError(
-        'Payment failed: ${response.message ?? "Unknown error"}');
+    HelperFunctions().showSnackBarError(response.code == 2
+        ? 'Payment was cancelled. Check the order status before retrying.'
+        : 'Payment failed. Check Orders before retrying.');
     // Navigation to failure page removed. UI will remain on the checkout screen allowing the user to retry.
   }
 
   void _handleRazorpayExternalWallet(ExternalWalletResponse response) {
-    debugPrint('External Wallet: ${response.walletName}');
     HelperFunctions().hideOverlayLoader();
     HelperFunctions().showSnackBarError(
-        'Payment via external wallet: ${response.walletName}');
+        'The external wallet did not complete payment. Check Orders before retrying.');
     // Handle external wallet specific logic if needed
   }
 

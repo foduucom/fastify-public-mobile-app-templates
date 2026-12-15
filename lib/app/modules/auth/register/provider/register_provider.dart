@@ -1,5 +1,4 @@
 import 'package:foddu/constants/constants.dart';
-import 'package:foddu/constants/helper_functions.dart';
 import 'package:get/get.dart';
 import 'dart:convert';
 
@@ -26,8 +25,8 @@ class RegisterProvider extends GetConnect {
         throw Exception(response.body['message']);
       }
       return response.body; // Send the OTP details or success response
-    } catch (e) {
-      throw Exception("Failed to send OTP: $e");
+    } catch (_) {
+      throw Exception('Unable to send the verification code.');
     }
   }
 
@@ -50,8 +49,8 @@ class RegisterProvider extends GetConnect {
       }
       return response
           .body; // Return the registration response (user details, token, etc.)
-    } catch (e) {
-      throw Exception("Failed to register with OTP: $e");
+    } catch (_) {
+      throw Exception('Unable to complete registration.');
     }
   }
 
@@ -66,7 +65,6 @@ class RegisterProvider extends GetConnect {
         'email': email,
         'password': password,
       };
-      print('Registration Request: $form');
       final response = await post(
         fetchUrl("auth/register"),
         jsonEncode(form),
@@ -83,29 +81,22 @@ class RegisterProvider extends GetConnect {
       if (response.body is String && (response.body as String).isNotEmpty) {
         try {
           responseBody = jsonDecode(response.body);
-          print('Successfully decoded JSON response');
         } catch (e) {
-          print('JSON decode error: $e');
           // If decode fails, use the raw string
           responseBody = response.body;
         }
       } else if (response.body is Map) {
         // Response is already a Map
         responseBody = response.body;
-        print('Response is already a Map');
       } else {
         responseBody = {'message': 'Empty response from server'};
       }
-
-      print('Processed Response Body: $responseBody');
-      print('Response Body Type: ${responseBody.runtimeType}');
 
       // Check for API errors
       if (response.statusCode == 200 || response.statusCode == 201) {
         // Return structured response
         return {
           'body': responseBody,
-          'headers': response.headers,
           'statusCode': response.statusCode,
           'success': true,
         };
@@ -122,21 +113,14 @@ class RegisterProvider extends GetConnect {
           errorMessage = responseBody;
         }
 
-        print('Registration failed: $errorMessage');
-        HelperFunctions().showSnackBarError(errorMessage);
-
         return {
           'body': responseBody,
-          'headers': response.headers,
           'statusCode': response.statusCode,
           'success': false,
           'message': errorMessage,
         };
       }
-    } catch (e, stackTrace) {
-      print('Registration provider error: $e');
-      print('Stack trace: $stackTrace');
-      HelperFunctions().showSnackBarError('Registration failed: $e');
+    } catch (_) {
       rethrow;
     }
   }

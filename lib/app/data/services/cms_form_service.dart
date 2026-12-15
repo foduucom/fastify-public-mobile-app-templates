@@ -37,7 +37,9 @@ class CmsFormService {
       // Report the primary API failure below when both schema endpoints fail.
     }
     if (primaryError != null) {
-      throw StateError('Unable to load this form schema: $primaryError');
+      throw StateError(
+        'Unable to load this form schema (${primaryError.runtimeType}).',
+      );
     }
     throw StateError('This form has no available fields.');
   }
@@ -50,7 +52,7 @@ class CmsFormService {
   static String _safeSlug(String value) {
     final slug = value.trim();
     if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(slug)) {
-      return 'contact';
+      throw FormatException('The form identifier is invalid.');
     }
     return slug;
   }

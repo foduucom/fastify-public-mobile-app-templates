@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:foddu/app/modules/auth/auth_details.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
 import 'package:get/get.dart';
 
 class HomeWishlistEmptyView extends StatelessWidget {
@@ -229,7 +230,9 @@ class HomeWishlistEmptyView extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   TextButton(
-                    onPressed: () => Get.toNamed(Routes.LOGIN),
+                    onPressed: () => AuthNavigation.toAfterLogin(
+                      Routes.WISHLIST,
+                    ),
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       minimumSize: const Size(50, 32),

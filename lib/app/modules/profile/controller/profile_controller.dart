@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:foddu/app/data/basic_provider.dart';
 import 'package:foddu/app/modules/auth/auth_details.dart';
@@ -6,8 +5,9 @@ import 'package:foddu/app/modules/bottomar/controllers/bottombar_controller.dart
 import 'package:foddu/app/modules/profile/change_password/view/change_password_view.dart';
 import 'package:foddu/app/modules/profile/profile_updates/personal_info.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
+import 'package:foddu/app/modules/shop/shop_navigation.dart';
 import 'package:foddu/constants/constants.dart';
-import 'package:foddu/constants/dynamic_theme.dart';
 import 'package:get/get.dart';
 
 class ProfileMenuModel {
@@ -238,7 +238,7 @@ class ProfileController extends GetxController {
         title: 'My Orders',
         subtitle: 'Track, return, or reorder items',
         icon: Icons.local_shipping_outlined,
-        onTap: () => Get.toNamed(Routes.ORDERS),
+        onTap: () => AuthNavigation.toProtected(Routes.ORDERS),
       ),
       ProfileMenuModel(
         title: 'Your Wishlist',
@@ -256,7 +256,7 @@ class ProfileController extends GetxController {
         title: 'Saved Addresses',
         subtitle: 'Home, work & delivery addresses',
         icon: Icons.location_on_outlined,
-        onTap: () => Get.toNamed(Routes.ADDRESS_LIST),
+        onTap: () => AuthNavigation.toProtected(Routes.ADDRESS_LIST),
       ),
     ];
 
@@ -265,13 +265,13 @@ class ProfileController extends GetxController {
         title: 'Support Tickets',
         subtitle: 'View and raise support requests',
         icon: Icons.confirmation_num_outlined,
-        onTap: () => Get.toNamed(Routes.SUPPORT_TICKET),
+        onTap: () => AuthNavigation.toProtected(Routes.SUPPORT_TICKET),
       ),
       ProfileMenuModel(
         title: 'My Reviews',
         subtitle: "Reviews & ratings you've posted",
         icon: Icons.rate_review_outlined,
-        onTap: () => Get.toNamed(Routes.MY_REVIEWS),
+        onTap: () => AuthNavigation.toProtected(Routes.MY_REVIEWS),
       ),
       ProfileMenuModel(
         title: 'Help Center & FAQs',
@@ -305,7 +305,14 @@ class ProfileController extends GetxController {
   }
 
   void onLoginTap() {
-    isOtpLogin ? Get.toNamed(Routes.MOBILELOGIN) : Get.toNamed(Routes.LOGIN);
+    if (isOtpLogin) {
+      Get.toNamed(Routes.MOBILELOGIN);
+      return;
+    }
+    AuthNavigation.toAfterLogin(
+      Routes.BOTTOMBAR,
+      arguments: {'initialPageIndex': accountTabIndex},
+    );
   }
 
   void onRegisterTap() {

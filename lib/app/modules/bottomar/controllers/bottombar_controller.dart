@@ -29,6 +29,15 @@ class BottombarController extends GetxController with BaseController {
     // box.erase();
     // key = GlobalKey();
     super.onInit();
+    final arguments = Get.arguments;
+    if (arguments is Map) {
+      final requestedIndex = int.tryParse(
+        (arguments['initialPageIndex'] ?? arguments['index'] ?? '').toString(),
+      );
+      if (requestedIndex != null && requestedIndex >= 0 && requestedIndex < 5) {
+        currentPageIndex.value = requestedIndex;
+      }
+    }
     await AuthDetails().updateUserDetailsFromServer();
     // var user = box.read('userDetails')['userData'];
     // if (authDetails['userData'] != null) {
@@ -45,6 +54,16 @@ class BottombarController extends GetxController with BaseController {
     // print(box.read('token')['customer']);
     // var boxCart = box.read("cart");
     // if (boxCart != null) {}
+  }
+
+  @override
+  void onReady() {
+    super.onReady();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (pageController.hasClients) {
+        pageController.jumpToPage(currentPageIndex.value);
+      }
+    });
   }
 
   void getShippingSetting() async {
@@ -88,7 +107,6 @@ class BottombarController extends GetxController with BaseController {
     var response = await BasicProvider('product/add-to-wishlist')
         .postRequest(form)
         .catchError(handleError);
-    print(response);
     if (response == null) return;
     Get.until((route) => Get.isDialogOpen != true);
     // ShoppingHelper.defaultdialogbox(

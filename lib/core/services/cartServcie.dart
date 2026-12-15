@@ -11,13 +11,33 @@ class CartService extends GetxService with BaseController {
   static CartService get to => Get.find<CartService>();
 
   static const String _localCartKey = 'local_cart';
+  static const String _localCartSyncPlanKey = 'local_cart_sync_plan';
   final _box = GetStorage();
+  bool _isSyncingLocalCart = false;
 
   // ── Reactive state ───────────────────────────────────────
   var cartItems = <Map<String, dynamic>>[].obs;
   var subTotal = 0.0.obs;
   var total = 0.0.obs;
   final loadError = false.obs;
+  final pendingGuestCartRevision = 0.obs;
+
+  /// Device-only lines that still need confirmation after an account merge.
+  List<Map<String, dynamic>> get pendingGuestCartItems => _readLocalCart();
+  int get pendingGuestCartCount => pendingGuestCartItems.length;
+
+  void discardPendingGuestCartItems() {
+    _box.remove(_localCartKey);
+    _box.remove(_localCartSyncPlanKey);
+    pendingGuestCartRevision.value++;
+  }
+
+  /// Restore the saved device cart when a session ends or expires.
+  void restoreGuestCartAfterSessionEnd() {
+    _loadLocalCart();
+    loadError.value = false;
+    pendingGuestCartRevision.value++;
+  }
 
   /// Number of distinct line-items in the cart
   int get cartItemCount => cartItems.length;
@@ -45,16 +65,16 @@ class CartService extends GetxService with BaseController {
         return;
       }
 
-      if (response is! Map) {
+      if (response is! Map || !_hasCartItems(response)) {
         loadError.value = true;
-        debugPrint('CartService.fetchCart received an invalid response');
+        debugPrint('CartService.fetchCart received an invalid cart response');
         return;
       }
 
       parseCartResponse(Map<String, dynamic>.from(response));
     } catch (e) {
       loadError.value = true;
-      debugPrint('CartService.fetchCart error: $e');
+      debugPrint('CartService.fetchCart failed (${e.runtimeType}).');
       if (e is UnAuthorizedException) await handleError(e);
     }
   }
@@ -86,8 +106,8 @@ class CartService extends GetxService with BaseController {
     var response = await BasicProvider("cart/manage")
         .postRequest(form)
         .catchError(handleError);
-    if (response != null) {
-      parseCartResponse(response);
+    if (response is Map && _hasCartItems(response)) {
+      parseCartResponse(Map<String, dynamic>.from(response));
     }
     return response;
   }
@@ -111,8 +131,8 @@ class CartService extends GetxService with BaseController {
     var response = await BasicProvider("cart/remove")
         .postRequest(form)
         .catchError(handleError);
-    if (response != null) {
-      parseCartResponse(response);
+    if (response is Map && _hasCartItems(response)) {
+      parseCartResponse(Map<String, dynamic>.from(response));
     }
     return response;
   }
@@ -120,36 +140,214 @@ class CartService extends GetxService with BaseController {
   // ══════════════════════════════════════════════════════════
   //  SYNC LOCAL CART → SERVER  (called after login)
   // ══════════════════════════════════════════════════════════
-  Future<void> syncLocalCartToServer() async {
-    final localItems = _readLocalCart();
-    if (localItems.isEmpty) return;
-
+  Future<bool> syncLocalCartToServer() async {
+    if (_isGuest || _isSyncingLocalCart) return false;
+    _isSyncingLocalCart = true;
     try {
-      // Build the list in the format the API expects
-      final List<Map<String, dynamic>> items = localItems.map((item) {
-        final product = item['product_id'];
-        final pid = product is Map
-            ? (product['_id'] ?? product['id'] ?? '')
-            : product.toString();
-        return {
-          'product_id': pid,
-          'variant_id': item['variant_id'] ?? '',
-          'quantity': item['quantity'] ?? 1,
-        };
-      }).toList();
+      await fetchCart(useCache: false);
+      if (loadError.value) return false;
 
-      var response = await BasicProvider("cart/manage")
-          .postRequest({'items': items}).catchError(handleError);
-
-      if (response != null) {
-        parseCartResponse(response);
+      final localItems = _readLocalCart();
+      if (localItems.isEmpty) {
+        _box.remove(_localCartSyncPlanKey);
+        return cartItems.isNotEmpty;
       }
 
-      // Clear local cart regardless of response
-      _clearLocalCart();
+      final rawPlan = _box.read<List>(_localCartSyncPlanKey) ?? <dynamic>[];
+      final plan = <String, Map<String, dynamic>>{};
+      final ownerId = _currentCartOwnerId();
+      for (final rawEntry in rawPlan) {
+        if (rawEntry is Map && rawEntry['key'] != null) {
+          final savedPlan = Map<String, dynamic>.from(rawEntry);
+          final savedOwnerId = savedPlan['owner_id']?.toString() ?? '';
+          if (ownerId.isNotEmpty && savedOwnerId == ownerId) {
+            plan[rawEntry['key'].toString()] = savedPlan;
+          }
+        }
+      }
+
+      final currentLineKeys = <String>{};
+      for (final item in localItems) {
+        final pid = _cartId(item['product_id'] ?? item['product']);
+        final vid = _cartId(item['variant_id'] ?? item['variant']);
+        final quantity = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
+        if (pid.isEmpty || quantity <= 0) return false;
+
+        final key = _syncLineKey(pid, vid);
+        currentLineKeys.add(key);
+        final existing = plan[key];
+        if (existing != null) {
+          final plannedQuantity = int.tryParse(
+                existing['local_quantity']?.toString() ?? '',
+              ) ??
+              0;
+          // An interrupted merge is ambiguous if the local line changed.
+          if (plannedQuantity != quantity) return false;
+          continue;
+        }
+
+        final baseline = _serverQuantityFor(pid, vid);
+        plan[key] = {
+          'key': key,
+          'product_id': pid,
+          'variant_id': vid,
+          'local_quantity': quantity,
+          'target_quantity': baseline + quantity,
+          'owner_id': ownerId,
+        };
+      }
+
+      for (final entry in plan.values.toList()) {
+        final key = entry['key'].toString();
+        if (currentLineKeys.contains(key)) continue;
+        // The guest removed this line before reconciliation completed. Do not
+        // add it later, and do not retain a plan that can block future syncs.
+        plan.remove(key);
+      }
+      _writeSyncPlan(plan);
+
+      var allSynced = true;
+      for (final entry in plan.values.toList()) {
+        final pid = entry['product_id'].toString();
+        final vid = entry['variant_id'].toString();
+        final quantity = int.tryParse(entry['local_quantity'].toString()) ?? 0;
+        final target = int.tryParse(entry['target_quantity'].toString()) ?? 0;
+        final current = _serverQuantityFor(pid, vid);
+        if (current == target) {
+          _removeSyncedLocalCartLine(
+            productId: pid,
+            variantId: vid,
+            quantity: quantity,
+          );
+          plan.remove(entry['key'].toString());
+          _writeSyncPlan(plan);
+          continue;
+        }
+        if (current > target) {
+          // Another same-line change may have happened on the server. A larger
+          // quantity does not prove this guest line was merged; keep it for
+          // review rather than silently dropping it or adding a duplicate.
+          allSynced = false;
+          continue;
+        }
+
+        try {
+          final response =
+              await BasicProvider('cart/manage?populate=*').postRequest({
+            'product_id': pid,
+            'variant_id': vid,
+            // This endpoint increments the line quantity. Reconcile any
+            // ambiguous earlier response before sending the remaining delta.
+            'quantity': target - current,
+          });
+          if (response is Map && _hasCartItems(response)) {
+            parseCartResponse(Map<String, dynamic>.from(response));
+            if (_serverQuantityFor(pid, vid) == target) {
+              _removeSyncedLocalCartLine(
+                productId: pid,
+                variantId: vid,
+                quantity: quantity,
+              );
+              plan.remove(entry['key'].toString());
+              _writeSyncPlan(plan);
+            } else {
+              allSynced = false;
+            }
+          } else {
+            allSynced = false;
+          }
+        } catch (error) {
+          allSynced = false;
+          debugPrint('Guest cart line sync failed (${error.runtimeType}).');
+        }
+      }
+
+      await fetchCart(useCache: false);
+      return allSynced &&
+          plan.isEmpty &&
+          _readLocalCart().isEmpty &&
+          !loadError.value &&
+          cartItems.isNotEmpty;
     } catch (e) {
-      debugPrint('CartService.syncLocalCartToServer error: $e');
+      debugPrint(
+          'CartService.syncLocalCartToServer failed (${e.runtimeType}).');
+      return false;
+    } finally {
+      _isSyncingLocalCart = false;
     }
+  }
+
+  bool _hasCartItems(Map<dynamic, dynamic> response) {
+    final payload =
+        response['data'] is Map ? response['data'] as Map : response;
+    return payload['items'] is List || payload['cart_items'] is List;
+  }
+
+  String _cartId(dynamic value) {
+    if (value is Map) return (value['_id'] ?? value['id'] ?? '').toString();
+    return value?.toString() ?? '';
+  }
+
+  String _syncLineKey(String productId, String variantId) =>
+      '$productId::$variantId';
+
+  String _currentCartOwnerId() {
+    final stored = GetStorage().read<dynamic>('userData');
+    if (stored is! Map) return '';
+    final nestedUser = stored['user'] ?? stored['customer'];
+    final user = nestedUser is Map ? nestedUser : stored;
+    final id = user['_id'] ?? user['id'] ?? user['user_id'];
+    if (id != null && id.toString().isNotEmpty) return id.toString();
+    final email = (user['email'] ?? user['user_email'] ?? '').toString();
+    if (email.isNotEmpty) return email.trim().toLowerCase();
+    return (user['mobile'] ?? user['phone'] ?? '').toString().trim();
+  }
+
+  int _serverQuantityFor(String productId, String variantId) {
+    var quantity = 0;
+    for (final item in cartItems) {
+      final product = item['product_id'] ?? item['product'];
+      final variant = item['variant_id'] ?? item['variant'];
+      if (_cartId(product) == productId && _cartId(variant) == variantId) {
+        quantity += int.tryParse(item['quantity']?.toString() ?? '0') ?? 0;
+      }
+    }
+    return quantity;
+  }
+
+  void _writeSyncPlan(Map<String, Map<String, dynamic>> plan) {
+    if (plan.isEmpty) {
+      _box.remove(_localCartSyncPlanKey);
+    } else {
+      _box.write(_localCartSyncPlanKey, plan.values.toList());
+    }
+  }
+
+  void _removeSyncedLocalCartLine({
+    required String productId,
+    required String variantId,
+    required int quantity,
+  }) {
+    final localItems = _readLocalCart();
+    final index = localItems.indexWhere((item) =>
+        _cartId(item['product_id'] ?? item['product']) == productId &&
+        _cartId(item['variant_id'] ?? item['variant']) == variantId);
+    if (index < 0) return;
+
+    final current =
+        int.tryParse(localItems[index]['quantity']?.toString() ?? '1') ?? 1;
+    final remaining = current - quantity;
+    if (remaining <= 0) {
+      localItems.removeAt(index);
+    } else {
+      localItems[index]['quantity'] = remaining;
+    }
+    if (localItems.isEmpty) {
+      _box.remove(_localCartKey);
+    } else {
+      _box.write(_localCartKey, localItems);
+    }
+    pendingGuestCartRevision.value++;
   }
 
   // ══════════════════════════════════════════════════════════
@@ -240,11 +438,6 @@ class CartService extends GetxService with BaseController {
     _box.write(_localCartKey, cartItems.toList());
   }
 
-  /// Clear local cart from storage and reactive state
-  void _clearLocalCart() {
-    _box.remove(_localCartKey);
-  }
-
   /// Recalculate subtotal / total from local items
   void _recalculateLocalTotals() {
     final (subtotal, calculatedTotal) = _calculateTotals(cartItems);
@@ -299,6 +492,7 @@ class CartService extends GetxService with BaseController {
     _recalculateLocalTotals();
     _saveLocalCart();
     cartItems.refresh();
+    pendingGuestCartRevision.value++;
   }
 
   /// Remove an item from local cart
@@ -315,5 +509,6 @@ class CartService extends GetxService with BaseController {
     _recalculateLocalTotals();
     _saveLocalCart();
     cartItems.refresh();
+    pendingGuestCartRevision.value++;
   }
 }

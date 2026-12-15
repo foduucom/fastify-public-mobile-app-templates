@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:foddu/app/modules/auth/auth_details.dart';
 import 'package:foddu/app/modules/cart/controllers/cart_controller.dart';
 import 'package:foddu/app/modules/cart/views/cart_view.dart';
@@ -14,13 +13,11 @@ import 'package:foddu/app/modules/notification/controller/notification_controlle
 import 'package:foddu/app/modules/wishlist/controllers/wishlist_controller.dart';
 import 'package:foddu/app/modules/wishlist/views/wishlist_view.dart';
 import 'package:foddu/app/routes/app_pages.dart';
-import 'package:foddu/components/buttons/appbutton.dart';
 import 'package:foddu/components/home_component/customDrawer.dart';
 import 'package:foddu/constants/dynamic_theme.dart';
-import 'package:foddu/constants/theme.dart';
 import 'package:get/get.dart';
 
-import '../../../../../constants/constants.dart';
+import 'package:foddu/constants/constants.dart' show appName;
 import '../controllers/bottombar_controller.dart';
 
 // ignore: must_be_immutable
@@ -61,7 +58,7 @@ class BottombarView extends GetView<BottombarController> {
                     notificationCount:
                         Get.find<LocalStorageNotificationService>()
                             .getUnreadCount(),
-                    brandTitle: 'Kharido',
+                    brandTitle: appName,
                     //onNotificationTap: () => Get.toNamed(Routes.NOTIFICATION),
                   );
                 }

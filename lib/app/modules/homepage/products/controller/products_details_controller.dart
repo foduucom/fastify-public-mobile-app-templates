@@ -76,8 +76,6 @@ class ProductDetailsController extends GetxController with BaseController {
         if (variantId.isNotEmpty) 'variant_id': variantId,
       };
 
-      debugPrint('❤️ Wishlist body: $body');
-
       final response = await BasicProvider('wishlist/add').postRequest(body);
 
       if (response != null) {

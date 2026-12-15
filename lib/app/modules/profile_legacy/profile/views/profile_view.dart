@@ -5,6 +5,8 @@ import 'package:foddu/app/modules/profile_legacy/profile/views/editprofile_view.
 import 'package:foddu/app/modules/auth/auth_details.dart';
 import 'package:foddu/app/modules/bottomar/controllers/bottombar_controller.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
+import 'package:foddu/app/modules/shop/shop_navigation.dart';
 import 'package:foddu/components/commonWidgets/user_avatar.dart';
 import 'package:foddu/components/order_product_image.dart';
 import 'package:foddu/components/support_call_sheet.dart';
@@ -136,7 +138,7 @@ class ProfileView extends GetView<ProfileController> {
                   iconColor: const Color(0xFF8B5CF6),
                   title: "My Orders",
                   subtitle: "Track, return, or reorder items",
-                  onTap: () => Get.toNamed(Routes.ORDERS),
+                  onTap: () => AuthNavigation.toProtected(Routes.ORDERS),
                 ),
                 _buildTile(
                   context: context,
@@ -163,7 +165,7 @@ class ProfileView extends GetView<ProfileController> {
                   iconColor: const Color(0xFF10B981),
                   title: "Saved Addresses",
                   subtitle: "Home, work & delivery addresses",
-                  onTap: () => Get.toNamed(Routes.ADDRESS_LIST),
+                  onTap: () => AuthNavigation.toProtected(Routes.ADDRESS_LIST),
                 ),
                 _buildTile(
                   context: context,
@@ -197,7 +199,8 @@ class ProfileView extends GetView<ProfileController> {
                   iconColor: const Color(0xFFF59E0B),
                   title: "Support Tickets",
                   subtitle: "View and raise service inquiries",
-                  onTap: () => Get.toNamed(Routes.SUPPORT_TICKET),
+                  onTap: () =>
+                      AuthNavigation.toProtected(Routes.SUPPORT_TICKET),
                 ),
                 _buildTile(
                   context: context,
@@ -205,7 +208,7 @@ class ProfileView extends GetView<ProfileController> {
                   iconColor: const Color(0xFFEC4899),
                   title: "My Reviews & Ratings",
                   subtitle: "Reviews you've shared on timepieces",
-                  onTap: () => Get.toNamed(Routes.MY_REVIEWS),
+                  onTap: () => AuthNavigation.toProtected(Routes.MY_REVIEWS),
                 ),
                 _buildTile(
                   context: context,
@@ -506,7 +509,7 @@ class ProfileView extends GetView<ProfileController> {
               iconColor: const Color(0xFF8B5CF6),
               title: "Orders",
               subtitle: controller.orderStatusLabel.value,
-              onTap: () => Get.toNamed(Routes.ORDERS),
+              onTap: () => AuthNavigation.toProtected(Routes.ORDERS),
             ),
           ),
           const SizedBox(width: 10),
@@ -548,7 +551,7 @@ class ProfileView extends GetView<ProfileController> {
               iconColor: const Color(0xFF10B981),
               title: "Addresses",
               subtitle: "${controller.addresses.length} Saved",
-              onTap: () => Get.toNamed(Routes.ADDRESS_LIST),
+              onTap: () => AuthNavigation.toProtected(Routes.ADDRESS_LIST),
             ),
           ),
         ],
@@ -827,7 +830,7 @@ class ProfileView extends GetView<ProfileController> {
         child: InkWell(
           onTap: () {
             if (orderData != null) {
-              Get.toNamed(
+              AuthNavigation.toProtected(
                 Routes.ORDER_DETAILS,
                 arguments: {
                   'order': orderData,
@@ -835,7 +838,7 @@ class ProfileView extends GetView<ProfileController> {
                 },
               );
             } else {
-              Get.toNamed(Routes.ORDERS);
+              AuthNavigation.toProtected(Routes.ORDERS);
             }
           },
           borderRadius: BorderRadius.circular(16),
@@ -1306,7 +1309,10 @@ class ProfileView extends GetView<ProfileController> {
                   onPressed: () {
                     isOtpLogin
                         ? Get.toNamed(Routes.MOBILELOGIN)
-                        : Get.toNamed(Routes.LOGIN);
+                        : AuthNavigation.toAfterLogin(
+                            Routes.BOTTOMBAR,
+                            arguments: {'initialPageIndex': accountTabIndex},
+                          );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFD4AF37),
@@ -2194,7 +2200,7 @@ class ProfileView extends GetView<ProfileController> {
                         return;
                       }
                       Navigator.pop(ctx);
-                      Get.toNamed(Routes.ORDERS);
+                      AuthNavigation.toProtected(Routes.ORDERS);
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF8B5CF6),

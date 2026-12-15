@@ -71,7 +71,7 @@ class AddressFormController extends GetxController with BaseController {
       final india = page.items.firstWhereOrNull((r) => r.slug == 'india');
       if (india != null && selectedCountry.isEmpty) onCountryChanged(india);
     } catch (e) {
-      print('Error defaulting country: $e');
+      debugPrint('Default country lookup failed (${e.runtimeType}).');
     }
   }
 
@@ -81,6 +81,7 @@ class AddressFormController extends GetxController with BaseController {
 
   var isEditMode = false;
   var editAddressId = '';
+  var _isAddressFormValid = true;
 
   @override
   void onInit() {
@@ -95,10 +96,11 @@ class AddressFormController extends GetxController with BaseController {
     try {
       _initFromArgs();
     } catch (e) {
-      print('Error in _initFromArgs: $e');
+      _isAddressFormValid = false;
+      debugPrint('Address form arguments were invalid (${e.runtimeType}).');
       Get.snackbar(
         "Error",
-        "Failed to load address data: $e",
+        "Failed to load address data.",
         snackPosition: SnackPosition.BOTTOM,
       );
     }
@@ -113,10 +115,6 @@ class AddressFormController extends GetxController with BaseController {
 
       if (isEditMode && Get.arguments['address'] != null) {
         var addr = Get.arguments['address'];
-
-        // Debug print to see what we're getting
-        print('Address in _initFromArgs: $addr');
-        print('Address type: ${addr.runtimeType}');
 
         // Make sure addr is a Map
         if (addr is Map) {
@@ -145,8 +143,7 @@ class AddressFormController extends GetxController with BaseController {
               : rawCity;
           return;
         } else {
-          print('Error: Address is not a Map, it is a ${addr.runtimeType}');
-          // If addr is a String, try to parse it or handle the error
+          _isAddressFormValid = false;
           Get.snackbar(
             "Error",
             "Invalid address data format",
@@ -166,6 +163,11 @@ class AddressFormController extends GetxController with BaseController {
   }
 
   Future<void> saveAddress() async {
+    if (!_isAddressFormValid || (isEditMode && editAddressId.isEmpty)) {
+      HelperFunctions().showSnackBarError(
+          'Address details could not be loaded. Reopen the form and try again.');
+      return;
+    }
     if (!formKey.currentState!.validate()) return;
     if (selectedCountry.isEmpty || selectedState.isEmpty) {
       HelperFunctions().showSnackBarError("Please select country and state");
@@ -190,45 +192,23 @@ class AddressFormController extends GetxController with BaseController {
         'is_default': isDefault.value ? 1 : 0
       };
 
-      print('postman body $body');
-
       bool isSuccess = false;
 
       if (isEditMode) {
-        try {
-          var response =
-              await BasicProvider('customer/addresses/$editAddressId')
-                  .patchRequest(body);
-          print('address update response $response');
-          isSuccess = true;
-        } catch (e) {
-          print('Error caught: $e');
-          // Check if this is a format exception (HTML response)
-          if (e.toString().contains('FormatException') ||
-              e.toString().contains('<!DOCTYPE')) {
-            // The API likely succeeded despite the error
-            print('API likely succeeded despite format error');
-            isSuccess = true;
-          } else {
-            rethrow;
-          }
+        final response = await BasicProvider(
+          'customer/addresses/${Uri.encodeComponent(editAddressId)}',
+        ).patchRequest(body);
+        if (!_isSuccessfulAddressWrite(response)) {
+          throw StateError('The address update was not confirmed.');
         }
+        isSuccess = true;
       } else {
-        try {
-          var response =
-              await BasicProvider('customer/addresses/add').postRequest(body);
-          print('address update response 1: $response');
-          isSuccess = true;
-        } catch (e) {
-          print('Error caught: $e');
-          if (e.toString().contains('FormatException') ||
-              e.toString().contains('<!DOCTYPE')) {
-            print('API likely succeeded despite format error');
-            isSuccess = true;
-          } else {
-            rethrow;
-          }
+        final response =
+            await BasicProvider('customer/addresses/add').postRequest(body);
+        if (!_isSuccessfulAddressWrite(response)) {
+          throw StateError('The address save was not confirmed.');
         }
+        isSuccess = true;
       }
 
       // Hide loader before dialog or route navigation
@@ -237,7 +217,7 @@ class AddressFormController extends GetxController with BaseController {
 
       if (isSuccess) {
         if (Get.isRegistered<AddressListController>()) {
-          Get.find<AddressListController>().refreshAddresses();
+          await Get.find<AddressListController>().refreshAddresses();
         }
 
         bool hasRedirected = false;
@@ -271,12 +251,28 @@ class AddressFormController extends GetxController with BaseController {
     } catch (e) {
       HelperFunctions().hideOverlayLoader();
       isLoading.value = false;
-      print('Error saving address: $e');
-      HelperFunctions().showSnackBarError("Failed to save address: $e");
+      debugPrint('Address save failed (${e.runtimeType}).');
+      HelperFunctions().showSnackBarError(
+          'The address could not be saved. Please try again.');
     } finally {
       HelperFunctions().hideOverlayLoader();
       isLoading.value = false;
     }
+  }
+
+  bool _isSuccessfulAddressWrite(dynamic response) {
+    if (response == null) return false;
+    if (response is! Map) return true;
+    final status = int.tryParse(
+      (response['status'] ?? response['statusCode'] ?? '').toString(),
+    );
+    final message = response['message']?.toString().toLowerCase();
+    final error = response['error'];
+    return response['success'] != false &&
+        error == null &&
+        message != 'error' &&
+        message != 'failed' &&
+        (status == null || (status >= 200 && status < 400));
   }
 
   @override

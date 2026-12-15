@@ -139,7 +139,6 @@ class OrderdetailController extends GetxController with BaseController {
     var response = await BasicProvider("reviews/product")
         .postRequest(form)
         .catchError(handleError);
-    print('$response     $id');
     if (response == null) return;
     HelperFunctions().showSnackBarSuccess('Review Send Successfully');
   }

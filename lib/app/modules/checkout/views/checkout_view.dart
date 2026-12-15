@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:foddu/app/modules/address/controllers/address_list_controller.dart';
 import 'package:foddu/app/modules/cart/controllers/cart_controller.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
 import '../controllers/checkout_controllers.dart';
 import 'package:foddu/constants/constants.dart';
 import 'package:foddu/constants/theme.dart';
@@ -102,7 +103,11 @@ class CheckOutView extends GetView<CheckOutController> {
             ),
             Obx(
               () => bottomButton(
-                buttonText: 'Place Order',
+                buttonText: controller.hasPendingPayment.value
+                    ? (controller.canRetryPendingPayment.value
+                        ? 'Retry Payment'
+                        : 'Check Payment Status')
+                    : 'Place Order',
                 priceText: cartController.total.value.toString(),
                 keypressEvent: () => controller.processOrder(),
                 otherText: 'View Details',
@@ -133,7 +138,7 @@ class CheckOutView extends GetView<CheckOutController> {
           children: [
             const Text('No address selected.', style: TextStyle(fontSize: 13)),
             TextButton(
-              onPressed: () => Get.toNamed(Routes.ADDRESS_LIST),
+              onPressed: () => AuthNavigation.toProtected(Routes.ADDRESS_LIST),
               child: const Text('Add Address', style: TextStyle(fontSize: 13)),
             ),
           ],
@@ -197,7 +202,7 @@ class CheckOutView extends GetView<CheckOutController> {
               ),
             ),
             TextButton(
-              onPressed: () => Get.toNamed(Routes.ADDRESS_LIST),
+              onPressed: () => AuthNavigation.toProtected(Routes.ADDRESS_LIST),
               style: TextButton.styleFrom(
                 padding: EdgeInsets.zero,
                 minimumSize: const Size(40, 28),

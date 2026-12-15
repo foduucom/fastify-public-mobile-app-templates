@@ -76,6 +76,7 @@ import 'package:foddu/app/modules/termsandcondition/bindings/termsandcondition_b
 import 'package:foddu/app/modules/termsandcondition/views/termsandcondition_view.dart';
 import 'package:foddu/app/modules/wishlist/bindings/wishlist_binding.dart';
 import 'package:foddu/app/modules/wishlist/views/wishlist_view.dart';
+import 'package:foddu/app/routes/middleware/require_customer_auth_middleware.dart';
 import 'package:get/get.dart';
 part 'app_routes.dart';
 
@@ -106,17 +107,21 @@ class AppPages {
       name: _Paths.REGISTER,
       page: () => const RegisterView(),
       binding: RegisterBinding(),
+      transition: Transition.fadeIn,
+      transitionDuration: const Duration(milliseconds: 300),
     ),
 
     GetPage(
       name: _Paths.ADDRESS_LIST,
       page: () => const AddressListView(),
       binding: AddressListBinding(),
+      middlewares: [RequireCustomerAuthMiddleware()],
     ),
     GetPage(
       name: _Paths.ADDRESS_FORM,
       page: () => const AddressFormView(),
       binding: AddressFormBinding(),
+      middlewares: [RequireCustomerAuthMiddleware()],
     ),
 
     // GetPage(
@@ -244,18 +249,21 @@ class AppPages {
       name: _Paths.ORDERS,
       page: () => OrdersView(),
       binding: OrdersBinding(),
+      middlewares: [RequireCustomerAuthMiddleware()],
     ),
 
     GetPage(
       name: _Paths.ORDER_DETAILS,
       page: () => const OrderdetailView(),
       binding: OrderdetailBinding(),
+      middlewares: [RequireCustomerAuthMiddleware()],
     ),
 
     GetPage(
       name: _Paths.ORDER_PRODUCTS,
       page: () => const OrderProductsView(),
       binding: OrderProductsBinding(),
+      middlewares: [RequireCustomerAuthMiddleware()],
     ),
     // GetPage(
     //   name: _Paths.LOGIN,
@@ -272,11 +280,6 @@ class AppPages {
     //   name: _Paths.MOBILEREGISTER,
     //   page: () => MobileNoRegisterView(),
     //   binding: MobileNoLoginBinding(),
-    // ),
-    // GetPage(
-    //   name: _Paths.REGISTER,
-    //   page: () => const RegisterView(),
-    //   binding: RegisterBinding(),
     // ),
     // GetPage(
     //   name: _Paths.HOME,
@@ -355,16 +358,19 @@ class AppPages {
       name: _Paths.SUPPORT_TICKET,
       page: () => const SupportTicketView(),
       binding: SupportTicketBinding(),
+      middlewares: [RequireCustomerAuthMiddleware()],
     ),
     GetPage(
       name: _Paths.SUPPORT_TICKET_DETAILS,
       page: () => const SupportTicketDetailsView(),
       binding: SupportTicketDetailsBinding(),
+      middlewares: [RequireCustomerAuthMiddleware()],
     ),
     GetPage(
       name: _Paths.MY_REVIEWS,
       page: () => const MyReviewsView(),
       binding: MyReviewsBinding(),
+      middlewares: [RequireCustomerAuthMiddleware()],
     ),
     GetPage(
       name: _Paths.BLOG,

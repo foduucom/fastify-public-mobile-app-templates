@@ -67,8 +67,6 @@ class WishlistController extends GetxController with BaseController {
         'product_id': pId,
         if (vId.isNotEmpty) 'variant_id': vId,
       };
-      debugPrint('🗑️ Removing wishlist: $body');
-
       final response = await BasicProvider('wishlist/remove').postRequest(body);
 
       if (response != null) {

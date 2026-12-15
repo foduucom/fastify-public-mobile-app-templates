@@ -5,6 +5,7 @@ import 'package:foddu/constants/constants.dart';
 import 'package:foddu/components/support_call_sheet.dart';
 import 'package:foddu/components/commonWidgets/secondary_app_header.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
 import '../controllers/helpandsupport_controller.dart';
 
 class HelpandsupportView extends GetView<HelpandsupportController> {
@@ -156,7 +157,8 @@ class HelpandsupportView extends GetView<HelpandsupportController> {
                   ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
-                    onTap: () => Get.toNamed(Routes.SUPPORT_TICKET),
+                    onTap: () =>
+                        AuthNavigation.toProtected(Routes.SUPPORT_TICKET),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 14),

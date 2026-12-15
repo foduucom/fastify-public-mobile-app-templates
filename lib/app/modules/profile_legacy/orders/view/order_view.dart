@@ -5,6 +5,7 @@ import 'package:foddu/components/buttons/appbutton.dart';
 import 'package:foddu/constants/constants.dart';
 import '/app/modules/bottomar/controllers/bottombar_controller.dart';
 import '/app/routes/app_pages.dart';
+import '/app/routes/auth_navigation.dart';
 import '/constants/helper_functions.dart';
 import 'package:get/get.dart';
 import 'package:shimmer/shimmer.dart';
@@ -155,7 +156,7 @@ class OrderCard extends StatelessWidget {
     final productName = _getFirstProductName();
 
     return GestureDetector(
-      onTap: () => Get.toNamed(
+      onTap: () => AuthNavigation.toProtected(
         Routes.ORDER_DETAILS,
         arguments: {'order': item, 'id': item['_id'] ?? item['id']},
       ),

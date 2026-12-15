@@ -31,14 +31,17 @@ class StripePayment {
       // 2. Display Payment Sheet
       await Stripe.instance.presentPaymentSheet();
 
-      print('Stripe payment weight: $amount $currency');
       return;
     } on StripeException catch (e) {
-      print('Stripe Error: ${e.error.localizedMessage}');
-      throw e.error.localizedMessage ?? 'Payment failed';
-    } catch (e) {
-      print('Payment failed: $e');
-      throw 'Payment failed: $e';
+      throw StateError(
+        e.error.localizedMessage?.toLowerCase().contains('cancel') == true
+            ? 'Payment was cancelled.'
+            : 'Payment failed. Check the order status before retrying.',
+      );
+    } catch (_) {
+      throw StateError(
+        'Payment failed. Check the order status before retrying.',
+      );
     }
   }
 }

@@ -56,7 +56,7 @@ class OrderHistoryController extends GetxController {
         debugPrint('✅ Orders loaded: ${allOrders.length}');
       }
     } catch (e) {
-      debugPrint('Fetch orders error: $e');
+      debugPrint('Order history request failed (${e.runtimeType}).');
     } finally {
       isLoading(false);
       isLoadingMore(false);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '/app/controllers/api_exception_handle_controller.dart';
 import '/app/data/basic_provider.dart';
 import '/app/routes/app_pages.dart';
+import '/app/routes/auth_navigation.dart';
 import '/constants/helper_functions.dart';
 import '/app/modules/auth/auth_settings_helper.dart';
 import 'package:get/get.dart';
@@ -32,7 +33,7 @@ class LoginController extends GetxController with BaseController {
 
   void loadAuthSettings() {
     isOtpMode.value = AuthSettingsHelper.isEmailOtpEnabled();
-    print('Login Auth Mode - OTP: ${isOtpMode.value}');
+    printInfo(info: 'Login mode updated (otpEnabled=${isOtpMode.value}).');
   }
 
   // Validate email format
@@ -53,6 +54,7 @@ class LoginController extends GetxController with BaseController {
 
   /// Main submit handler - routes based on auth type
   Future<void> onSubmit() async {
+    if (isLoading.value) return;
     if (!formKey.currentState!.validate()) return;
 
     isLoading(true);
@@ -72,13 +74,35 @@ class LoginController extends GetxController with BaseController {
           .catchError(handleError);
 
       if (response != null) {
+        final routeArgs = Get.arguments;
+        final redirectRoute = routeArgs is Map
+            ? AuthNavigation.validatedRedirect(routeArgs['redirectRoute'])
+            : null;
+        final redirectArgs =
+            routeArgs is Map ? routeArgs['redirectArgs'] : null;
+        final redirectParameters = routeArgs is Map &&
+                routeArgs['redirectParameters'] is Map
+            ? Map<String, String>.from(routeArgs['redirectParameters'] as Map)
+            : null;
         if (!isOtpMode.value) {
           HelperFunctions().showSnackBarSuccess(response);
-          Get.toNamed(Routes.OTP, arguments: {'email': emailController.text});
+          Get.toNamed(Routes.OTP, arguments: {
+            'email': emailController.text,
+            if (redirectRoute != null) 'redirectRoute': redirectRoute,
+            if (redirectArgs != null) 'redirectArgs': redirectArgs,
+            if (redirectParameters != null)
+              'redirectParameters': redirectParameters,
+          });
         } else {
           // Get.toNamed(Routes.BOTTOMBAR);
           HelperFunctions().showSnackBarSuccess(response);
-          Get.toNamed(Routes.OTP, arguments: {'email': emailController.text});
+          Get.toNamed(Routes.OTP, arguments: {
+            'email': emailController.text,
+            if (redirectRoute != null) 'redirectRoute': redirectRoute,
+            if (redirectArgs != null) 'redirectArgs': redirectArgs,
+            if (redirectParameters != null)
+              'redirectParameters': redirectParameters,
+          });
         }
       }
 
@@ -86,9 +110,8 @@ class LoginController extends GetxController with BaseController {
       //   box.write('isLogin', true);
       //   Get.offAllNamed(Routes.BOTTOMBAR);
       // }
-    } catch (e, stackTrace) {
-      print('Login error: $e');
-      print('Login stackTrace: $stackTrace');
+    } catch (e) {
+      printInfo(info: 'Login request failed (${e.runtimeType}).');
     } finally {
       isLoading(false);
     }

@@ -10,6 +10,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:foddu/app/data/basic_provider.dart';
 import 'package:foddu/app/modules/auth/auth_details.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
 import 'package:foddu/constants/dynamic_theme.dart';
 import 'package:foddu/models/local_notification.dart';
 import 'package:foddu/services/local_storage_notification_service.dart';
@@ -232,7 +233,10 @@ class FirebaseHelpers {
       if (type == 'order') {
         final id = data['order_id'] ?? data['id'];
         if (id != null) {
-          Get.toNamed(Routes.ORDER_DETAILS, arguments: {'id': id});
+          AuthNavigation.toProtected(
+            Routes.ORDER_DETAILS,
+            arguments: {'id': id},
+          );
           return;
         }
       }
@@ -338,7 +342,7 @@ class FirebaseHelpers {
           FirebaseMessaging.instance.onTokenRefresh.listen(_onTokenRefresh);
       return token;
     } catch (e) {
-      print('FCM token error: $e');
+      debugPrint('FCM token request failed (${e.runtimeType}).');
       return null;
     }
   }
@@ -395,7 +399,7 @@ class FirebaseHelpers {
       await BasicProvider('public/customer/fcm-token')
           .postRequest({'fcm_token': token});
     } catch (e) {
-      debugPrint('FCM token registration failed: $e');
+      debugPrint('FCM token registration failed (${e.runtimeType}).');
     }
   }
 

@@ -7,6 +7,7 @@ import '/app/data/basic_provider.dart';
 // ✅ added
 import '/app/modules/auth/auth_settings_helper.dart';
 import '/app/routes/app_pages.dart';
+import '/app/routes/auth_navigation.dart';
 import '/constants/helper_functions.dart';
 
 class CreateAccountController extends GetxController with BaseController {
@@ -46,7 +47,7 @@ class CreateAccountController extends GetxController with BaseController {
   // ── Auth Settings ─────────────────────────────────────────────
   void _loadAuthSettings() {
     isOtpMode.value = AuthSettingsHelper.isEmailOtpEnabled();
-    print('CreateAccountController - isOtpMode: ${isOtpMode.value}');
+    debugPrint('Login mode updated (otpEnabled=${isOtpMode.value}).');
   }
 
   void togglePassword() => obscureText.toggle();
@@ -78,6 +79,7 @@ class CreateAccountController extends GetxController with BaseController {
 
   // ── Submit ────────────────────────────────────────────────────
   Future<void> onSubmit() async {
+    if (isLoading.value) return;
     if (formKey.currentState != null && !formKey.currentState!.validate()) {
       return;
     }
@@ -100,8 +102,6 @@ class CreateAccountController extends GetxController with BaseController {
       if (!isOtpMode.value) {
         form['password'] = passwordController.text;
       }
-
-      print('Sending auth/login request with: $form');
 
       final response = await BasicProvider('auth/login')
           .postRequest(form)
@@ -139,16 +139,14 @@ class CreateAccountController extends GetxController with BaseController {
         HelperFunctions().showSnackBarSuccess(message);
 
         // ✅ Go to OTP — socket connects AFTER OTP success in OTP controller
-        Get.toNamed(
-          Routes.OTP,
-          arguments: {
-            'email': emailController.text.trim(),
-            'context': 'login',
-          },
-        );
+        Get.toNamed(Routes.OTP, arguments: {
+          'email': emailController.text.trim(),
+          'context': 'login',
+          ...AuthNavigation.carryRedirectArguments(Get.arguments),
+        });
       }
     } catch (e) {
-      debugPrint('Login request failed: $e');
+      debugPrint('Login request failed (${e.runtimeType}).');
       HelperFunctions().showSnackBarError(
         e.toString().replaceFirst('Exception:', '').trim(),
       );

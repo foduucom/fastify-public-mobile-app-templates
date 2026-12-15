@@ -27,7 +27,6 @@ class PaymentService extends GetxService with BaseController {
         'razorpay_signature': razorpaySignature,
       };
 
-      print("confirmPayment payload: $payload");
       final response = await BasicProvider('order/confirm-payment')
           .postRequest(payload)
           .catchError(handleError);
@@ -41,10 +40,11 @@ class PaymentService extends GetxService with BaseController {
             response['message'] ?? 'Payment confirmation failed');
         return null;
       }
-    } catch (e) {
+    } catch (_) {
       HelperFunctions().hideOverlayLoader();
       HelperFunctions().showSnackBarError(
-          'An error occurred during payment confirmation: $e');
+        'Payment status could not be confirmed. Check Orders before retrying.',
+      );
       return null;
     }
   }

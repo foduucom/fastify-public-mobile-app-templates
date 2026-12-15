@@ -6,6 +6,7 @@ import 'package:foddu/app/modules/auth/auth_details.dart';
 import 'package:foddu/app/modules/auth/otp/provider/otp_provider.dart';
 import 'package:foddu/app/modules/auth/register/provider/register_provider.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
 import 'package:foddu/constants/firebase_notification.dart';
 import 'package:foddu/constants/helper_functions.dart';
 import 'package:foddu/core/services/cartServcie.dart';
@@ -23,6 +24,9 @@ class OtpController extends GetxController with BaseController {
   late String email;
   late String name;
   late String context;
+  String? redirectRoute;
+  dynamic redirectArgs;
+  Map<String, String>? redirectParameters;
 
   @override
   void onInit() {
@@ -31,11 +35,20 @@ class OtpController extends GetxController with BaseController {
     email = args is Map ? (args['email'] ?? '').toString() : '';
     name = args is Map ? (args['name'] ?? '').toString() : '';
     context = args is Map ? (args['context'] ?? 'login').toString() : 'login';
+    if (args is Map) {
+      redirectRoute = AuthNavigation.validatedRedirect(args['redirectRoute']);
+      redirectArgs = args['redirectArgs'];
+      if (args['redirectParameters'] is Map) {
+        redirectParameters =
+            Map<String, String>.from(args['redirectParameters'] as Map);
+      }
+    }
   }
 
   void onOtpChanged(String value) => otpCode.value = value.trim();
 
   Future<void> verifyOtp() async {
+    if (isLoading.value) return;
     final otp = otpCode.value.trim();
     if (otp.length != 6) {
       HelperFunctions()
@@ -50,6 +63,28 @@ class OtpController extends GetxController with BaseController {
 
     isLoading.value = true;
     try {
+      if (context == 'forgot_password') {
+        final verification = await otpProvider.verifyOtp(
+          email: email.trim(),
+          otp: otp,
+        );
+        final statusCode = int.tryParse(
+          verification?['statusCode']?.toString() ?? '',
+        );
+        if (verification == null ||
+            (statusCode != null && statusCode >= 400) ||
+            verification['success'] == false) {
+          throw StateError('The verification code is invalid or expired.');
+        }
+        // This store has no unauthenticated reset-token endpoint. Do not feed
+        // a recovery OTP response into the normal login/session persistence.
+        HelperFunctions().showSnackBarError(
+          'The code was accepted, but password recovery is not configured for this store. Please contact support.',
+        );
+        Get.offNamed(Routes.FORGETPASSWORD);
+        return;
+      }
+
       dynamic response;
       if (context == 'register') {
         response = await RegisterProvider().otpRegister(email.trim(), otp);
@@ -104,20 +139,33 @@ class OtpController extends GetxController with BaseController {
           await CartService.to.syncLocalCartToServer();
           await CartService.to.fetchCart(useCache: false);
         } catch (e) {
-          debugPrint('Post-login cart refresh failed: $e');
+          debugPrint('Post-login cart refresh failed (${e.runtimeType}).');
         }
       }
       if (Get.isRegistered<WishListService>()) {
-        await WishListService.to.fetchWishList();
+        try {
+          await WishListService.to.fetchWishList();
+        } catch (e) {
+          debugPrint('Post-login wishlist refresh failed (${e.runtimeType}).');
+        }
       }
       unawaited(FirebaseHelpers.afterLoginSubscribe());
 
       HelperFunctions().showSnackBarSuccess(
         context == 'register' ? 'Your account is ready.' : 'You are signed in.',
       );
-      Get.offAllNamed(Routes.BOTTOMBAR);
+      final destination = redirectRoute;
+      if (destination != null) {
+        Get.offAllNamed(
+          destination,
+          arguments: redirectArgs,
+          parameters: redirectParameters,
+        );
+      } else {
+        Get.offAllNamed(Routes.BOTTOMBAR);
+      }
     } catch (e) {
-      debugPrint('OTP verification failed: $e');
+      debugPrint('OTP verification failed (${e.runtimeType}).');
       HelperFunctions().showSnackBarError(
         e
             .toString()
@@ -131,6 +179,7 @@ class OtpController extends GetxController with BaseController {
   }
 
   Future<void> resendOtp() async {
+    if (isResending.value) return;
     isResending.value = true;
     try {
       final response = context == 'register'

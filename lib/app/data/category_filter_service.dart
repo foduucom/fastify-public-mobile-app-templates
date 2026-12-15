@@ -73,8 +73,9 @@ class CategoryFilterService {
   }
 
   Future<List<CategoryTreeNode>> getTree(String type) async {
-    final response =
-        await BasicProvider('category/get-tree/$type').getRequest();
+    final response = await BasicProvider(
+      'category/get-tree/${Uri.encodeComponent(type)}',
+    ).getRequest();
     List raw = const [];
     if (response is List) {
       raw = response;

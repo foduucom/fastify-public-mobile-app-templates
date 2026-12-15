@@ -2,6 +2,7 @@ library dynamic_theme;
 
 import 'package:flutter/material.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
 import 'package:get/get.dart';
 import '../../../../../constants/dynamic_theme.dart' as themeExt;
 import '/app/modules/auth/login/views/widgets/controller.dart';
@@ -204,7 +205,12 @@ class _CreateAccountViewState extends State<CreateAccountView> {
                                   ),
                         ),
                         TextButton(
-                          onPressed: () => Get.offNamed(Routes.LOGIN),
+                          onPressed: () => Get.offNamed(
+                            Routes.LOGIN,
+                            arguments: AuthNavigation.carryRedirectArguments(
+                              Get.arguments,
+                            ),
+                          ),
                           style: TextButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             minimumSize: Size.zero,
@@ -235,7 +241,12 @@ class _CreateAccountViewState extends State<CreateAccountView> {
                                   ),
                         ),
                         TextButton(
-                          onPressed: () => Get.toNamed(Routes.REGISTER),
+                          onPressed: () => Get.toNamed(
+                            Routes.REGISTER,
+                            arguments: AuthNavigation.carryRedirectArguments(
+                              Get.arguments,
+                            ),
+                          ),
                           style: TextButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             minimumSize: Size.zero,

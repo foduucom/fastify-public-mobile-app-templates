@@ -48,9 +48,8 @@ class RazorPayPayment {
     try {
       try {
         _razorpay.open(options);
-      } catch (e) {
-        print('Error opening Razorpay: $e');
-        throw StateError('Could not open Razorpay: $e');
+      } catch (_) {
+        throw StateError('Could not open the payment screen.');
       }
       return await completer.future;
     } finally {
@@ -60,7 +59,6 @@ class RazorPayPayment {
   }
 
   void _handlePaymentSuccess(PaymentSuccessResponse response) {
-    print('Razorpay Success: ${response.paymentId}');
     final completer = _paymentCompleter;
     if (completer != null && !completer.isCompleted) {
       completer.complete(response);
@@ -68,23 +66,20 @@ class RazorPayPayment {
   }
 
   void _handlePaymentError(PaymentFailureResponse response) {
-    print('Razorpay Error: ${response.code} - ${response.message}');
     final completer = _paymentCompleter;
     if (completer != null && !completer.isCompleted) {
       final message = response.code == 2
           ? 'Payment was cancelled'
-          : 'Payment failed: ${response.message ?? 'Unknown error'}';
+          : 'Payment failed. Check the order status before retrying.';
       completer.completeError(StateError(message));
     }
   }
 
   void _handleExternalWallet(ExternalWalletResponse response) {
-    print('Razorpay External Wallet: ${response.walletName}');
     final completer = _paymentCompleter;
     if (completer != null && !completer.isCompleted) {
-      completer.completeError(
-        StateError('External wallet ${response.walletName} was not completed.'),
-      );
+      completer
+          .completeError(StateError('The external wallet was not completed.'));
     }
   }
 

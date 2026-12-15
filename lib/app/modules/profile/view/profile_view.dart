@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:foddu/app/modules/profile/controller/profile_controller.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
 import 'package:foddu/constants/dynamic_theme.dart';
 import 'package:get/get.dart';
 
@@ -422,7 +423,7 @@ class _QuickActionsMatrix extends GetView<ProfileController> {
               icon: Icons.local_shipping_outlined,
               title: 'Orders',
               subtitle: controller.orderStatusLabel.value,
-              onTap: () => Get.toNamed(Routes.ORDERS),
+              onTap: () => AuthNavigation.toProtected(Routes.ORDERS),
             ),
           ),
           const SizedBox(width: 10),
@@ -461,7 +462,7 @@ class _QuickActionsMatrix extends GetView<ProfileController> {
               icon: Icons.location_on_outlined,
               title: 'Addresses',
               subtitle: '${controller.addresses.length}',
-              onTap: () => Get.toNamed(Routes.ADDRESS_LIST),
+              onTap: () => AuthNavigation.toProtected(Routes.ADDRESS_LIST),
             ),
           ),
         ],

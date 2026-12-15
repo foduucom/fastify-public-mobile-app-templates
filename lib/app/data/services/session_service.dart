@@ -51,9 +51,9 @@ class SessionService {
     'userName',
     'userId',
     'userDetails',
-    'local_cart',
     'cart',
     'wishlist',
+    'pending_checkout_payment',
   ];
 
   static void showPendingNotice() {
@@ -80,10 +80,7 @@ class SessionService {
         WishListService.to.loadError.value = false;
       }
       if (Get.isRegistered<CartService>()) {
-        CartService.to.cartItems.clear();
-        CartService.to.subTotal.value = 0;
-        CartService.to.total.value = 0;
-        CartService.to.loadError.value = false;
+        CartService.to.restoreGuestCartAfterSessionEnd();
       }
       if (Get.isRegistered<ProfileController>()) {
         Get.find<ProfileController>().profiledata.clear();

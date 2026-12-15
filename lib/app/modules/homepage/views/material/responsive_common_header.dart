@@ -29,7 +29,7 @@ class ResponsiveCommonHeader extends StatelessWidget {
     this.cartItemCount = 0,
     this.wishlistItemCount = 0,
     this.notificationCount = 0,
-    this.brandTitle = 'Kharido',
+    required this.brandTitle,
   });
 
   @override

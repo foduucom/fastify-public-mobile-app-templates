@@ -88,8 +88,7 @@ class BasicProvider {
       return _fallbackToCache(cached);
     } on UnAuthorizedException {
       rethrow;
-    } catch (e) {
-      print(e.toString());
+    } catch (_) {
       rethrow;
     }
   }
@@ -182,7 +181,6 @@ class BasicProvider {
     try {
       http.Response response;
       if (form is get_x.FormData) {
-        print("Detected FormData, sending MultipartRequest to: ${fetchUrl()}");
         var request = http.MultipartRequest('POST', Uri.parse(fetchUrl()));
 
         // Add headers
@@ -191,7 +189,6 @@ class BasicProvider {
             .removeWhere((key, value) => key.toLowerCase() == 'content-type');
         if (extraHeaders != null) headers.addAll(extraHeaders);
         request.headers.addAll(headers);
-        print("MultipartRequest final headers: ${request.headers}");
 
         // Add fields
         for (var field in form.fields) {
@@ -209,9 +206,6 @@ class BasicProvider {
               filename: getFile.filename,
               contentType: MediaType.parse(getFile.contentType),
             ));
-          } else {
-            print(
-                "Warning: MultipartFile stream is null for field: ${file.key}");
           }
         }
 
@@ -248,8 +242,7 @@ class BasicProvider {
       // Keep the typed exception so BaseController can expire an invalid
       // authenticated session consistently with GET, PATCH, and DELETE.
       rethrow;
-    } catch (e) {
-      print("POST request failed with error: $e");
+    } catch (_) {
       rethrow;
     }
   }
@@ -340,15 +333,15 @@ class BasicProvider {
       }
 
       return userHeader;
-    } catch (e) {
-      print('header error $e');
-      return {'': ''};
+    } catch (_) {
+      return {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+      };
     }
   }
 
   dynamic _processResponse(http.Response response, url) {
-    print('url === $url ${response.statusCode}');
-
     if (_transientStatuses.contains(response.statusCode)) {
       throw ServiceUnavailableException(
           null, url.toString(), response.statusCode);
@@ -358,9 +351,7 @@ class BasicProvider {
     if (response.body.isNotEmpty && !response.body.trimLeft().startsWith('<')) {
       try {
         responseBody = json.decode(response.body);
-      } catch (e) {
-        print("JSON decode error: $e");
-      }
+      } catch (_) {}
     }
 
     var message;

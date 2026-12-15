@@ -8,6 +8,7 @@ import 'package:foddu/app/modules/auth/auth_details.dart';
 import 'package:foddu/app/modules/bottomar/controllers/bottombar_controller.dart';
 import 'package:foddu/app/modules/cart/controllers/cart_controller.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
 import 'package:foddu/components/commonWidgets/secondary_app_header.dart';
 import 'package:foddu/components/shimmer/cart_shimmer.dart';
 import 'package:foddu/constants/helper_functions.dart';
@@ -43,6 +44,27 @@ class CartView extends GetView<CartController> {
                 child: Obx(() {
                   if (controller.isLoading.value) {
                     return const CartShimmer();
+                  }
+
+                  if (controller.cartItems.isEmpty) {
+                    CartService.to.pendingGuestCartRevision.value;
+                    final pendingCount = AuthDetails.isUserLogin()
+                        ? CartService.to.pendingGuestCartCount
+                        : 0;
+                    if (pendingCount > 0) {
+                      return Column(
+                        children: [
+                          _buildPendingGuestCartBanner(context, pendingCount),
+                          Expanded(
+                            child: CartService.to.loadError.value
+                                ? FriendlyErrorState(
+                                    onRetry: () => CartService.to.fetchCart(),
+                                  )
+                                : _buildEmptyCart(context),
+                          ),
+                        ],
+                      );
+                    }
                   }
 
                   if (controller.cartItems.isEmpty &&
@@ -170,6 +192,18 @@ class CartView extends GetView<CartController> {
           if (!AuthDetails.isUserLogin()) ...[
             _buildGuestSyncBanner(context),
             const SizedBox(height: 12),
+          ],
+          if (AuthDetails.isUserLogin()) ...[
+            Obx(() {
+              CartService.to.pendingGuestCartRevision.value;
+              final count = CartService.to.pendingGuestCartCount;
+              return count > 0
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _buildPendingGuestCartBanner(context, count),
+                    )
+                  : const SizedBox.shrink();
+            }),
           ],
 
           // Items Count Subheading
@@ -834,7 +868,7 @@ class CartView extends GetView<CartController> {
                 child: ElevatedButton(
                   onPressed: () {
                     if (AuthDetails.isUserLogin()) {
-                      Get.toNamed(Routes.ADDRESS_LIST);
+                      AuthNavigation.toProtected(Routes.ADDRESS_LIST);
                     } else {
                       showCartAuthBottomSheet(
                         title: "Sign in to Place Order",
@@ -909,7 +943,7 @@ class CartView extends GetView<CartController> {
           ),
           const SizedBox(width: 6),
           TextButton(
-            onPressed: () => Get.toNamed(Routes.LOGIN),
+            onPressed: () => AuthNavigation.toAfterLogin(Routes.CART),
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               minimumSize: const Size(50, 32),
@@ -926,6 +960,100 @@ class CartView extends GetView<CartController> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildPendingGuestCartBanner(BuildContext context, int count) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colorScheme.tertiaryContainer.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colorScheme.tertiary.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.sync_problem_outlined, color: colorScheme.tertiary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '$count saved guest-cart ${count == 1 ? 'line needs' : 'lines need'} review before checkout.',
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onTertiaryContainer,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => _showPendingGuestCartReview(context),
+            child: const Text('Review'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPendingGuestCartReview(BuildContext context) {
+    final pending = CartService.to.pendingGuestCartItems;
+    if (pending.isEmpty) return;
+    Get.dialog(
+      AlertDialog(
+        title: const Text('Review guest cart items'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: pending.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final item = pending[index];
+              final productData = item['product'] ?? item['product_id'];
+              final product =
+                  productData is Map ? productData : const <dynamic, dynamic>{};
+              final name = (item['name'] ??
+                      product['name'] ??
+                      item['product_name'] ??
+                      'Product details unavailable')
+                  .toString();
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle:
+                    Text('Saved on this device · Qty ${item['quantity'] ?? 1}'),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: Get.back, child: const Text('Keep saved')),
+          TextButton(
+            onPressed: () async {
+              Get.back();
+              final synced = await CartService.to.syncLocalCartToServer();
+              Get.snackbar(
+                synced ? 'Cart synced' : 'Some items still need review',
+                synced
+                    ? 'Your saved items are now in your account cart.'
+                    : 'Unconfirmed items remain saved on this device. You can retry or remove them after checking your account cart.',
+              );
+            },
+            child: const Text('Retry sync'),
+          ),
+          TextButton(
+            onPressed: () {
+              Get.back();
+              CartService.to.discardPendingGuestCartItems();
+              Get.snackbar(
+                'Guest items removed',
+                'Only items confirmed in your account cart remain available for checkout.',
+              );
+            },
+            style: TextButton.styleFrom(foregroundColor: colorScheme.error),
+            child: const Text('Remove saved items'),
+          ),
+        ],
+      ),
+      barrierDismissible: false,
     );
   }
 

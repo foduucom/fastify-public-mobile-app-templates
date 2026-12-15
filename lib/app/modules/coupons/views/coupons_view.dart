@@ -3,6 +3,7 @@ import 'package:foddu/app/modules/coupons/controllers/coupons_controller.dart';
 import 'package:foddu/app/modules/coupons/views/widgets/coupon_card.dart';
 import 'package:foddu/app/modules/coupons/views/widgets/coupon_shimmer.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
 import 'package:foddu/constants/dynamic_theme.dart';
 import 'package:get/get.dart';
 
@@ -82,10 +83,8 @@ class CouponsView extends GetView<CouponsController> {
                   ),
                   const SizedBox(height: 22),
                   ElevatedButton(
-                    onPressed: () async {
-                      await Get.toNamed(Routes.LOGIN);
-                      controller.fetchCoupons();
-                    },
+                    onPressed: () =>
+                        AuthNavigation.toAfterLogin(Routes.COUPONS),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: context.primaryColor,
                       foregroundColor: Colors.white,

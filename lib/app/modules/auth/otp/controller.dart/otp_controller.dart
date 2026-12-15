@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
@@ -54,12 +53,9 @@ class OtpController extends GetxController with BaseController {
       String contextStr =
           args['context'] ?? 'forgot_password'; // Default to forgot_password
       otpContext.value = _getOtpContext(contextStr);
-      print(
-          'OTP Screen - Email: ${email.value}, Mobile: ${mobile.value}, Context: ${otpContext.value}');
     } else {
       // Fallback - try to get from storage or previous screen
       email.value = box.read('userEmail') ?? '';
-      print('OTP Screen - No args, using stored email: ${email.value}');
     }
 
     startCountdown();
@@ -125,7 +121,7 @@ class OtpController extends GetxController with BaseController {
       }
     } catch (error) {
       isLoading(false);
-      print('OTP verification error: $error');
+      debugPrint('OTP verification failed (${error.runtimeType}).');
       HelperFunctions()
           .showSnackBarError("OTP verification failed. Please try again.");
     }
@@ -159,8 +155,7 @@ class OtpController extends GetxController with BaseController {
         throw Exception("Invalid response from server");
       }
     } catch (error) {
-      print('OTP verification error type: ${error.runtimeType}');
-      print('OTP verification error: $error');
+      debugPrint('Recovery OTP verification failed (${error.runtimeType}).');
 
       // FIX: Handle different error types
       String errorMessage = "OTP verification failed. Please try again.";
@@ -206,12 +201,8 @@ class OtpController extends GetxController with BaseController {
       final headers = response['headers'];
       AuthDetails.saveLoginResponse(responseBody);
 
-      print('Full Response Body: ${jsonEncode(responseBody)}');
-      print('User Data Type: ${responseBody['data'].runtimeType}');
-
       // Check if data exists and is Map
       if (responseBody['data'] == null) {
-        print('ERROR: userData is null!');
         throw Exception('User data not found in response');
       }
 
@@ -219,9 +210,6 @@ class OtpController extends GetxController with BaseController {
 
       // Check if userData is actually a Map
       if (userData is! Map<String, dynamic>) {
-        print('ERROR: userData is not a Map! Type: ${userData.runtimeType}');
-        print('userData value: $userData');
-
         // Try to handle if it's a string or other type
         if (userData is String) {
           // If data is just a string message
@@ -240,15 +228,6 @@ class OtpController extends GetxController with BaseController {
       // Now safely extract data with null checks
       final Map<String, dynamic> safeUserData = userData;
 
-      // Debug each field
-      print('Checking user data fields:');
-      print(
-          'id: ${safeUserData['id']} (type: ${safeUserData['id']?.runtimeType})');
-      print(
-          'email: ${safeUserData['email']} (type: ${safeUserData['email']?.runtimeType})');
-      print(
-          'name: ${safeUserData['name']} (type: ${safeUserData['name']?.runtimeType})');
-
       // Extract with null coalescing
       final userId = safeUserData['id']?.toString() ?? 'unknown_id';
       final userEmail = safeUserData['email']?.toString() ?? email.value;
@@ -265,7 +244,7 @@ class OtpController extends GetxController with BaseController {
       try {
         await CartService.to.syncLocalCartToServer();
       } catch (e) {
-        print('Cart sync error on login: $e');
+        debugPrint('Cart sync failed (${e.runtimeType}).');
       }
 
       // Navigate
@@ -273,9 +252,8 @@ class OtpController extends GetxController with BaseController {
       HelperFunctions().showSnackBarSuccess('Welcome to Foduu Cart!');
       //Get.toNamed(Routes.CREATENEWPASSWORD);
       Get.offAllNamed(Routes.BOTTOMBAR);
-    } catch (e, stackTrace) {
-      print('Error in _handleSuccessResponse: $e');
-      print('Stack trace: $stackTrace');
+    } catch (e) {
+      debugPrint('OTP response handling failed (${e.runtimeType}).');
       isLoading(false);
       rethrow;
     }
@@ -413,7 +391,7 @@ class OtpController extends GetxController with BaseController {
       } catch (error) {
         isLoading(false);
         HelperFunctions().showSnackBarError('Failed to resend OTP');
-        print('Error resending OTP: $error');
+        debugPrint('OTP resend failed (${error.runtimeType}).');
       }
     }
   }

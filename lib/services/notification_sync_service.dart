@@ -104,21 +104,16 @@ class NotificationSyncService extends GetxService {
         'metadata': notification.metadata,
       };
 
-      debugPrint('Syncing notification ${notification.id} to backend...');
-
       // Call endpoint. It will append to apiURL.
       final response =
           await BasicProvider('notifications/receive').postRequest(payload);
 
       if (response != null) {
-        debugPrint(
-            'Successfully synced notification ${notification.id} to backend.');
         return true;
       }
       return false;
     } catch (e) {
-      debugPrint(
-          'Failed to sync notification ${notification.id} with error: $e');
+      debugPrint('Notification sync failed (${e.runtimeType}).');
       return false;
     }
   }

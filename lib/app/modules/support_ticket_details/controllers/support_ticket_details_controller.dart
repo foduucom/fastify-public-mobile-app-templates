@@ -25,7 +25,9 @@ class SupportTicketDetailsController extends GetxController
   void onInit() {
     super.onInit();
     final arguments = Get.arguments;
-    supportTicketId = (arguments != null ? arguments['id'] : '').toString();
+    supportTicketId =
+        (arguments is Map ? arguments['id'] : arguments)?.toString().trim() ??
+            '';
     if (supportTicketId.isNotEmpty) {
       fetchChatsMessages(supportTicketId);
     }
@@ -44,10 +46,10 @@ class SupportTicketDetailsController extends GetxController
       final str = attachment.trim();
       if (str.isEmpty) return '';
       if (str.startsWith('http://') || str.startsWith('https://')) return str;
-      if (str.startsWith('/images/')) return "\$url\${str.substring(1)}";
-      if (str.startsWith('images/')) return "\$url\$str";
-      if (str.startsWith('/')) return "\$url\${str.substring(1)}";
-      return "\$assetURL\$str";
+      if (str.startsWith('/images/')) return '$url${str.substring(1)}';
+      if (str.startsWith('images/')) return '$url$str';
+      if (str.startsWith('/')) return '$url${str.substring(1)}';
+      return '$assetURL$str';
     }
     if (attachment is Map) {
       final raw = attachment['url'] ??
@@ -241,11 +243,13 @@ class SupportTicketDetailsController extends GetxController
   Future<void> fetchChatsMessages(String id) async {
     try {
       isChatLoading.value = true;
-      var response = await BasicProvider("customer/support-tickets/\$id")
-          .getRequest()
-          .catchError(handleError);
+      var response = await BasicProvider(
+        'customer/support-tickets/${Uri.encodeComponent(id)}',
+      ).getRequest().catchError(handleError);
 
-      if (response == null || response is! Map) return;
+      if (!_isSuccessfulApiResponse(response) || response is! Map) {
+        throw StateError('The ticket response was not successful.');
+      }
 
       Map<String, dynamic> ticket = {};
       List replies = [];
@@ -291,7 +295,7 @@ class SupportTicketDetailsController extends GetxController
       // Detail view renders reverse=true (newest first), so keep newest-last order reversed.
       chatMessages.value = newMessages.reversed.toList();
     } catch (e) {
-      debugPrint('fetchChatsMessages error: $e');
+      debugPrint('Ticket messages failed to load (${e.runtimeType}).');
       HelperFunctions().showSnackBarError('Failed to load ticket thread');
     } finally {
       isChatLoading.value = false;
@@ -330,17 +334,20 @@ class SupportTicketDetailsController extends GetxController
 
       var form = FormData(formMap);
       var response = await BasicProvider(
-              "customer/support-tickets/\$supportTicketId/replies")
+              'customer/support-tickets/${Uri.encodeComponent(supportTicketId)}/replies')
           .postRequest(form)
           .catchError(handleError);
 
-      if (response == null) return;
+      if (!_isSuccessfulApiResponse(response)) {
+        HelperFunctions().showSnackBarError('Failed to send reply');
+        return;
+      }
 
       selectedFiles.clear();
       messageController.clear();
       await fetchChatsMessages(supportTicketId);
     } catch (e) {
-      debugPrint('sendMessagesWithFiles error: $e');
+      debugPrint('Ticket reply failed (${e.runtimeType}).');
       HelperFunctions().showSnackBarError('Failed to send reply');
     } finally {
       isMessageSendLoading.value = false;
@@ -358,5 +365,15 @@ class SupportTicketDetailsController extends GetxController
     return [
       {...map, if (resolved.isNotEmpty) 'resolved_url': resolved}
     ];
+  }
+
+  bool _isSuccessfulApiResponse(dynamic response) {
+    if (response == null) return false;
+    if (response is! Map) return true;
+    final status = int.tryParse(
+      (response['status'] ?? response['statusCode'] ?? '').toString(),
+    );
+    return response['success'] != false &&
+        (status == null || (status >= 200 && status < 400));
   }
 }

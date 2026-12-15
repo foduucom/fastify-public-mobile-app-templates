@@ -48,6 +48,10 @@ class AuthDetails with BaseController {
     }
   }
 
+  /// Local guard for customer-only routes. Network validation remains the
+  /// responsibility of the API/session layer so protected navigation is fast.
+  static bool hasValidLocalSession() => isUserLogin() && !isTokenExpired();
+
   /// Returns true if onboarding/intro was already viewed
   static bool isIntroViewed() {
     try {
@@ -86,9 +90,10 @@ class AuthDetails with BaseController {
     try {
       final expiry = box.read<String?>(_kTokenExpiry);
       if (expiry == null) return false;
-      return DateTime.now().isAfter(DateTime.parse(expiry));
+      final parsedExpiry = DateTime.tryParse(expiry);
+      return parsedExpiry == null || DateTime.now().isAfter(parsedExpiry);
     } catch (e) {
-      return false;
+      return true;
     }
   }
 
@@ -146,9 +151,10 @@ class AuthDetails with BaseController {
       clearOtpEmail();
       loggedIn.value = isUserLogin();
 
-      debugPrint('✅ Login response saved. Token: ${getToken()}');
+      debugPrint(
+          'Login response saved (tokenPresent: ${getToken()?.isNotEmpty == true}).');
     } catch (e) {
-      debugPrint('saveLoginResponse error: $e');
+      debugPrint('Login response could not be saved (${e.runtimeType}).');
     }
   }
 
@@ -209,7 +215,7 @@ class AuthDetails with BaseController {
         return response;
       }
     } catch (e) {
-      debugPrint('updateUserDetailsFromServer error: $e');
+      debugPrint('Profile refresh failed (${e.runtimeType}).');
     }
     return null;
   }

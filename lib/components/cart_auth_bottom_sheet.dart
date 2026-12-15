@@ -85,7 +85,10 @@ Future<void> showCartAuthBottomSheet({
               itemText: buttonText ?? 'LOG IN / SIGN UP',
               keypressEvent: () {
                 Get.back();
-                Get.toNamed(Routes.LOGIN);
+                Get.toNamed(
+                  Routes.LOGIN,
+                  arguments: {'redirectRoute': Routes.CHECKOUT},
+                );
               },
             ),
             const SizedBox(height: 10),

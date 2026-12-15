@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:foddu/app/routes/app_pages.dart';
+import 'package:foddu/app/routes/auth_navigation.dart';
+import 'package:foddu/constants/helper_functions.dart';
 import 'package:get/get.dart';
 
 import '../provider/register_provider.dart';
@@ -50,25 +52,29 @@ class RegisterController extends GetxController {
   }
 
   Future<void> onSubmit() async {
+    if (isLoading.value) return;
     debugPrint('RegisterController.onSubmit invoked');
     FocusManager.instance.primaryFocus?.unfocus();
     isLoading(true);
     try {
-      debugPrint('Calling RegisterProvider.sendOtp(...)');
       final result = await registerProvider.sendOtp(
         emailController.text.trim(),
         nameController.text.trim(),
       );
-      debugPrint('sendOtp returned: $result');
-      if (result != null) {
-        Get.toNamed(Routes.OTP, arguments: {
-          'email': emailController.text.trim(),
-          'name': nameController.text.trim(),
-          'context': 'register',
-        });
+      if (result == null) {
+        throw StateError('The verification code could not be sent.');
       }
-    } catch (e, st) {
-      debugPrint('Registration error: $e\n$st');
+      Get.toNamed(Routes.OTP, arguments: {
+        'email': emailController.text.trim(),
+        'name': nameController.text.trim(),
+        'context': 'register',
+        ...AuthNavigation.carryRedirectArguments(Get.arguments),
+      });
+    } catch (e) {
+      debugPrint('Registration request failed (${e.runtimeType}).');
+      HelperFunctions().showSnackBarError(
+        'Registration could not be started. Please try again.',
+      );
     } finally {
       isLoading(false);
     }

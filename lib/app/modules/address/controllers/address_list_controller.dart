@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '/app/controllers/api_exception_handle_controller.dart';
 import '/app/data/basic_provider.dart';
 import '/app/data/models/region_model.dart';
@@ -60,7 +61,6 @@ class AddressListController extends GetxController with BaseController {
       isLoading.value = true;
       addressLoading.value = true;
 
-      print('isLogin ${AuthDetails.isUserLogin()}');
       if (AuthDetails.isUserLogin()) {
         var response = await BasicProvider('customer/addresses')
             .getRequest()
@@ -68,49 +68,50 @@ class AddressListController extends GetxController with BaseController {
         addressLoading.value = false;
         isLoading.value = false;
 
-        print('respsen addressssssssss--- --- -- - - -$response');
-
         if (response == null) return;
 
-        final addresses = response is List
-            ? response
-            : response is Map && response['data'] is List
-                ? response['data'] as List
-                : response is Map && response['addresses'] is List
-                    ? response['addresses'] as List
-                    : const <dynamic>[];
-        userAddressList.assignAll(addresses.whereType<Map>());
+        List? addresses;
+        if (response is List) {
+          addresses = response;
+        } else if (response is Map) {
+          final status = int.tryParse(
+            (response['status'] ?? response['statusCode'] ?? '').toString(),
+          );
+          if (response['success'] == false ||
+              (status != null && status >= 400)) {
+            throw StateError('Address response was not successful.');
+          }
+          final payload =
+              response['data'] is Map ? response['data'] as Map : response;
+          final rawAddresses =
+              payload['addresses'] ?? payload['data'] ?? payload['docs'];
+          if (rawAddresses is List) addresses = rawAddresses;
+        }
+        if (addresses == null) {
+          throw const FormatException('Unexpected address-list response.');
+        }
+        if (addresses.any((address) => address is! Map)) {
+          throw const FormatException('Address list contains invalid records.');
+        }
+        userAddressList.assignAll(addresses.cast<Map>());
 
         await _resolveRegionNames(userAddressList);
 
-        // Keep the current selection through refreshes; otherwise prefer default.
-        selectAddress.value = 0;
-        for (var i = 0; i < userAddressList.length; i++) {
-          final address = userAddressList[i];
-          if (selectedId != null && address['_id']?.toString() == selectedId) {
-            selectAddress.value = i;
-            break;
-          }
-        }
-        if (selectedId == null ||
-            userAddressList[selectAddress.value]['_id']?.toString() !=
-                selectedId) {
-          for (var i = 0; i < userAddressList.length; i++) {
-            final isDefault = userAddressList[i]['is_default'];
-            if (isDefault == true || isDefault == 1 || isDefault == '1') {
-              selectAddress.value = i;
-              break;
-            }
-          }
-        }
+        _selectDefaultOrFirst(preserveId: selectedId);
 
         // Prefetch any missing city names for unpopulated city ObjectIds
         _prefetchMissingCityNames();
+      } else {
+        // Never leave a private address book visible after a session expires.
+        userAddressList.clear();
+        selectAddress.value = -1;
+        isLoading.value = false;
+        addressLoading.value = false;
       }
     } catch (e) {
       isLoading.value = false;
       addressLoading.value = false;
-      print('Error fetching addresses: $e');
+      debugPrint('Address fetch failed (${e.runtimeType}).');
     }
   }
 
@@ -130,7 +131,7 @@ class AddressListController extends GetxController with BaseController {
             address['country'] = country;
           }
         } catch (e) {
-          print('Could not resolve address country: $e');
+          debugPrint('Address country lookup failed (${e.runtimeType}).');
         }
       }
 
@@ -148,11 +149,33 @@ class AddressListController extends GetxController with BaseController {
               address['state'] = {'_id': match.id, 'name': match.name};
             }
           } catch (e) {
-            print('Could not resolve address state: $e');
+            debugPrint('Address state lookup failed (${e.runtimeType}).');
           }
         }
       }
     }
+  }
+
+  void _selectDefaultOrFirst({String? preserveId}) {
+    if (userAddressList.isEmpty) {
+      selectAddress.value = -1;
+      return;
+    }
+    if (preserveId != null) {
+      final preservedIndex = userAddressList.indexWhere(
+        (address) => address is Map && address['_id']?.toString() == preserveId,
+      );
+      if (preservedIndex >= 0) {
+        selectAddress.value = preservedIndex;
+        return;
+      }
+    }
+    final defaultIndex = userAddressList.indexWhere((address) {
+      if (address is! Map) return false;
+      final isDefault = address['is_default'];
+      return isDefault == true || isDefault == 1 || isDefault == '1';
+    });
+    selectAddress.value = defaultIndex >= 0 ? defaultIndex : 0;
   }
 
   void _prefetchMissingCityNames() {
@@ -184,34 +207,58 @@ class AddressListController extends GetxController with BaseController {
         }
       }
     } catch (e) {
-      print('Error prefetching cities for state $stateId: $e');
+      debugPrint('City lookup failed (${e.runtimeType}).');
     }
   }
 
-  void removeAddress(String id, int index) async {
+  Future<void> removeAddress(String id, int _) async {
     try {
       HelperFunctions().showOverlayLoader();
 
-      var response = await BasicProvider('customer/addresses/$id')
-          .postRequest({}).catchError(handleError);
+      var response = await BasicProvider(
+        'customer/addresses/${Uri.encodeComponent(id)}',
+      ).postRequest({}).catchError(handleError);
       HelperFunctions().hideOverlayLoader();
-      print('remove address $response');
-
-      if (response != null) {
-        userAddressList.removeAt(index);
-        if (selectAddress.value >= userAddressList.length) {
-          selectAddress.value = 0;
-        }
+      if (_isSuccessfulAddressWrite(response)) {
+        final selectedId = selectedAddress is Map
+            ? (selectedAddress as Map)['_id']?.toString()
+            : null;
+        final removedIndex = userAddressList.indexWhere(
+          (address) => address is Map && address['_id']?.toString() == id,
+        );
+        if (removedIndex < 0) return;
+        userAddressList.removeAt(removedIndex);
+        _selectDefaultOrFirst(preserveId: selectedId);
 
         update();
+      } else {
+        HelperFunctions()
+            .showSnackBarError('The address could not be removed.');
       }
     } catch (e) {
       HelperFunctions().hideOverlayLoader();
-      print('Error removing address: $e');
+      debugPrint('Address removal failed (${e.runtimeType}).');
     }
   }
 
   void selectNewAddress(int index) {
-    selectAddress.value = index;
+    if (index >= 0 && index < userAddressList.length) {
+      selectAddress.value = index;
+    }
+  }
+
+  bool _isSuccessfulAddressWrite(dynamic response) {
+    if (response == null) return false;
+    if (response is! Map) return true;
+    final status = int.tryParse(
+      (response['status'] ?? response['statusCode'] ?? '').toString(),
+    );
+    final message = response['message']?.toString().toLowerCase();
+    final error = response['error'];
+    return response['success'] != false &&
+        error == null &&
+        message != 'error' &&
+        message != 'failed' &&
+        (status == null || (status >= 200 && status < 400));
   }
 }
