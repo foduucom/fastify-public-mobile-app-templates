@@ -197,11 +197,11 @@ class OrderdetailController extends GetxController with BaseController {
   Future<void> postReview(
       {required String summary, required int rating}) async {
     var form = {
-      'product': id,
+      'product_id': id,
       'rating': rating,
-      'summary': summary,
+      'comment': summary,
     };
-    var response = await BasicProvider("public/reviews/product")
+    var response = await BasicProvider("customer/reviews")
         .postRequest(form)
         .catchError(handleError);
     if (response == null) return;

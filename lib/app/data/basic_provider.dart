@@ -46,6 +46,7 @@ class BasicProvider {
     final queryParams,
     bool useCache = true,
     bool retry = true,
+    bool includeAuth = true,
   }) async {
     servedFromCache = false;
     var uri = Uri.parse(fetchUrl());
@@ -64,12 +65,17 @@ class BasicProvider {
     }
 
     final cacheable = useCache && ApiCache.isCacheable(custom_url);
-    final cacheKey = ApiCache.keyFor(uri, AuthDetails.getToken());
+    final cacheToken = includeAuth ? AuthDetails.getToken() : null;
+    final cacheKey = ApiCache.keyFor(uri, cacheToken);
     final cached = cacheable ? ApiCache.read(cacheKey) : null;
 
     try {
-      final response =
-          await _fetchWithRetry(uri, hasCache: cached != null, retry: retry);
+      final response = await _fetchWithRetry(
+        uri,
+        hasCache: cached != null,
+        retry: retry,
+        includeAuth: includeAuth,
+      );
       final result = _processResponse(response, fetchUrl());
       if (cacheable &&
           (response.statusCode == 200 || response.statusCode == 201)) {
@@ -104,20 +110,31 @@ class BasicProvider {
   }
 
   Future<http.Response> _fetchWithRetry(Uri uri,
-      {required bool hasCache, required bool retry}) {
+      {required bool hasCache,
+      required bool retry,
+      required bool includeAuth}) {
     // Several widgets asking for the same URL while the server is restarting
     // share one retry loop instead of hammering it.
-    final key = '$uri|${AuthDetails.getToken()}|$retry';
+    final token = includeAuth ? AuthDetails.getToken() : null;
+    final authScope = includeAuth ? (token ?? 'no-token') : 'public';
+    final key = '$uri|$authScope|$retry';
     final existing = _inFlightGets[key];
     if (existing != null) return existing;
-    final future = _doFetch(uri, hasCache: hasCache, retry: retry);
+    final future = _doFetch(
+      uri,
+      hasCache: hasCache,
+      retry: retry,
+      includeAuth: includeAuth,
+    );
     _inFlightGets[key] = future;
     future.whenComplete(() => _inFlightGets.remove(key)).ignore();
     return future;
   }
 
   Future<http.Response> _doFetch(Uri uri,
-      {required bool hasCache, required bool retry}) async {
+      {required bool hasCache,
+      required bool retry,
+      required bool includeAuth}) async {
     // With a cached copy to show we only wait briefly; without one we keep
     // trying long enough to ride out a ~30s deploy.
     final budget =
@@ -133,8 +150,9 @@ class BasicProvider {
       error = null;
       response = null;
       try {
-        response =
-            await http.get(uri, headers: headerType()).timeout(attemptTimeout);
+        response = await http
+            .get(uri, headers: headerType(includeAuth: includeAuth))
+            .timeout(attemptTimeout);
         if (!_transientStatuses.contains(response.statusCode)) {
           // Any real answer means the backend is up.
           ApiHealthService.maybe?.reportSuccess();
@@ -315,7 +333,7 @@ class BasicProvider {
         : ResilienceStrings.writeFailed;
   }
 
-  Map<String, String> headerType() {
+  Map<String, String> headerType({bool includeAuth = true}) {
     try {
       Map<String, String> userHeader;
 
@@ -325,7 +343,7 @@ class BasicProvider {
         "Content-Type": "application/json",
       };
 
-      if (AuthDetails.getToken() != null) {
+      if (includeAuth && AuthDetails.getToken() != null) {
         userHeader['Authorization'] = 'Bearer ${AuthDetails.getToken()}';
       }
 

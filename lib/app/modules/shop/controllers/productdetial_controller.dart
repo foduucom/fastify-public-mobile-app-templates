@@ -136,27 +136,35 @@ class ProductdetialController extends GetxController
 
   void postReview({required String summary, required int rating}) async {
     var form = {
-      'product': productId,
+      'product_id': productId,
       'rating': rating,
-      'summary': summary,
+      'comment': summary,
     };
-    var response = await BasicProvider("public/reviews/product")
+    var response = await BasicProvider("customer/reviews")
         .postRequest(form)
         .catchError(handleError);
     if (response == null) return;
-    productReview.clear();
-
-    productReview.addAll(response);
+    await getProductReview(productId.toString());
   }
 
-  void getProductReview(String productId) async {
-    var response = await BasicProvider("public/reviews/product-wise/$productId")
-        .getRequest()
-        .catchError(handleError);
-    if (response == null) return;
-    // productReview.addAll(response['data']);
-    productReview.clear();
-    productReview.addAll(response['data']);
+  Future<void> getProductReview(String productId) async {
+    try {
+      final response = await BasicProvider(
+        "customer/reviews/product/${Uri.encodeComponent(productId)}",
+      ).getRequest(
+        queryParams: {'page': 1, 'limit': 10},
+        includeAuth: false,
+      );
+      final reviews = response is Map
+          ? (response['reviews'] ?? response['data'] ?? response['docs'])
+          : response;
+      if (reviews is! List) return;
+      productReview.assignAll(reviews.whereType<Map>());
+    } catch (error) {
+      // This is a public read. A read failure should not expire the user's
+      // customer session through the shared authorization error handler.
+      debugPrint('Product reviews unavailable: $error');
+    }
   }
 
   Future<void> getProductDetials({required String id}) async {

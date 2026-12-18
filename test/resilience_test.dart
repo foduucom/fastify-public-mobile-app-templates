@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
 import 'package:foduu_ecommerce/constants/app_exceptions.dart';
 import 'package:foduu_ecommerce/services/api_cache.dart';
@@ -66,6 +67,26 @@ void main() {
           throwsA(isA<BadRequestException>()));
     });
     expect(calls, 1);
+  });
+
+  test('public GET sends access key without customer bearer auth', () async {
+    await AuthDetails.box.write('token', 'test-customer-session');
+    try {
+      await http.runWithClient(() async {
+        final result = await BasicProvider('customer/reviews/product/test')
+            .getRequest(includeAuth: false, retry: false, useCache: false);
+        expect(result, {'ok': true});
+      }, () {
+        return MockClient((request) async {
+          expect(request.headers['authorization'], isNull);
+          expect(request.headers['access-key'], isNotEmpty);
+          expect(request.headers['accept'], 'application/json');
+          return http.Response('{"data":{"ok":true}}', 200);
+        });
+      });
+    } finally {
+      await AuthDetails.box.remove('token');
+    }
   });
 
   test('serves cached copy when backend returns 502', () async {

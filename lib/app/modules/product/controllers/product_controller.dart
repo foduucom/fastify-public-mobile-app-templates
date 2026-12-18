@@ -40,6 +40,17 @@ class ProductController extends GetxController
 
   var getYourSize = "S".obs;
   var productReview = [].obs;
+  var productReviewCount = 0.obs;
+  final RxMap<int, int> productRatingBreakdown = <int, int>{}.obs;
+  final RxnInt selectedStarFilter = RxnInt();
+  var isReviewLoading = false.obs;
+  var isLoadingMoreProductReviews = false.obs;
+  var hasMoreProductReviews = false.obs;
+  var showAllProductReviews = false.obs;
+  var reviewLoadError = ''.obs;
+  int _reviewRequestGeneration = 0;
+  int _productReviewsPage = 1;
+  static const int _productReviewsPageSize = 10;
   var isReviewSubmitting = false.obs;
   var categoriesId = [];
   List<String> cateogries = [];
@@ -64,24 +75,44 @@ class ProductController extends GetxController
     return variant is Map ? Map<String, dynamic>.from(variant) : null;
   }
 
+  /// Simple products can be purchased without a selected variant. Variable
+  /// products and products that expose variant records require a valid choice.
+  bool get requiresVariantSelection {
+    final type =
+        (productDetials['type'] ?? 'simple').toString().trim().toLowerCase();
+    final variants = productDetials['variants'];
+    return type == 'variable' ||
+        type == 'variant' ||
+        (variants is List && variants.isNotEmpty);
+  }
+
   int? get selectedVariantStockLimit {
-    final quantity = selectedVariantData?['quantity'];
+    final quantity = selectedVariantData?['quantity'] ??
+        (requiresVariantSelection ? null : productDetials['quantity']);
     if (quantity is num) return quantity.toInt();
-    return int.tryParse(quantity?.toString() ?? '');
+    return num.tryParse(quantity?.toString() ?? '')?.toInt();
   }
 
   bool get selectedVariantInStock {
+    if (productDetials.isEmpty) return false;
     final variant = selectedVariantData;
-    if (variant == null) return false;
-    final quantity = selectedVariantStockLimit;
-    if (quantity != null) return quantity > 0;
+    if (variant == null && requiresVariantSelection) return false;
+    final Map<dynamic, dynamic> stockSource =
+        variant ?? Map<dynamic, dynamic>.from(productDetials);
+    final quantity = stockSource['quantity'];
+    if (quantity != null) {
+      final parsedQuantity = quantity is num
+          ? quantity.toDouble()
+          : double.tryParse(quantity.toString());
+      if (parsedQuantity != null) return parsedQuantity > 0;
+    }
 
     final status =
-        (variant['stock_status'] ?? productDetials['stock_status'] ?? '')
+        (stockSource['stock_status'] ?? productDetials['stock_status'] ?? '')
             .toString()
             .trim()
             .toLowerCase();
-    final inStockFlag = variant['in_stock'] ?? productDetials['in_stock'];
+    final inStockFlag = stockSource['in_stock'] ?? productDetials['in_stock'];
     return inStockFlag != false &&
         inStockFlag?.toString().toLowerCase() != 'false' &&
         status != 'out_of_stock' &&
@@ -95,7 +126,9 @@ class ProductController extends GetxController
   }
 
   bool get canAddSelectedVariant =>
-      selectedVariantData != null && selectedVariantInStock && !isLoading.value;
+      (!requiresVariantSelection || selectedVariantData != null) &&
+      selectedVariantInStock &&
+      !isLoading.value;
 
   bool get isSelectedVariantAddedToCart {
     final productId =
@@ -103,7 +136,10 @@ class ProductController extends GetxController
     final selectedVariantId =
         (selectedVariantData?['_id'] ?? selectedVariantData?['id'] ?? '')
             .toString();
-    if (productId.isEmpty || selectedVariantId.isEmpty) return false;
+    if (productId.isEmpty ||
+        (requiresVariantSelection && selectedVariantId.isEmpty)) {
+      return false;
+    }
 
     return CartService.to.cartItems.any((item) {
       final product = item['product_id'] ?? item['product'];
@@ -157,7 +193,17 @@ class ProductController extends GetxController
       print('product details init error $e');
     }
 
-    await getProductDetials(id: productId);
+    final reviewProductId = productId?.toString().trim() ?? '';
+    if (reviewProductId.isNotEmpty) isReviewLoading.value = true;
+    try {
+      await getProductDetials(id: productId);
+    } finally {
+      if (reviewProductId.isNotEmpty) {
+        unawaited(getProductReviews(reviewProductId));
+      } else {
+        isReviewLoading.value = false;
+      }
+    }
 
     if (productDetials.containsKey('categories') &&
         productDetials['categories'] != null) {
@@ -426,13 +472,13 @@ class ProductController extends GetxController
     if (isReviewSubmitting.value) return false;
 
     var form = {
-      'product': productId,
+      'product_id': productId,
       'rating': rating,
-      'summary': trimmedSummary,
+      'comment': trimmedSummary,
     };
     isReviewSubmitting.value = true;
     try {
-      final response = await BasicProvider("public/reviews/product")
+      final response = await BasicProvider("customer/reviews")
           .postRequest(form)
           .catchError(handleError);
       if (response == null) return false;
@@ -442,7 +488,9 @@ class ProductController extends GetxController
           return false;
         }
       }
+      selectedStarFilter.value = null;
       await getProductDetials(id: productId.toString());
+      await getProductReviews(productId.toString());
       return true;
     } catch (error) {
       debugPrint('Product review submission failed: $error');
@@ -464,14 +512,22 @@ class ProductController extends GetxController
     isLoading.value = false;
 
     productDetials.value = response;
-    final embeddedReviews = response is Map
-        ? (response['reviews'] is List
-            ? response['reviews'] as List
-            : (response['data'] is Map && response['data']['reviews'] is List
-                ? response['data']['reviews'] as List
-                : null))
-        : null;
-    if (embeddedReviews != null) productReview.assignAll(embeddedReviews);
+    if (response is Map) {
+      final productResponse = Map<String, dynamic>.from(response);
+      final embeddedReviews = _parseProductReviews(productResponse);
+      final summaryCount = _reviewCountFromMap(productResponse);
+      if (embeddedReviews != null) {
+        productReview.assignAll(embeddedReviews.items);
+        productReviewCount.value =
+            embeddedReviews.totalCount ?? embeddedReviews.items.length;
+        _syncProductRatingBreakdown(embeddedReviews.breakdown);
+      } else if (summaryCount != null) {
+        productReviewCount.value = summaryCount;
+        if (summaryCount == 0) {
+          _syncProductRatingBreakdown(null);
+        }
+      }
+    }
     if (Get.isRegistered<RecentlyViewedService>()) {
       unawaited(RecentlyViewedService.to
           .record(Map<String, dynamic>.from(productDetials)));
@@ -561,6 +617,184 @@ class ProductController extends GetxController
     initializeSelectors();
   }
 
+  /// Loads the public product review list. Review reads are public; only
+  /// submitting a review requires a customer session.
+  Future<void> getProductReviews(String id) async {
+    final normalizedId = id.trim();
+    if (normalizedId.isEmpty) {
+      _reviewRequestGeneration++;
+      isReviewLoading.value = false;
+      reviewLoadError.value = 'Reviews could not be loaded.';
+      return;
+    }
+
+    final requestGeneration = ++_reviewRequestGeneration;
+    _productReviewsPage = 1;
+    isReviewLoading.value = true;
+    isLoadingMoreProductReviews.value = false;
+    hasMoreProductReviews.value = false;
+    reviewLoadError.value = '';
+    try {
+      final response = await BasicProvider(
+        'customer/reviews/product/${Uri.encodeComponent(normalizedId)}',
+      ).getRequest(
+        queryParams: {
+          'page': _productReviewsPage,
+          'limit': _productReviewsPageSize,
+        },
+        includeAuth: false,
+      );
+      if (requestGeneration != _reviewRequestGeneration) return;
+      final parsed = _parseProductReviews(response);
+      if (parsed == null) {
+        throw const FormatException('Unexpected product reviews response');
+      }
+
+      productReview.assignAll(parsed.items);
+      final parsedCount = parsed.totalCount ?? parsed.items.length;
+      final summaryCount = _reviewCountFromMap(
+        Map<dynamic, dynamic>.from(productDetials),
+      );
+      productReviewCount.value = parsed.hasExplicitTotal
+          ? parsedCount
+          : (summaryCount != null && summaryCount > parsedCount
+              ? summaryCount
+              : parsedCount);
+      hasMoreProductReviews.value =
+          productReview.length < productReviewCount.value;
+      productDetials['rating_count'] = productReviewCount.value;
+      productDetials['average_rating'] = productReviewCount.value == 0
+          ? null
+          : parsed.averageRating ?? productDetials['average_rating'];
+      _syncProductRatingBreakdown(parsed.breakdown);
+    } catch (error) {
+      // A failed public read must not expire a customer's session or appear as
+      // a successful empty result. Keep embedded/cached review content visible.
+      if (requestGeneration == _reviewRequestGeneration) {
+        debugPrint('Product reviews unavailable: $error');
+        reviewLoadError.value = 'Reviews could not be loaded.';
+      }
+    } finally {
+      if (requestGeneration == _reviewRequestGeneration) {
+        isReviewLoading.value = false;
+      }
+    }
+  }
+
+  Future<void> loadMoreProductReviews() async {
+    if (isReviewLoading.value ||
+        isLoadingMoreProductReviews.value ||
+        !hasMoreProductReviews.value) {
+      return;
+    }
+
+    final normalizedId = productId?.toString().trim() ?? '';
+    if (normalizedId.isEmpty) return;
+
+    final requestGeneration = _reviewRequestGeneration;
+    final nextPage = _productReviewsPage + 1;
+    isLoadingMoreProductReviews.value = true;
+    reviewLoadError.value = '';
+    try {
+      final response = await BasicProvider(
+        'customer/reviews/product/${Uri.encodeComponent(normalizedId)}',
+      ).getRequest(
+        queryParams: {'page': nextPage, 'limit': _productReviewsPageSize},
+        includeAuth: false,
+      );
+      if (requestGeneration != _reviewRequestGeneration) return;
+
+      final parsed = _parseProductReviews(response);
+      if (parsed == null) {
+        throw const FormatException('Unexpected product reviews response');
+      }
+      if (parsed.items.isEmpty) {
+        hasMoreProductReviews.value = false;
+        return;
+      }
+
+      productReview.addAll(parsed.items);
+      _productReviewsPage = nextPage;
+
+      final parsedCount = parsed.totalCount ?? 0;
+      final summaryCount = _reviewCountFromMap(
+        Map<dynamic, dynamic>.from(productDetials),
+      );
+      final knownCount = [
+        productReviewCount.value,
+        parsedCount,
+        summaryCount ?? 0,
+        productReview.length,
+      ].reduce((current, value) => value > current ? value : current);
+      productReviewCount.value = knownCount;
+      hasMoreProductReviews.value = productReview.length < knownCount;
+      _syncProductRatingBreakdown(
+        parsed.breakdown ??
+            (productRatingBreakdown.isNotEmpty
+                ? Map<int, int>.from(productRatingBreakdown)
+                : null),
+      );
+    } catch (error) {
+      if (requestGeneration == _reviewRequestGeneration) {
+        debugPrint('More product reviews unavailable: $error');
+        reviewLoadError.value = 'More reviews could not be loaded.';
+      }
+    } finally {
+      if (requestGeneration == _reviewRequestGeneration) {
+        isLoadingMoreProductReviews.value = false;
+      }
+    }
+  }
+
+  Future<void> retryProductReviews() {
+    return getProductReviews(productId?.toString() ?? '');
+  }
+
+  void toggleStarFilter(int star) {
+    if (star < 1 || star > 5) return;
+    selectedStarFilter.value = selectedStarFilter.value == star ? null : star;
+  }
+
+  void clearStarFilter() {
+    selectedStarFilter.value = null;
+  }
+
+  String? get currentReviewerName => _extractUserString(
+        AuthDetails.getUserDetails(),
+        const ['name', 'full_name', 'username'],
+      );
+
+  String? get currentReviewerEmail => _extractUserString(
+        AuthDetails.getUserDetails(),
+        const ['email'],
+      );
+
+  void _syncProductRatingBreakdown(Map<int, int>? parsedBreakdown) {
+    if (productReviewCount.value <= 0) {
+      productRatingBreakdown.clear();
+      selectedStarFilter.value = null;
+      return;
+    }
+    if (parsedBreakdown != null && parsedBreakdown.isNotEmpty) {
+      productRatingBreakdown.assignAll(parsedBreakdown);
+      return;
+    }
+    if (productReview.isNotEmpty &&
+        productReview.length >= productReviewCount.value) {
+      final counts = <int, int>{1: 0, 2: 0, 3: 0, 4: 0, 5: 0};
+      for (final raw in productReview) {
+        if (raw is! Map) continue;
+        final rating = num.tryParse((raw['rating'] ?? '').toString())?.round();
+        if (rating != null && rating >= 1 && rating <= 5) {
+          counts[rating] = (counts[rating] ?? 0) + 1;
+        }
+      }
+      productRatingBreakdown.assignAll(counts);
+      return;
+    }
+    productRatingBreakdown.clear();
+  }
+
   void getVariantDetails() {
     if (productDetials['type'] == 'variable' ||
         productDetials['type'] == 'variant') {
@@ -628,7 +862,7 @@ class ProductController extends GetxController
 
   Future<bool?> addToCart() async {
     final variant = selectedVariantData;
-    if (variant == null) {
+    if (variant == null && requiresVariantSelection) {
       HelperFunctions().showSnackBarError(
         'This product option is not available. Please choose another option.',
       );
@@ -639,10 +873,11 @@ class ProductController extends GetxController
             .toString()
             .trim();
     final variantIdValue =
-        (variant['_id'] ?? variant['id'] ?? '').toString().trim();
-    if (productIdValue.isEmpty || variantIdValue.isEmpty) {
+        (variant?['_id'] ?? variant?['id'] ?? '').toString().trim();
+    if (productIdValue.isEmpty ||
+        (requiresVariantSelection && variantIdValue.isEmpty)) {
       HelperFunctions().showSnackBarError(
-        'This product option is missing its identifier. Please refresh the product and try again.',
+        'Product details are incomplete. Please refresh the product and try again.',
       );
       return null;
     }
@@ -749,4 +984,173 @@ class ProductController extends GetxController
       sharePositionOrigin: origin,
     );
   }
+}
+
+class _ParsedProductReviews {
+  const _ParsedProductReviews({
+    required this.items,
+    this.totalCount,
+    this.hasExplicitTotal = false,
+    this.averageRating,
+    this.breakdown,
+  });
+
+  final List<dynamic> items;
+  final int? totalCount;
+  final bool hasExplicitTotal;
+  final double? averageRating;
+  final Map<int, int>? breakdown;
+}
+
+_ParsedProductReviews? _parseProductReviews(dynamic response) {
+  if (response is List) {
+    final items = response.whereType<Map>().toList();
+    return _ParsedProductReviews(
+      items: items,
+      totalCount: items.length,
+      hasExplicitTotal: false,
+    );
+  }
+  if (response is! Map) return null;
+
+  final map = Map<dynamic, dynamic>.from(response);
+  final status = map['status']?.toString().toLowerCase();
+  if (map['success'] == false ||
+      map['error'] != null ||
+      status == 'error' ||
+      status == 'failed' ||
+      status == 'fail') {
+    return null;
+  }
+
+  final totalFromParent = _reviewCountFromMap(map);
+  final averageFromParent = _reviewAverageFromMap(map);
+  final breakdownFromParent = _reviewBreakdownFromMap(map);
+  for (final key in const [
+    'reviews',
+    'docs',
+    'items',
+    'results',
+    'data',
+    'result',
+  ]) {
+    if (!map.containsKey(key)) continue;
+    final parsed = _parseProductReviews(map[key]);
+    if (parsed == null) continue;
+
+    final nestedTotal = parsed.totalCount;
+    final total = totalFromParent ?? nestedTotal;
+    final hasExplicitTotal = totalFromParent != null || parsed.hasExplicitTotal;
+    return _ParsedProductReviews(
+      items: parsed.items,
+      totalCount: total != null && total > parsed.items.length
+          ? total
+          : parsed.items.length,
+      hasExplicitTotal: hasExplicitTotal,
+      averageRating: averageFromParent ?? parsed.averageRating,
+      breakdown: breakdownFromParent ?? parsed.breakdown,
+    );
+  }
+  return null;
+}
+
+int? _reviewCountFromMap(Map<dynamic, dynamic> map) {
+  const countKeys = [
+    'total_reviews',
+    'totalReviews',
+    'review_count',
+    'reviews_count',
+    'rating_count',
+    'total_count',
+    'totalCount',
+    'total_docs',
+    'totalDocs',
+    'total',
+    'count',
+  ];
+  for (final key in countKeys) {
+    final value = map[key];
+    if (value is num) return value.toInt();
+    final parsed = int.tryParse(value?.toString() ?? '');
+    if (parsed != null) return parsed;
+  }
+
+  for (final key in const ['summary', 'pagination', 'meta', 'rating']) {
+    final nested = map[key];
+    if (nested is Map) {
+      final count = _reviewCountFromMap(Map<dynamic, dynamic>.from(nested));
+      if (count != null) return count;
+    }
+  }
+  return null;
+}
+
+double? _reviewAverageFromMap(Map<dynamic, dynamic> map) {
+  for (final key in const [
+    'average_rating',
+    'averageRating',
+    'avg_rating',
+    'rating_average',
+  ]) {
+    final value = map[key];
+    if (value is num) return value.toDouble();
+    final parsed = double.tryParse(value?.toString() ?? '');
+    if (parsed != null) return parsed;
+  }
+
+  for (final key in const ['summary', 'rating']) {
+    final nested = map[key];
+    if (nested is Map) {
+      final average = _reviewAverageFromMap(Map<dynamic, dynamic>.from(nested));
+      if (average != null) return average;
+    }
+  }
+  return null;
+}
+
+Map<int, int>? _reviewBreakdownFromMap(Map<dynamic, dynamic> map) {
+  final rawBreakdown = map['breakdown'];
+  if (rawBreakdown is Map) {
+    final normalized = <int, int>{};
+    var foundStarKey = false;
+    for (int star = 1; star <= 5; star++) {
+      final hasKey = rawBreakdown.containsKey(star.toString()) ||
+          rawBreakdown.containsKey(star);
+      if (hasKey) foundStarKey = true;
+      final value = rawBreakdown[star.toString()] ?? rawBreakdown[star];
+      final count = value is num
+          ? value.toInt()
+          : int.tryParse(value?.toString() ?? '') ?? 0;
+      normalized[star] = count < 0 ? 0 : count;
+    }
+    if (foundStarKey) return normalized;
+  }
+
+  for (final key in const ['summary', 'rating', 'data', 'result']) {
+    final nested = map[key];
+    if (nested is Map) {
+      final breakdown =
+          _reviewBreakdownFromMap(Map<dynamic, dynamic>.from(nested));
+      if (breakdown != null) return breakdown;
+    }
+  }
+  return null;
+}
+
+String? _extractUserString(dynamic source, List<String> keys) {
+  if (source is! Map) return null;
+  for (final key in keys) {
+    final value = source[key]?.toString().trim();
+    if (value != null && value.isNotEmpty && value.toLowerCase() != 'null') {
+      return value;
+    }
+  }
+  for (final nestedKey in const ['user', 'customer', 'userData', 'data']) {
+    final nested = source[nestedKey];
+    if (nested is Map) {
+      final found = _extractUserString(nested, keys);
+      if (found != null) return found;
+    }
+  }
+  return null;
 }
