@@ -1,7 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'app_image_placeholder.dart';
 
-/// Cached network image wrapper with WebP-friendly headers and theme-aware fallbacks.
+/// Cached network image with a stable, theme-aware loading and error surface.
 class AppNetworkImage extends StatelessWidget {
   final String url;
   final double? width;
@@ -31,7 +32,9 @@ class AppNetworkImage extends StatelessWidget {
       width: width,
       height: height,
       fit: fit,
-      placeholder: (_, __) => placeholder ?? _buildLoading(),
+      fadeInDuration: const Duration(milliseconds: 180),
+      fadeOutDuration: const Duration(milliseconds: 100),
+      placeholder: (_, __) => placeholder ?? _buildLoading(context),
       errorWidget: (_, __, ___) => errorWidget ?? _buildError(),
       httpHeaders: const {'Accept': 'image/*'},
     );
@@ -42,24 +45,20 @@ class AppNetworkImage extends StatelessWidget {
     return image;
   }
 
-  Widget _buildLoading() => Container(
-        color: const Color(0xFF1A1A1A),
-        child: const Center(
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: Color(0xFFD0D0D0),
-          ),
+  Widget _buildLoading(BuildContext context) => Container(
+        color: Theme.of(context)
+            .colorScheme
+            .surfaceContainerHighest
+            .withValues(alpha: 0.55),
+        alignment: Alignment.center,
+        child: const AppImagePlaceholder(
+          fit: BoxFit.contain,
+          opacity: 0.55,
         ),
       );
 
-  Widget _buildError() => Container(
-        color: const Color(0xFF1A1A1A),
-        child: const Center(
-          child: Icon(
-            Icons.image_not_supported_outlined,
-            size: 36,
-            color: Color(0xFFD0D0D0),
-          ),
-        ),
+  Widget _buildError() => const AppImagePlaceholder(
+        fit: BoxFit.contain,
+        opacity: 0.55,
       );
 }

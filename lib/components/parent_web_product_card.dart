@@ -224,8 +224,12 @@ class ParentWebProductCard extends StatelessWidget {
                                 ? CachedNetworkImage(
                                     imageUrl: imageUrl,
                                     fit: BoxFit.contain,
-                                    progressIndicatorBuilder: (_, __, ___) =>
-                                        HelperFunctions().loadingIndicator(),
+                                    fadeInDuration:
+                                        const Duration(milliseconds: 180),
+                                    fadeOutDuration:
+                                        const Duration(milliseconds: 100),
+                                    placeholder: (_, __) =>
+                                        _imageFallback(colorScheme),
                                     errorWidget: (_, __, ___) =>
                                         _imageFallback(colorScheme),
                                   )
@@ -666,8 +670,14 @@ class ParentWebProductCard extends StatelessWidget {
                     child: CachedNetworkImage(
                       imageUrl: imageUrl,
                       fit: BoxFit.cover,
-                      progressIndicatorBuilder: (_, __, ___) =>
-                          HelperFunctions().loadingIndicator(),
+                      fadeInDuration: const Duration(milliseconds: 180),
+                      fadeOutDuration: const Duration(milliseconds: 100),
+                      placeholder: (_, __) => Container(
+                        color: context.surfaceVariantColor,
+                        alignment: Alignment.center,
+                        child: Icon(Icons.image_outlined,
+                            color: context.onSurfaceVariantColor, size: 28),
+                      ),
                       errorWidget: (_, __, ___) => Container(
                         color: context.surfaceVariantColor,
                         child: Icon(Icons.image_outlined,

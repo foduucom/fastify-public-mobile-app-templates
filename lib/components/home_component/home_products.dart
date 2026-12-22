@@ -103,7 +103,8 @@ class _TrendingProductCardState extends State<TrendingProductSection>
   void _initTabs() {
     final json = widget.contentJson;
     final categoryType = (json?['category_type'] ?? '').toString();
-    final showTabs = json?['show_tabs'] ?? (categoryType == 'specific_category');
+    final showTabs =
+        json?['show_tabs'] ?? (categoryType == 'specific_category');
     final rawCats = json?['category_ids'] is List &&
             (json?['category_ids'] as List).isNotEmpty
         ? json!['category_ids']
@@ -393,7 +394,9 @@ class _TrendingProductCardState extends State<TrendingProductSection>
             categoryIds is List &&
             categoryIds.isNotEmpty) {
           queryParams['specific'] = categoryIds
-              .map((e) => e is Map ? (e['_id'] ?? e['id'] ?? '').toString() : e.toString())
+              .map((e) => e is Map
+                  ? (e['_id'] ?? e['id'] ?? '').toString()
+                  : e.toString())
               .where((id) => id.isNotEmpty)
               .toList();
         } else if (categoryId != null) {
@@ -528,24 +531,22 @@ class _TrendingProductCardState extends State<TrendingProductSection>
                                   'source': 'category',
                                   'categorySlug': parentSlug,
                                   'category': parentId,
-                                  'name': heading.isNotEmpty
-                                      ? heading
-                                      : 'Products',
+                                  'name':
+                                      heading.isNotEmpty ? heading : 'Products',
                                 });
                               } else {
                                 openShop({
                                   'filterType': categoryType,
                                   'filterValue': true,
-                                  'name': heading.isNotEmpty
-                                      ? heading
-                                      : 'Products',
+                                  'name':
+                                      heading.isNotEmpty ? heading : 'Products',
                                   'source': 'dashboard',
                                 });
                               }
                             },
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                 ],
                 if (_tabsEnabled) _buildTabBar(),
                 if (_tabsEnabled) const SizedBox(height: 12),
@@ -644,38 +645,39 @@ class _TrendingProductCardState extends State<TrendingProductSection>
           itemCount: _tabs.length,
           separatorBuilder: (_, __) => const SizedBox(width: 8),
           itemBuilder: (context, i) {
-          final selected = _selectedTab.value == i;
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _onTabSelected(i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: BoxDecoration(
-                color: selected
-                    ? colorScheme.primary
-                    : colorScheme.surfaceVariant.withOpacity(0.4),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
+            final selected = _selectedTab.value == i;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _onTabSelected(i),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                alignment: Alignment.center,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
                   color: selected
                       ? colorScheme.primary
-                      : colorScheme.outline.withOpacity(0.15),
+                      : colorScheme.surfaceVariant.withOpacity(0.4),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: selected
+                        ? colorScheme.primary
+                        : colorScheme.outline.withOpacity(0.15),
+                  ),
+                ),
+                child: Text(
+                  _tabs[i]['name']?.toString() ?? '',
+                  style: textTheme.labelLarge?.copyWith(
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    fontSize: 12.5,
+                    color: selected
+                        ? colorScheme.onPrimary
+                        : colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
-              child: Text(
-                _tabs[i]['name']?.toString() ?? '',
-                style: textTheme.labelLarge?.copyWith(
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  fontSize: 12.5,
-                  color: selected
-                      ? colorScheme.onPrimary
-                      : colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          );
-        },
+            );
+          },
         ),
       ),
     );
@@ -749,8 +751,10 @@ class _TrendingProductCardState extends State<TrendingProductSection>
                       ? CachedNetworkImage(
                           imageUrl: ProductHelper.getProductImage(product),
                           fit: BoxFit.cover,
-                          progressIndicatorBuilder: (_, __, ___) =>
-                              HelperFunctions().loadingIndicator(),
+                          fadeInDuration: const Duration(milliseconds: 180),
+                          fadeOutDuration: const Duration(milliseconds: 100),
+                          placeholder: (_, __) =>
+                              const AppImagePlaceholder(radius: 10),
                           errorWidget: (_, __, ___) =>
                               const AppImagePlaceholder(radius: 10),
                         )
@@ -1128,10 +1132,14 @@ class _TrendingProductCardState extends State<TrendingProductSection>
                               ? CachedNetworkImage(
                                   imageUrl: image,
                                   fit: BoxFit.cover,
+                                  fadeInDuration:
+                                      const Duration(milliseconds: 180),
+                                  fadeOutDuration:
+                                      const Duration(milliseconds: 100),
+                                  placeholder: (_, __) =>
+                                      const AppImagePlaceholder(radius: 10),
                                   errorWidget: (_, __, ___) =>
                                       const AppImagePlaceholder(radius: 10),
-                                  progressIndicatorBuilder: (_, __, ___) =>
-                                      HelperFunctions().loadingIndicator(),
                                 )
                               : const AppImagePlaceholder(radius: 10),
                           const DecoratedBox(
@@ -1385,9 +1393,10 @@ class _TrendingProductCardState extends State<TrendingProductSection>
   /// Build a single grid item — uses the card style from `layout`
   Widget _buildGridItem(Map<String, dynamic> product,
       Map<String, dynamic> priceInfo, String style) {
-    final activeCategoryLabel = (_tabsEnabled && _tabs.length > _selectedTab.value)
-        ? _tabs[_selectedTab.value]['name']?.toString()
-        : null;
+    final activeCategoryLabel =
+        (_tabsEnabled && _tabs.length > _selectedTab.value)
+            ? _tabs[_selectedTab.value]['name']?.toString()
+            : null;
     if (style == 'parent_web' || style == 'standard' || style == 'horizontal') {
       return ParentWebProductCard(
         product: product,
@@ -1486,19 +1495,19 @@ class _TrendingProductCardState extends State<TrendingProductSection>
             scrollDirection: Axis.horizontal,
             itemCount: itemCount,
             itemBuilder: (context, index) {
-            if (index >= displayedProducts.length) {
-              return _buildLoadingIndicator();
-            }
-            final product = displayedProducts[index] as Map<String, dynamic>;
-            final priceInfo = ProductHelper.calculatePriceInfo(product);
-            if (!priceInfo['hasValidVariants']) {
-              return const SizedBox.shrink();
-            }
-            return SizedBox(
-              width: cardWidth,
-              child: ParentWebProductCard(product: product, isList: false),
-            );
-          },
+              if (index >= displayedProducts.length) {
+                return _buildLoadingIndicator();
+              }
+              final product = displayedProducts[index] as Map<String, dynamic>;
+              final priceInfo = ProductHelper.calculatePriceInfo(product);
+              if (!priceInfo['hasValidVariants']) {
+                return const SizedBox.shrink();
+              }
+              return SizedBox(
+                width: cardWidth,
+                child: ParentWebProductCard(product: product, isList: false),
+              );
+            },
           ),
         ),
       ),
@@ -1547,19 +1556,19 @@ class _TrendingProductCardState extends State<TrendingProductSection>
             scrollDirection: Axis.horizontal,
             itemCount: itemCount,
             itemBuilder: (context, index) {
-            if (index >= displayedProducts.length) {
-              return _buildLoadingIndicator();
-            }
-            final product = displayedProducts[index] as Map<String, dynamic>;
-            final priceInfo = ProductHelper.calculatePriceInfo(product);
-            if (!priceInfo['hasValidVariants']) {
-              return const SizedBox.shrink();
-            }
-            return SizedBox(
-              width: cardWidth,
-              child: _buildSiteProductCard(product, priceInfo, imageHeight),
-            );
-          },
+              if (index >= displayedProducts.length) {
+                return _buildLoadingIndicator();
+              }
+              final product = displayedProducts[index] as Map<String, dynamic>;
+              final priceInfo = ProductHelper.calculatePriceInfo(product);
+              if (!priceInfo['hasValidVariants']) {
+                return const SizedBox.shrink();
+              }
+              return SizedBox(
+                width: cardWidth,
+                child: _buildSiteProductCard(product, priceInfo, imageHeight),
+              );
+            },
           ),
         ),
       ),
@@ -1614,20 +1623,20 @@ class _TrendingProductCardState extends State<TrendingProductSection>
               scrollDirection: Axis.horizontal,
               itemCount: itemCount,
               itemBuilder: (context, index) {
-              if (index >= displayedProducts.length) {
-                return _buildLoadingIndicator();
-              }
-              final product =
-                  displayedProducts[index] as Map<String, dynamic>;
-              final priceInfo = ProductHelper.calculatePriceInfo(product);
-              if (!priceInfo['hasValidVariants']) {
-                return const SizedBox.shrink();
-              }
-              return SizedBox(
-                width: 300,
-                child: _buildHorizontalItem(product, priceInfo),
-              );
-            },
+                if (index >= displayedProducts.length) {
+                  return _buildLoadingIndicator();
+                }
+                final product =
+                    displayedProducts[index] as Map<String, dynamic>;
+                final priceInfo = ProductHelper.calculatePriceInfo(product);
+                if (!priceInfo['hasValidVariants']) {
+                  return const SizedBox.shrink();
+                }
+                return SizedBox(
+                  width: 300,
+                  child: _buildHorizontalItem(product, priceInfo),
+                );
+              },
             ),
           ),
         ),
@@ -1675,8 +1684,13 @@ class _TrendingProductCardState extends State<TrendingProductSection>
                           width: 120,
                           height: 120,
                           fit: BoxFit.cover,
-                          progressIndicatorBuilder: (_, __, ___) =>
-                              HelperFunctions().loadingIndicator(),
+                          fadeInDuration: const Duration(milliseconds: 180),
+                          fadeOutDuration: const Duration(milliseconds: 100),
+                          placeholder: (_, __) => const AppImagePlaceholder(
+                            radius: 0,
+                            width: 120,
+                            height: 120,
+                          ),
                           errorWidget: (_, __, ___) =>
                               const AppImagePlaceholder(radius: 0),
                         )
@@ -1826,8 +1840,7 @@ class _TrendingProductCardState extends State<TrendingProductSection>
               if (index >= displayedProducts.length) {
                 return _buildLoadingIndicator();
               }
-              final product =
-                  displayedProducts[index] as Map<String, dynamic>;
+              final product = displayedProducts[index] as Map<String, dynamic>;
               final priceInfo = ProductHelper.calculatePriceInfo(product);
               if (!priceInfo['hasValidVariants'])
                 return const SizedBox.shrink();
@@ -1876,8 +1889,10 @@ class _TrendingProductCardState extends State<TrendingProductSection>
                   ? CachedNetworkImage(
                       imageUrl: imageUrl,
                       fit: BoxFit.cover,
-                      progressIndicatorBuilder: (_, __, ___) =>
-                          HelperFunctions().loadingIndicator(),
+                      fadeInDuration: const Duration(milliseconds: 180),
+                      fadeOutDuration: const Duration(milliseconds: 100),
+                      placeholder: (_, __) =>
+                          const AppImagePlaceholder(radius: 14),
                       errorWidget: (_, __, ___) =>
                           const AppImagePlaceholder(radius: 14),
                     )

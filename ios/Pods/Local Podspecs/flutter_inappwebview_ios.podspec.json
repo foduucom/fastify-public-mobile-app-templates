@@ -13,27 +13,26 @@
   "source": {
     "path": "."
   },
-  "source_files": "Classes/**/*",
-  "resources": "Storyboards/**/*.storyboard",
-  "public_header_files": "Classes/**/*.h",
+  "source_files": "flutter_inappwebview_ios/Sources/flutter_inappwebview_ios/**/*.swift",
+  "resources": "flutter_inappwebview_ios/Sources/flutter_inappwebview_ios/Resources/**/*.storyboard",
   "dependencies": {
     "Flutter": [],
-    "OrderedSet": [
-      "~>6.0.3"
+    "swift-collections": [
+      "~>1.1.1"
     ]
   },
   "resource_bundles": {
     "flutter_inappwebview_ios_privacy": [
-      "Resources/PrivacyInfo.xcprivacy"
+      "flutter_inappwebview_ios/Sources/flutter_inappwebview_ios/Resources/PrivacyInfo.xcprivacy"
     ]
   },
   "pod_target_xcconfig": {
-    "DEFINES_MODULE": "YES",
-    "VALID_ARCHS[sdk=iphonesimulator*]": "x86_64"
+    "DEFINES_MODULE": "YES"
   },
   "libraries": "swiftCoreGraphics",
   "xcconfig": {
-    "LIBRARY_SEARCH_PATHS": "$(SDKROOT)/usr/lib/swift"
+    "LIBRARY_SEARCH_PATHS": "$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)/ $(SDKROOT)/usr/lib/swift",
+    "LD_RUNPATH_SEARCH_PATHS": "/usr/lib/swift"
   },
   "swift_versions": "5.0",
   "platforms": {

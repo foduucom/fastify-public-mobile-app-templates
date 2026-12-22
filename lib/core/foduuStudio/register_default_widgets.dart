@@ -28,6 +28,7 @@ import '/components/home_component/home_trust_badges.dart';
 import '/components/home_component/home_banner.dart';
 import '/components/home_component/home_blogs.dart';
 import '/components/home_component/home_category.dart';
+import '/components/home_component/home_brands.dart';
 import '/components/home_component/home_common_widgets.dart';
 import '/components/home_component/home_price_filter.dart';
 import '/constants/constants.dart';
@@ -552,6 +553,11 @@ void registerDefaultWidgets() {
   // ─── Categories ─────────────────────────────────────────────
   r.register('categories', (json) {
     return CategoryHome(categoryData: json ?? {});
+  });
+
+  // ─── Brands ──────────────────────────────────────────────────
+  r.register('brands', (json) {
+    return BrandHome(contentJson: json ?? <String, dynamic>{});
   });
 
   // ─── Blog Section ───────────────────────────────────────────

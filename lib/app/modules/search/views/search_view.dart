@@ -13,6 +13,7 @@ import '/models/blog_model.dart';
 import '/app/routes/app_pages.dart';
 import '/constants/helper_functions.dart';
 import '/services/recently_viewed_service.dart';
+import '/components/home_component/home_brands.dart';
 
 import '../controllers/search_controller.dart';
 import 'filter_view.dart';
@@ -23,6 +24,50 @@ class SearchView extends GetView<SearchsController> {
 
   ColorScheme get colorScheme => Theme.of(Get.context!).colorScheme;
   TextTheme get textTheme => Theme.of(Get.context!).textTheme;
+
+  Widget _searchNetworkImage(
+    BuildContext context,
+    String url, {
+    BoxFit fit = BoxFit.cover,
+    required IconData fallbackIcon,
+    double? width,
+    double? height,
+  }) {
+    Widget fallback(BuildContext context) => Container(
+          width: width,
+          height: height,
+          color: Theme.of(context)
+              .colorScheme
+              .surfaceContainerHighest
+              .withValues(alpha: 0.55),
+          alignment: Alignment.center,
+          child: Icon(
+            fallbackIcon,
+            size: 22,
+            color: Theme.of(context)
+                .colorScheme
+                .onSurfaceVariant
+                .withValues(alpha: 0.65),
+          ),
+        );
+
+    return CachedNetworkImage(
+      imageUrl: url,
+      width: width,
+      height: height,
+      fit: fit,
+      fadeInDuration: const Duration(milliseconds: 180),
+      fadeOutDuration: const Duration(milliseconds: 100),
+      placeholder: (context, _) => fallback(context),
+      errorWidget: (context, _, __) => fallback(context),
+      memCacheWidth: width == null || !width.isFinite
+          ? null
+          : (width * MediaQuery.devicePixelRatioOf(context)).round(),
+      memCacheHeight: height == null || !height.isFinite
+          ? null
+          : (height * MediaQuery.devicePixelRatioOf(context)).round(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,14 +86,44 @@ class SearchView extends GetView<SearchsController> {
               // ── 2. Dynamic Body based on Search Mode ──
               Expanded(
                 child: Obx(() {
-                  switch (controller.searchMode.value) {
-                    case SearchMode.browse:
-                      return _buildBrowseView(context);
-                    case SearchMode.autocomplete:
-                      return _buildAutocompleteOverlay(context);
-                    case SearchMode.results:
-                      return _buildSearchResultsView(context);
-                  }
+                  // Read the Rx inside Obx itself. The mode switch happens in
+                  // AnimatedSwitcher’s child builder, which runs after this
+                  // Obx builder has returned and is outside its tracking scope.
+                  final mode = controller.searchMode.value;
+                  return AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 0.018),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                    ),
+                    child: Builder(builder: (context) {
+                      switch (mode) {
+                        case SearchMode.browse:
+                          return KeyedSubtree(
+                            key: const ValueKey('search-browse'),
+                            child: _buildBrowseView(context),
+                          );
+                        case SearchMode.autocomplete:
+                          return KeyedSubtree(
+                            key: const ValueKey('search-autocomplete'),
+                            child: _buildAutocompleteOverlay(context),
+                          );
+                        case SearchMode.results:
+                          return KeyedSubtree(
+                            key: const ValueKey('search-results'),
+                            child: _buildSearchResultsView(context),
+                          );
+                      }
+                    }),
+                  );
                 }),
               ),
             ],
@@ -197,9 +272,6 @@ class SearchView extends GetView<SearchsController> {
             // Recent Searches Chips
             Obx(() => _buildRecentSearchesSection(context)),
 
-            // Popular Brands Horizontal Carousel
-            Obx(() => _buildBrandsSection(context)),
-
             const SizedBox(height: 6),
 
             // Dynamic CMS Sections from mobile-app/search (Categories, Trending Products, Blogs)
@@ -303,15 +375,14 @@ class SearchView extends GetView<SearchsController> {
                                         image == HelperFunctions.getNoImage()
                                     ? const AppImagePlaceholder(
                                         radius: 8, fit: BoxFit.contain)
-                                    : CachedNetworkImage(
-                                        imageUrl: image,
+                                    : _searchNetworkImage(
+                                        context,
+                                        image,
                                         width: double.infinity,
+                                        height: 80,
                                         fit: BoxFit.contain,
-                                        errorWidget: (_, __, ___) =>
-                                            const AppImagePlaceholder(
-                                          radius: 8,
-                                          fit: BoxFit.contain,
-                                        ),
+                                        fallbackIcon:
+                                            Icons.shopping_bag_outlined,
                                       ),
                               ),
                             ),
@@ -433,69 +504,33 @@ class SearchView extends GetView<SearchsController> {
     );
   }
 
-  // ── Popular Brands Section ──
-  Widget _buildBrandsSection(BuildContext context) {
-    if (controller.brands.isEmpty) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Popular Brands',
-            style: textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: controller.brands.map((brand) {
-                final name = brand['name']?.toString() ?? '';
-                final slug = brand['slug']?.toString() ?? '';
-                final isSelected = controller.selectedBrandSlug.value == slug;
-
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => controller.fetchProductsByBrand(slug),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? Theme.of(context).primaryColor
-                            : colorScheme.surface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isSelected
-                              ? Theme.of(context).primaryColor
-                              : colorScheme.outline.withValues(alpha: 0.25),
-                        ),
-                      ),
-                      child: Text(
-                        name,
-                        style: textTheme.bodySmall?.copyWith(
-                          color:
-                              isSelected ? Colors.white : colorScheme.onSurface,
-                          fontWeight:
-                              isSelected ? FontWeight.bold : FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ],
-      ),
-    );
+  Widget _buildCmsBrandsSection() {
+    return Obx(() {
+      final isLoading = controller.isLayoutLoading.value;
+      final content = controller.contentJsonFor('brands');
+      if (content == null) {
+        return isLoading
+            ? const SizedBox(
+                height: 54,
+                child: Center(child: CircularProgressIndicator()),
+              )
+            : const SizedBox.shrink();
+      }
+      return BrandHome(
+        key: const ValueKey('search-cms-brands'),
+        contentJson: content,
+        onBrandTap: (brand) {
+          final slug =
+              (brand['slug'] ?? brand['_id'] ?? brand['id'] ?? '').toString();
+          if (slug.isNotEmpty) {
+            controller.fetchProductsByBrand(
+              slug,
+              brandName: (brand['name'] ?? brand['title'] ?? '').toString(),
+            );
+          }
+        },
+      );
+    });
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -614,9 +649,9 @@ class SearchView extends GetView<SearchsController> {
                   ),
                 ),
               ),
-            // Retain recent searches & popular brands so the user is never stuck
+            // Keep the Popular Brands discovery section backend-controlled.
             _buildRecentSearchesSection(context),
-            _buildBrandsSection(context),
+            _buildCmsBrandsSection(),
           ],
         ],
       ),
@@ -655,10 +690,10 @@ class SearchView extends GetView<SearchsController> {
     final regularPriceStr = priceInfo['salePrice']?.toString() ?? '';
     final hasPrice = HelperFunctions.parseAmount(priceStr) > 0;
     final formattedPrice = hasPrice ? ProductHelper.formatPrice(priceStr) : '';
-    final formattedRegular = hasPrice &&
-            HelperFunctions.parseAmount(regularPriceStr) > 0
-        ? ProductHelper.formatPrice(regularPriceStr)
-        : '';
+    final formattedRegular =
+        hasPrice && HelperFunctions.parseAmount(regularPriceStr) > 0
+            ? ProductHelper.formatPrice(regularPriceStr)
+            : '';
 
     return InkWell(
       borderRadius: BorderRadius.circular(10),
@@ -678,11 +713,12 @@ class SearchView extends GetView<SearchsController> {
                 color: colorScheme.surfaceContainerHighest,
                 child: (imgUrl.isNotEmpty &&
                         imgUrl != HelperFunctions.getNoImage())
-                    ? CachedNetworkImage(
-                        imageUrl: imgUrl,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) => Icon(Icons.image_outlined,
-                            size: 22, color: colorScheme.onSurfaceVariant),
+                    ? _searchNetworkImage(
+                        context,
+                        imgUrl,
+                        width: 44,
+                        height: 44,
+                        fallbackIcon: Icons.shopping_bag_outlined,
                       )
                     : Icon(Icons.shopping_bag_outlined,
                         size: 22, color: colorScheme.onSurfaceVariant),
@@ -790,11 +826,12 @@ class SearchView extends GetView<SearchsController> {
                 color: colorScheme.surfaceContainerHighest,
                 child: (catImg.isNotEmpty &&
                         catImg != HelperFunctions.getNoImage())
-                    ? CachedNetworkImage(
-                        imageUrl: catImg,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) => Icon(Icons.folder_outlined,
-                            size: 22, color: colorScheme.onSurfaceVariant),
+                    ? _searchNetworkImage(
+                        context,
+                        catImg,
+                        width: 44,
+                        height: 44,
+                        fallbackIcon: Icons.folder_outlined,
                       )
                     : Icon(Icons.folder_outlined,
                         size: 22, color: colorScheme.onSurfaceVariant),
@@ -869,13 +906,12 @@ class SearchView extends GetView<SearchsController> {
                 color: colorScheme.surfaceContainerHighest,
                 child: (blogImg.isNotEmpty &&
                         blogImg != HelperFunctions.getNoImage())
-                    ? CachedNetworkImage(
-                        imageUrl: blogImg,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) => Icon(
-                            Icons.article_outlined,
-                            size: 22,
-                            color: colorScheme.onSurfaceVariant),
+                    ? _searchNetworkImage(
+                        context,
+                        blogImg,
+                        width: 44,
+                        height: 44,
+                        fallbackIcon: Icons.article_outlined,
                       )
                     : Icon(Icons.article_outlined,
                         size: 22, color: colorScheme.onSurfaceVariant),
@@ -929,6 +965,8 @@ class SearchView extends GetView<SearchsController> {
   Widget _buildSearchResultsView(BuildContext context) {
     return Column(
       children: [
+        _buildSelectedBrandHeader(context),
+
         // Entity Tabs
         _buildEntityTabs(context),
 
@@ -976,24 +1014,50 @@ class SearchView extends GetView<SearchsController> {
                     Obx(() {
                       if (controller.isFetchingMore.value) {
                         return const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 24),
+                          padding: EdgeInsets.symmetric(vertical: 14),
                           child: Center(
                               child: CupertinoActivityIndicator(radius: 14)),
                         );
                       } else if (!controller.hasNextPage &&
                           controller.searchProduct.isNotEmpty) {
                         return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 24),
-                          child: Center(
-                            child: Text(
-                              "No more products",
-                              style: TextStyle(
-                                  color: colorScheme.onSurfaceVariant),
-                            ),
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Divider(
+                                  color: colorScheme.outlineVariant,
+                                ),
+                              ),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 10),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.check_circle_outline_rounded,
+                                        size: 17,
+                                        color: colorScheme.onSurfaceVariant),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      "You've viewed all items",
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                child: Divider(
+                                  color: colorScheme.outlineVariant,
+                                ),
+                              ),
+                            ],
                           ),
                         );
                       }
-                      return const SizedBox(height: 40);
+                      return const SizedBox(height: 12);
                     }),
                 ],
               ),
@@ -1002,6 +1066,76 @@ class SearchView extends GetView<SearchsController> {
         ),
       ],
     );
+  }
+
+  Widget _buildSelectedBrandHeader(BuildContext context) {
+    return Obx(() {
+      final brandName = controller.selectedBrandName.value.trim();
+      if (brandName.isEmpty) return const SizedBox.shrink();
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: colorScheme.surface,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.storefront_outlined,
+                color: colorScheme.primary,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'SHOP BY BRAND',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    brandName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium?.copyWith(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Clear brand filter',
+              onPressed: () => controller.fetchProductsByBrand(
+                controller.selectedBrandSlug.value,
+              ),
+              icon: Icon(Icons.close_rounded,
+                  size: 20, color: colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      );
+    });
   }
 
   // ── Entity Switcher Tabs ──
@@ -1100,6 +1234,7 @@ class SearchView extends GetView<SearchsController> {
             children: [
               InkWell(
                 onTap: () async {
+                  await controller.ensureBrandsLoaded();
                   final filter = await showFilterBottomSheet(
                     context,
                     controller.activeFilter.value,
@@ -1169,39 +1304,61 @@ class SearchView extends GetView<SearchsController> {
             ),
           ),
         ),
-      GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 14,
-          mainAxisSpacing: 14,
-          childAspectRatio: 0.62,
+      if (controller.selectedBrandSlug.value.isNotEmpty &&
+          controller.searchProduct.length == 1)
+        ParentWebProductCard(
+          product: controller.searchProduct.single as Map<String, dynamic>,
+          isList: true,
+          onTap: () {
+            final product =
+                controller.searchProduct.single as Map<String, dynamic>;
+            final productId = product['_id']?.toString() ?? '';
+            final productName = product['name']?.toString() ?? '';
+            if (productId.isNotEmpty) {
+              controller.saveRecentSearch(
+                id: productId,
+                name: productName,
+                type: 'product',
+              );
+              Get.toNamed(Routes.PRODUCTDETAILS,
+                  arguments: {'productId': productId});
+            }
+          },
+        )
+      else
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 14,
+            mainAxisSpacing: 14,
+            childAspectRatio: 0.62,
+          ),
+          itemCount: controller.searchProduct.length,
+          itemBuilder: (context, index) {
+            final product =
+                controller.searchProduct[index] as Map<String, dynamic>;
+            return ParentWebProductCard(
+              product: product,
+              isList: false,
+              onTap: () {
+                final productId = product['_id']?.toString() ?? '';
+                final productName = product['name']?.toString() ?? '';
+                if (productId.isNotEmpty) {
+                  controller.saveRecentSearch(
+                    id: productId,
+                    name: productName,
+                    type: 'product',
+                  );
+                  Get.toNamed(Routes.PRODUCTDETAILS,
+                      arguments: {'productId': productId});
+                }
+              },
+            );
+          },
         ),
-        itemCount: controller.searchProduct.length,
-        itemBuilder: (context, index) {
-          final product =
-              controller.searchProduct[index] as Map<String, dynamic>;
-          return ParentWebProductCard(
-            product: product,
-            isList: false,
-            onTap: () {
-              final productId = product['_id']?.toString() ?? '';
-              final productName = product['name']?.toString() ?? '';
-              if (productId.isNotEmpty) {
-                controller.saveRecentSearch(
-                  id: productId,
-                  name: productName,
-                  type: 'product',
-                );
-                Get.toNamed(Routes.PRODUCTDETAILS,
-                    arguments: {'productId': productId});
-              }
-            },
-          );
-        },
-      ),
     ];
   }
 
@@ -1271,13 +1428,15 @@ class SearchView extends GetView<SearchsController> {
                                 HelperFunctions()
                                         .getImage(category['featured_image']) !=
                                     HelperFunctions.getNoImage())
-                            ? CachedNetworkImage(
-                                fit: BoxFit.cover,
-                                imageUrl: HelperFunctions()
-                                    .getImage(category['featured_image']),
-                                errorWidget: (_, __, ___) =>
-                                    const AppImagePlaceholder.circular(
-                                        size: 66),
+                            ? ClipOval(
+                                child: _searchNetworkImage(
+                                  context,
+                                  HelperFunctions()
+                                      .getImage(category['featured_image']),
+                                  width: 66,
+                                  height: 66,
+                                  fallbackIcon: Icons.category_outlined,
+                                ),
                               )
                             : const AppImagePlaceholder.circular(size: 66),
                       ),
@@ -1341,12 +1500,12 @@ class SearchView extends GetView<SearchsController> {
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: blog.imageUrl != null && blog.imageUrl!.isNotEmpty
-                  ? CachedNetworkImage(
-                      imageUrl: blog.imageUrl!,
+                  ? _searchNetworkImage(
+                      context,
+                      blog.imageUrl!,
                       width: 72,
                       height: 72,
-                      fit: BoxFit.cover,
-                      errorWidget: (_, __, ___) => placeholder,
+                      fallbackIcon: Icons.article_outlined,
                     )
                   : placeholder,
             ),

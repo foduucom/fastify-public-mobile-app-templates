@@ -62,7 +62,10 @@ class SearchsController extends GetxController
   // ── Brands ──
   var brands = [].obs;
   var isBrandsLoading = false.obs;
+  bool _hasLoadedFilterBrands = false;
+  Future<void>? _brandsLoadFuture;
   var selectedBrandSlug = "".obs;
+  var selectedBrandName = "".obs;
 
   // ── Storage & Controllers ──
   var box = GetStorage();
@@ -109,11 +112,10 @@ class SearchsController extends GetxController
     scrollController.addListener(_scrollListener);
 
     getRecentSearch();
-    fetchBrands();
-
     // The page renders its own search field above the CMS layout, so skip
-    // any `search` block from the CMS to avoid duplicate search bars.
-    excludeSectionTypes = const ['search'];
+    // CMS search blocks. Spacer blocks are also omitted here: search discovery
+    // needs a compact, predictable vertical rhythm between result shelves.
+    excludeSectionTypes = const ['search', 'spacer'];
     _loadCmsLayoutAndPreHydrate();
   }
 
@@ -145,6 +147,16 @@ class SearchsController extends GetxController
                 } else if (p is List) {
                   searchProduct.assignAll(p);
                   hasNextPage = false;
+                }
+              }
+            } else if (section is Map && section['type'] == 'brands') {
+              final content = section['content_json'];
+              if (content is Map) {
+                final sectionBrands = _extractBrandList(content['brands']);
+                if (sectionBrands.isNotEmpty) {
+                  // Search discovery uses the backend's configured first brand
+                  // page; the full filter list is loaded only when requested.
+                  brands.assignAll(sectionBrands);
                 }
               }
             }
@@ -361,6 +373,7 @@ class SearchsController extends GetxController
     searchTextController.clear();
     queryText.value = '';
     selectedBrandSlug.value = '';
+    selectedBrandName.value = '';
     activeFilter.value = const FilterModel.empty();
     selectedSort.value = 'relevance';
     autocompleteProducts.clear();
@@ -412,6 +425,28 @@ class SearchsController extends GetxController
     activeFilter.value = filter;
     selectedBrandSlug.value =
         filter.brands.length == 1 ? filter.brands.single : '';
+    if (selectedBrandSlug.value.isEmpty) {
+      selectedBrandName.value = '';
+    } else {
+      final brand = brands.firstWhereOrNull((item) {
+        if (item is! Map) return false;
+        return (item['slug'] ?? item['_id'] ?? item['id'] ?? '').toString() ==
+            selectedBrandSlug.value;
+      });
+      if (brand is Map) {
+        selectedBrandName.value =
+            (brand['name'] ?? brand['title'] ?? selectedBrandSlug.value)
+                .toString();
+      } else {
+        selectedBrandName.value = selectedBrandSlug.value
+            .replaceAll(RegExp(r'[-_]+'), ' ')
+            .split(' ')
+            .map((part) => part.isEmpty
+                ? part
+                : '${part[0].toUpperCase()}${part.substring(1)}')
+            .join(' ');
+      }
+    }
     if (filter.sortBy == 'price' && filter.sortOrder == 'asc') {
       selectedSort.value = 'price_asc';
     } else if (filter.sortBy == 'price' && filter.sortOrder == 'desc') {
@@ -540,14 +575,45 @@ class SearchsController extends GetxController
   }
 
   // ── Brands ──
-  void fetchBrands() async {
+  Future<void> ensureBrandsLoaded() async {
+    if (_hasLoadedFilterBrands) return;
+    _brandsLoadFuture ??= fetchBrands();
+    await _brandsLoadFuture;
+    if (!_hasLoadedFilterBrands) _brandsLoadFuture = null;
+  }
+
+  Future<void> fetchBrands() async {
     try {
       isBrandsLoading.value = true;
-      var response =
-          await BasicProvider('brands').getRequest().catchError(handleError);
+      final allBrands = <dynamic>[];
+      final seen = <String>{};
+      var page = 1;
+      var receivedResponse = false;
+      while (true) {
+        final response = await BasicProvider('brands').getRequest(
+          queryParams: {'page': '$page', 'count': '500'},
+        ).catchError(handleError);
+        if (response == null) break;
+        receivedResponse = true;
 
-      if (response != null && response is Map && response['data'] is List) {
-        brands.assignAll(response['data']);
+        final loaded = _extractBrandList(response);
+        for (final brand in loaded) {
+          if (brand is! Map) continue;
+          final key =
+              (brand['_id'] ?? brand['id'] ?? brand['slug'] ?? '').toString();
+          if (key.isEmpty || seen.add(key)) allBrands.add(brand);
+        }
+
+        final pagination = _findBrandPagination(response);
+        final hasMore = pagination?['hasNextPage'] == true ||
+            (pagination?['next'] != null && pagination?['next'] != '');
+        if (!hasMore || loaded.isEmpty) break;
+        final next = int.tryParse(pagination?['next']?.toString() ?? '');
+        page = next != null && next > page ? next : page + 1;
+      }
+      if (receivedResponse) {
+        brands.assignAll(allBrands);
+        _hasLoadedFilterBrands = true;
       }
     } catch (e) {
       debugPrint('❌ fetchBrands error: $e');
@@ -556,10 +622,35 @@ class SearchsController extends GetxController
     }
   }
 
-  void fetchProductsByBrand(String slug) {
+  List _extractBrandList(dynamic raw) {
+    if (raw is List) return raw;
+    if (raw is! Map) return const [];
+    for (final key in const ['data', 'brands', 'docs']) {
+      final value = raw[key];
+      if (value is List) return value;
+      if (value is Map) {
+        final nested = _extractBrandList(value);
+        if (nested.isNotEmpty) return nested;
+      }
+    }
+    return const [];
+  }
+
+  Map? _findBrandPagination(dynamic raw) {
+    if (raw is! Map) return null;
+    if (raw.containsKey('hasNextPage') || raw.containsKey('next')) return raw;
+    for (final key in const ['data', 'brands', 'docs']) {
+      final nested = _findBrandPagination(raw[key]);
+      if (nested != null) return nested;
+    }
+    return null;
+  }
+
+  void fetchProductsByBrand(String slug, {String? brandName}) {
     if (selectedBrandSlug.value == slug) {
       // Toggle off
       selectedBrandSlug.value = "";
+      selectedBrandName.value = "";
       activeFilter.value = activeFilter.value.copyWith(brands: const []);
       if (searchTextController.text.trim().isEmpty) {
         searchMode.value = SearchMode.browse;
@@ -567,6 +658,16 @@ class SearchsController extends GetxController
       }
     } else {
       selectedBrandSlug.value = slug;
+      final suppliedName = brandName?.trim() ?? '';
+      selectedBrandName.value = suppliedName.isNotEmpty
+          ? suppliedName
+          : slug
+              .replaceAll(RegExp(r'[-_]+'), ' ')
+              .split(' ')
+              .map((part) => part.isEmpty
+                  ? part
+                  : '${part[0].toUpperCase()}${part.substring(1)}')
+              .join(' ');
       activeFilter.value = activeFilter.value.copyWith(brands: [slug]);
     }
 

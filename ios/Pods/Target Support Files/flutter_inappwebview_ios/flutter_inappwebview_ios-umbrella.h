@@ -10,7 +10,6 @@
 #endif
 #endif
 
-#import "InAppWebViewFlutterPlugin.h"
 
 FOUNDATION_EXPORT double flutter_inappwebview_iosVersionNumber;
 FOUNDATION_EXPORT const unsigned char flutter_inappwebview_iosVersionString[];

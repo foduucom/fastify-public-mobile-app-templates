@@ -1,23 +1,19 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '/components/app_image_placeholder.dart';
+import '/components/category_media.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
-import 'package:foduu_ecommerce/app/routes/app_pages.dart';
-import 'package:foduu_ecommerce/constants/dynamic_theme.dart';
-import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:get/get.dart';
-import 'package:get/get_core/src/get_main.dart';
-import 'package:get/get_navigation/src/extension_navigation.dart';
 import 'package:foduu_ecommerce/app/modules/shop/shop_navigation.dart';
 
 class CategoryDialog extends StatelessWidget {
   final Map<String, dynamic> category;
   final dynamic controller;
+  final CategoryMediaMode mediaMode;
 
   const CategoryDialog({
     Key? key,
     required this.category,
     this.controller,
+    this.mediaMode = CategoryMediaMode.featuredImage,
   }) : super(key: key);
 
   @override
@@ -260,6 +256,17 @@ class CategoryDialog extends StatelessWidget {
         ExpansionPanel(
           headerBuilder: (BuildContext context, bool isExpanded) {
             return ListTile(
+              leading: SizedBox(
+                width: 40,
+                height: 40,
+                child: CategoryMedia(
+                  category: categoryItem,
+                  mode: mediaMode,
+                  fit: BoxFit.cover,
+                  iconBadgeSize: 16,
+                ),
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
               title: Text(
                 categoryItem['name'],
                 style: TextStyle(
@@ -307,7 +314,8 @@ class CategoryDialog extends StatelessWidget {
                                     "DEBUG: Navigating from Sub-subcategory: ${dialogController.subcategory[subindex]['name']}");
                                 print(
                                     "DEBUG: Arguments: {productId: ${dialogController.subcategory[subindex]['_id']}, categorySlug: ${dialogController.subcategory[subindex]['slug']}}");
-                                openShop({
+                                openShop(
+                                  {
                                     'productId': dialogController
                                         .subcategory[subindex]['_id'],
                                     'categorySlug': dialogController
@@ -320,28 +328,30 @@ class CategoryDialog extends StatelessWidget {
                                 );
                               }
                             },
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding: EdgeInsets.fromLTRB(
-                                    40.0,
-                                    10.0,
-                                    10.0,
-                                    10.0,
-                                  ),
-                                  child: Text(
-                                    dialogController.subcategory[subindex]
-                                            ['name'] ??
-                                        '',
-                                    style: TextStyle(
-                                      fontFamily: "Plus Jakarta Sans",
-                                      fontSize: height * 0.016,
-                                    ),
-                                  ),
+                            child: ListTile(
+                              dense: true,
+                              contentPadding:
+                                  const EdgeInsets.only(left: 40, right: 8),
+                              leading: SizedBox(
+                                width: 30,
+                                height: 30,
+                                child: CategoryMedia(
+                                  category:
+                                      dialogController.subcategory[subindex],
+                                  mode: mediaMode,
+                                  fit: BoxFit.cover,
+                                  iconBadgeSize: 12,
                                 ),
-                              ],
+                              ),
+                              title: Text(
+                                dialogController.subcategory[subindex]['name']
+                                        ?.toString() ??
+                                    '',
+                                style: TextStyle(
+                                  fontFamily: 'Plus Jakarta Sans',
+                                  fontSize: height * 0.016,
+                                ),
+                              ),
                             ),
                           );
                         },
@@ -399,7 +409,6 @@ class CategoryDialog extends StatelessWidget {
 
   // Category image widget
   Widget _buildCategoryImage(BuildContext context, double height) {
-    final imgUrl = HelperFunctions().getImage(category['featured_image']);
     final radius = height * 0.015;
     final imgHeight = height * 0.12;
 
@@ -408,23 +417,12 @@ class CategoryDialog extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         height: imgHeight,
-        child: (imgUrl.isNotEmpty && imgUrl != HelperFunctions.getNoImage())
-            ? CachedNetworkImage(
-                imageUrl: imgUrl,
-                fit: BoxFit.cover,
-                errorWidget: (context, url, error) => AppImagePlaceholder(
-                  radius: radius,
-                  height: imgHeight,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                ),
-              )
-            : AppImagePlaceholder(
-                radius: radius,
-                height: imgHeight,
-                width: double.infinity,
-                fit: BoxFit.cover,
-              ),
+        child: CategoryMedia(
+          category: category,
+          mode: mediaMode,
+          fit: BoxFit.cover,
+          iconBadgeSize: 44,
+        ),
       ),
     );
   }
