@@ -7,8 +7,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:foddu/app/controllers/api_exception_handle_controller.dart';
 import 'package:foddu/app/data/basic_provider.dart';
 import 'package:foddu/app/modules/auth/auth_details.dart';
-import 'package:foddu/app/modules/cart/controllers/cart_controller.dart';
-import 'package:foddu/app/routes/app_pages.dart';
 import 'package:foddu/core/services/cartServcie.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
@@ -37,10 +35,8 @@ class ProductController extends GetxController
   var selectedPageIndex = 0.obs;
   var isAlreadyInCart = false.obs;
   var getYourSize = "S".obs;
-  var productReview = [].obs;
   var categoriesId = [];
   List<String> cateogries = [];
-  var reviewTextController = TextEditingController();
 
   var productId;
 
@@ -66,6 +62,74 @@ class ProductController extends GetxController
   RxInt selectedColorIndex = 0.obs;
   var selectedImageIndex = 0.obs;
 
+  /// The storefront uses a small quantity picker even when inventory is high.
+  /// Keep that existing UX limit and tighten it when the selected option has
+  /// a smaller known stock quantity.
+  static const int maxPurchaseQuantity = 10;
+
+  Map<dynamic, dynamic>? get selectedVariantData {
+    final variants = productDetials['variants'];
+    final index = selectedVariantIndex.value;
+    if (variants is! List || index < 0 || index >= variants.length) return null;
+    final variant = variants[index];
+    return variant is Map ? variant : null;
+  }
+
+  bool get requiresVariantSelection {
+    final variants = productDetials['variants'];
+    return variants is List && variants.isNotEmpty;
+  }
+
+  int? get selectedVariantStockLimit {
+    final stockSource = selectedVariantData ?? productDetials;
+    final rawQuantity = stockSource['quantity'];
+    if (rawQuantity is num) return rawQuantity.toInt();
+    return num.tryParse(rawQuantity?.toString().trim() ?? '')?.toInt();
+  }
+
+  int get maxSelectableQuantity {
+    final stock = selectedVariantStockLimit;
+    if (stock == null) return maxPurchaseQuantity;
+    return stock.clamp(0, maxPurchaseQuantity).toInt();
+  }
+
+  bool get isSelectedVariantInStock {
+    final stockSource = selectedVariantData ?? productDetials;
+    final stock = selectedVariantStockLimit;
+    if (stock != null && stock <= 0) return false;
+
+    final status =
+        (stockSource['stock_status'] ?? productDetials['stock_status'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+    return status != 'out_of_stock' && status != 'outofstock';
+  }
+
+  bool get canAddSelectedVariant {
+    final variants = productDetials['variants'];
+    if (variants is! List || variants.isEmpty) return false;
+    if (requiresVariantSelection && selectedVariantData == null) return false;
+    final variantId = selectedVariantData?['_id']?.toString().trim() ?? '';
+    if (requiresVariantSelection && variantId.isEmpty) return false;
+    return isSelectedVariantInStock &&
+        count.value >= 1 &&
+        count.value <= maxSelectableQuantity &&
+        maxSelectableQuantity > 0 &&
+        !isLoading.value;
+  }
+
+  void _clampQuantityToSelectedStock() {
+    final maximum = maxSelectableQuantity;
+    if (maximum <= 0) {
+      count.value = 1;
+    } else if (count.value > maximum) {
+      count.value = maximum;
+    } else if (count.value < 1) {
+      count.value = 1;
+    }
+  }
+
   @override
   Future<void> onInit() async {
     super.onInit();
@@ -74,18 +138,31 @@ class ProductController extends GetxController
         initialPage: _currentPage, viewportFraction: 0.8, keepPage: true);
     pinCodeController = TextEditingController();
     try {
-      var argument = Get.arguments;
-      if (argument != null) {
-        productId = argument['productId'];
+      final argument = Get.arguments;
+      final argumentProductId = argument is Map
+          ? argument['productId']?.toString().trim()
+          : argument?.toString().trim();
+      final routeProductId = Get.parameters['productId']?.trim();
+      final resolvedProductId = [routeProductId, argumentProductId]
+          .whereType<String>()
+          .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+      productId = resolvedProductId.isNotEmpty
+          ? resolvedProductId
+          : box.read('tempProductId');
+      if (productId != null && productId.toString().trim().isNotEmpty) {
+        productId = productId.toString().trim();
         box.write('tempProductId', productId);
-      } else {
-        productId = box.read('tempProductId');
       }
     } catch (e) {
       print('product details init error $e');
     }
 
-    await getProductDetials(id: productId);
+    if (productId == null || productId.toString().trim().isEmpty) {
+      isLoading.value = false;
+      return;
+    }
+
+    await getProductDetials(id: productId.toString());
 
     if (productDetials.containsKey('categories') &&
         productDetials['categories'] != null) {
@@ -101,7 +178,6 @@ class ProductController extends GetxController
     // ✅ ADD THIS: Initialize selectors after extracting attributes
     initializeSelectors();
     getVariantDetails();
-    getProductReview(productId);
     controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
@@ -220,6 +296,7 @@ class ProductController extends GetxController
     if (variantIndex != -1) {
       selectedVariantIndex.value = variantIndex;
       selectedImageIndex.value = 0;
+      _clampQuantityToSelectedStock();
     }
   }
 
@@ -262,34 +339,6 @@ class ProductController extends GetxController
     DateFormat dateFormat = DateFormat("dd MMM, yyyy");
     String formattedDate = dateFormat.format(dateTime);
     return formattedDate;
-  }
-
-  void postReview({required String summary, required int rating}) async {
-    var form = {
-      'product': productId,
-      'rating': rating,
-      'summary': summary,
-    };
-    var response = await BasicProvider("public/reviews/product")
-        .postRequest(form)
-        .catchError(handleError);
-    if (response == null) return;
-    productReview.clear();
-
-    productReview.addAll(response);
-  }
-
-  void getProductReview(String productId) async {
-    var response = await BasicProvider("public/reviews/product-wise/$productId")
-        .getRequest()
-        .catchError((e) {
-      print("⚠️ Product reviews endpoint not available: $e");
-      return null;
-    });
-    if (response == null || response['data'] == null) return;
-    // productReview.addAll(response['data']);
-    productReview.clear();
-    productReview.addAll(response['data']);
   }
 
   Future<void> getProductDetials({required String id}) async {
@@ -467,9 +516,11 @@ class ProductController extends GetxController
       if (variant is Map &&
           joinedVariants.value == variant['variant']?.toString()) {
         selectedVariantIndex.value = i;
+        _clampQuantityToSelectedStock();
         return;
       }
     }
+    _clampQuantityToSelectedStock();
   }
 
   bool containsExactSize(String variants, String target) {
@@ -479,39 +530,54 @@ class ProductController extends GetxController
     return parts.contains(target);
   }
 
-  Future<void> addToCart() async {
+  Future<bool> addToCart() async {
     final variants = productDetials['variants'];
-    if (variants is! List || variants.isEmpty) {
+    if (!canAddSelectedVariant || variants is! List || variants.isEmpty) {
+      if (!isSelectedVariantInStock || maxSelectableQuantity <= 0) {
+        HelperFunctions().showSnackBarError('This option is out of stock.');
+        return false;
+      }
+      if (count.value > maxSelectableQuantity) {
+        HelperFunctions().showSnackBarError(
+            'Only $maxSelectableQuantity item(s) are available.');
+        _clampQuantityToSelectedStock();
+        return false;
+      }
       HelperFunctions().showSnackBarError('This product is unavailable.');
-      return;
+      return false;
     }
     final index = selectedVariantIndex.value;
     if (index < 0 || index >= variants.length || variants[index] is! Map) {
       HelperFunctions().showSnackBarError(
           'Please select an available product option before adding to cart.');
-      return;
+      return false;
     }
     final variantId = variants[index]['_id']?.toString() ?? '';
     if (variantId.isEmpty || productId == null) {
       HelperFunctions()
           .showSnackBarError('This product cannot be added right now.');
-      return;
+      return false;
     }
 
     isLoading.value = true;
     try {
-      await CartService.to.manageCart(
+      final response = await CartService.to.manageCart(
           productId: productId,
           variantId: variantId,
           quantity: count.value,
           product: Map<String, dynamic>.from(productDetials));
+      // Guest additions are saved locally and intentionally return null;
+      // signed-in additions need a non-null server response before success UI.
+      return !AuthDetails.isUserLogin() || response != null;
     } finally {
       isLoading.value = false;
     }
   }
 
   void increment() {
-    if (count.value != 10) {
+    if (count.value < maxSelectableQuantity &&
+        count.value < maxPurchaseQuantity &&
+        isSelectedVariantInStock) {
       count.value++;
     }
   }

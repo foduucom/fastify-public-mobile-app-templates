@@ -220,6 +220,13 @@ class AppPages {
       page: () => ProductView(),
       binding: ProductBinding(),
     ),
+    // Allow product details to resolve from an ID in the route URL. Existing
+    // in-app navigation can continue passing the productId argument.
+    GetPage(
+      name: '${_Paths.PRODUCTDETAILS}/:productId',
+      page: () => ProductView(),
+      binding: ProductBinding(),
+    ),
 
     GetPage(
       name: _Paths.CHECKOUT,

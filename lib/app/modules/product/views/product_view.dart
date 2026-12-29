@@ -2,9 +2,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '/components/app_image_placeholder.dart';
 import 'package:flutter_html/flutter_html.dart';
-import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:foddu/app/modules/product/controllers/product_controller.dart';
+import 'package:foddu/app/modules/product/views/widgets/product_reviews_section.dart';
 import 'package:foddu/app/modules/wishlist/controllers/wishlist_controller.dart';
 import 'package:foddu/app/routes/app_pages.dart';
 import 'package:foddu/components/ImagePreviewMultipleView.dart';
@@ -459,8 +459,18 @@ class ProductView extends GetView<ProductController> {
                                         SizedBox(width: width * 0.015),
                                         Obx(
                                           () {
+                                            final rawCount =
+                                                controller.productDetials[
+                                                        'rating_count'] ??
+                                                    controller.productDetials[
+                                                        'review_count'] ??
+                                                    0;
+                                            final reviewCount = rawCount is num
+                                                ? rawCount.toInt()
+                                                : int.tryParse('$rawCount') ??
+                                                    0;
                                             return Text(
-                                              '${controller.productReview.length} Reviews',
+                                              '$reviewCount Reviews',
                                               style: txtTheme()
                                                   .titleSmall!
                                                   .copyWith(
@@ -856,25 +866,6 @@ class ProductView extends GetView<ProductController> {
                                       ),
                                     ),
                                   ),
-                                  ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-                                        side: BorderSide(
-                                            color: colorScheme.outlineVariant),
-                                        shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(8)),
-                                        elevation: 0,
-                                        backgroundColor: Colors.transparent,
-                                      ),
-                                      onPressed: () {
-                                        reviewModal(controller);
-                                      },
-                                      child: Text('Add Review',
-                                          style: textTheme.titleMedium!
-                                              .copyWith(
-                                                  fontWeight: FontWeight.bold,
-                                                  color:
-                                                      colorScheme.onSurface))),
                                 ],
                               ),
 
@@ -996,6 +987,11 @@ class ProductView extends GetView<ProductController> {
                                 );
                               }),
 
+                              if (controller.productId != null)
+                                ProductReviewsSection(
+                                  productId: controller.productId.toString(),
+                                ),
+
                               const SizedBox(height: 50),
                             ],
                           ),
@@ -1080,9 +1076,11 @@ class ProductView extends GetView<ProductController> {
                     ),
                   ),
                   child: IconButton(
-                    onPressed: () {
-                      controller.increment();
-                    },
+                    onPressed: controller.canAddSelectedVariant &&
+                            controller.count.value <
+                                controller.maxSelectableQuantity
+                        ? controller.increment
+                        : null,
                     icon: Icon(
                       Icons.add,
                       size: height * 0.025, // ≈ 20
@@ -1096,20 +1094,28 @@ class ProductView extends GetView<ProductController> {
             height: height * 0.06, // ≈ 48
             width: width * 0.45,
             child: Obx(() => PrimaryActionButton(
-                  text: "Add Cart",
+                  text: !controller.isSelectedVariantInStock ||
+                          controller.maxSelectableQuantity <= 0
+                      ? 'Out of stock'
+                      : 'Add Cart',
                   isLoading: controller.isLoading.value,
-                  onPressed: () async {
-                    HelperFunctions().showOverlayLoader();
-                    try {
-                      await controller.addToCart();
-                      HelperFunctions().hideOverlayLoader();
-                      _showAddedToCartBottomSheet(Get.context!, controller);
-                    } catch (e) {
-                      HelperFunctions().hideOverlayLoader();
-                      HelperFunctions().showSnackBarError(
-                          'Failed to add to cart. Please try again.');
-                    }
-                  },
+                  onPressed: controller.canAddSelectedVariant
+                      ? () async {
+                          HelperFunctions().showOverlayLoader();
+                          try {
+                            final added = await controller.addToCart();
+                            HelperFunctions().hideOverlayLoader();
+                            if (added && Get.context != null) {
+                              _showAddedToCartBottomSheet(
+                                  Get.context!, controller);
+                            }
+                          } catch (e) {
+                            HelperFunctions().hideOverlayLoader();
+                            HelperFunctions().showSnackBarError(
+                                'Failed to add to cart. Please try again.');
+                          }
+                        }
+                      : null,
                 )),
           ),
         ],
@@ -1331,141 +1337,6 @@ class ProductView extends GetView<ProductController> {
       },
     );
   }
-}
-
-reviewModal(ProductController controller) {
-  TextEditingController reviewController = TextEditingController();
-  int rating = 3;
-  final colorScheme = Theme.of(Get.context!).colorScheme;
-  return Get.dialog(AlertDialog(
-      backgroundColor: colorScheme.surface,
-      content: SizedBox(
-        // width: MediaQuery.of(context).size.width * 80,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Write Review',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                RatingBar.builder(
-                  initialRating: 3,
-                  minRating: 1,
-                  direction: Axis.horizontal,
-                  allowHalfRating: false,
-                  itemCount: 5,
-                  itemPadding: EdgeInsets.zero,
-                  itemBuilder: (context, _) => Transform.scale(
-                    scale: 0.6,
-                    child: const Icon(
-                      Icons.star,
-                      color: Colors.amber,
-                    ),
-                  ),
-                  onRatingUpdate: (value) {
-                    rating = value.toInt();
-                  },
-                ),
-                const SizedBox(height: 10),
-                Text("Review:",
-                    style: TextStyle(
-                        fontSize: 14, color: colorScheme.onSurfaceVariant)),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: reviewController,
-                  maxLength: 300,
-                  scrollPhysics: const AlwaysScrollableScrollPhysics(),
-                  onChanged: (value) {
-                    // .text = value;
-                  },
-                  decoration: InputDecoration(
-                    contentPadding:
-                        const EdgeInsets.fromLTRB(10.0, 10.0, 10.0, 10.0),
-                    focusedBorder: OutlineInputBorder(
-                        borderSide: BorderSide(
-                            color: Theme.of(Get.context!).colorScheme.primary,
-                            width: 1)),
-                    enabledBorder: OutlineInputBorder(
-                        borderSide: BorderSide(
-                            color: Theme.of(Get.context!).colorScheme.outline,
-                            width: 1)),
-                  ),
-                  minLines: 1,
-                  keyboardType: TextInputType.multiline,
-                  maxLines: 6,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      actions: [
-        Row(
-          children: [
-            Expanded(
-              child: InkWell(
-                onTap: () {
-                  Get.back();
-                },
-                child: SizedBox(
-                    height: 45,
-                    child: Center(
-                      child: Text('Back'.toUpperCase(),
-                          style: Theme.of(Get.context!)
-                              .textTheme
-                              .titleLarge!
-                              .copyWith(
-                                color: Theme.of(Get.context!)
-                                    .colorScheme
-                                    .onSurface,
-                              )),
-                    )),
-              ),
-            ),
-            Expanded(
-              child: SizedBox(
-                height: 45,
-                child: ElevatedButton(
-                  onPressed: () {
-                    if (reviewController.text.isNotEmpty) {
-                      // print('23234554');
-                      controller.postReview(
-                          summary: reviewController.text, rating: rating);
-                      Get.back();
-                    } else {
-                      // Get.showSnackbar(const GetSnackBar(
-                      //   message: 'Enter review',
-                      // ));
-                      HelperFunctions().showSnackBarError('Enter review');
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(Get.context!).colorScheme.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  child: Text('Submit'.toUpperCase(),
-                      style: TextStyle(
-                        color: Theme.of(Get.context!).colorScheme.onPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      )),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ]));
 }
 
 class OrderButton extends StatefulWidget {
