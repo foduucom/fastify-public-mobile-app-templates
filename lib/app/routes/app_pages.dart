@@ -71,6 +71,7 @@ import 'package:foduu_ecommerce/app/modules/support_ticket/bindings/support_tick
 import 'package:foduu_ecommerce/app/modules/support_ticket/views/support_ticket_view.dart';
 import 'package:foduu_ecommerce/app/modules/support_ticket_details/bindings/support_ticket_details_binding.dart';
 import 'package:foduu_ecommerce/app/modules/support_ticket_details/views/support_ticket_details_view.dart';
+import 'package:foduu_ecommerce/app/routes/middleware/require_customer_auth_middleware.dart';
 part 'app_routes.dart';
 
 class AppPages {
@@ -94,6 +95,12 @@ class AppPages {
       binding: LoginBinding(),
       transition: Transition.fadeIn,
       transitionDuration: const Duration(milliseconds: 300),
+    ),
+    // Compatibility route for older callers; all auth modes share LoginView.
+    GetPage(
+      name: _Paths.MOBILELOGIN,
+      page: () => LoginView(),
+      binding: LoginBinding(),
     ),
 
     GetPage(
@@ -170,21 +177,25 @@ class AppPages {
       name: _Paths.DELETE_ACCOUNT,
       page: () => DeleteAccountView(),
       binding: DeleteAccountBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
     GetPage(
       name: _Paths.ORDERS,
       page: () => OrdersView(),
       binding: OrdersBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
     GetPage(
       name: _Paths.ORDER_DETAILS,
       page: () => OrderdetailView(),
       binding: OrderdetailBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
     GetPage(
       name: _Paths.ORDER_PRODUCTS,
       page: () => const OrderProductsView(),
       binding: OrderProductsBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
     GetPage(
       name: _Paths.SHOPPRODUCTLISTVIEW,
@@ -193,13 +204,20 @@ class AppPages {
     ),
     GetPage(
         name: _Paths.PRODUCTDETAILS,
-        page: () => ProductView(),
+        page: () => ProductView(tag: ProductBinding.resolveProductId()),
         binding: ProductBinding(),
         preventDuplicates: false),
+    GetPage(
+      name: _Paths.PRODUCTDETAILS_BY_ID,
+      page: () => ProductView(tag: ProductBinding.resolveProductId()),
+      binding: ProductBinding(),
+      preventDuplicates: false,
+    ),
     GetPage(
       name: _Paths.WISHLIST,
       page: () => WishlistView(),
       binding: WishlistBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
     GetPage(
         name: _Paths.CART,
@@ -215,6 +233,7 @@ class AppPages {
             name: _Paths.ORDERSUCCESS,
             page: () => OrdersucessView(),
             binding: OrderResponseBinding(),
+            middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
           ),
         ]),
 
@@ -228,6 +247,7 @@ class AppPages {
       name: _Paths.ADDRESS_LIST,
       page: () => AddressListView(),
       binding: AddressListBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
 
     // GetPage(
@@ -246,6 +266,7 @@ class AppPages {
       name: _Paths.ADDRESS_FORM,
       page: () => AddressFormView(),
       binding: AddressFormBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
     GetPage(
       name: _Paths.ABOUTUS,
@@ -285,16 +306,19 @@ class AppPages {
       name: _Paths.MY_REVIEWS,
       page: () => const MyReviewsView(),
       binding: MyReviewsBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
     GetPage(
       name: _Paths.SUPPORT_TICKET,
       page: () => const SupportTicketView(),
       binding: SupportTicketBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
     GetPage(
       name: _Paths.SUPPORT_TICKET_DETAILS,
       page: () => const SupportTicketDetailsView(),
       binding: SupportTicketDetailsBinding(),
+      middlewares: [RequireCustomerAuthMiddleware(_Paths.LOGIN)],
     ),
   ];
 

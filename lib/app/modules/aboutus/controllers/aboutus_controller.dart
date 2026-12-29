@@ -4,17 +4,32 @@ import 'package:get/get.dart';
 
 class AboutusController extends GetxController with BaseController {
   var aboutUsDetials = "".obs;
+  final isLoading = false.obs;
+  final hasError = false.obs;
   @override
   void onInit() async {
     super.onInit();
+    await aboutUsContetn();
   }
 
   Future<void> aboutUsContetn() async {
-    var response =
-        await BasicProvider("page/about").getRequest().catchError(handleError);
-    if (response == null) return;
-    if (response != null) {
-      aboutUsDetials.value = response["content"];
+    isLoading.value = true;
+    hasError.value = false;
+    try {
+      final response = await BasicProvider("page/about")
+          .getRequest()
+          .catchError(handleError);
+      if (response == null || response is! Map) {
+        hasError.value = true;
+        return;
+      }
+      final content = response["content"];
+      aboutUsDetials.value = content?.toString() ?? '';
+      hasError.value = aboutUsDetials.value.trim().isEmpty;
+    } catch (_) {
+      hasError.value = true;
+    } finally {
+      isLoading.value = false;
     }
   }
 

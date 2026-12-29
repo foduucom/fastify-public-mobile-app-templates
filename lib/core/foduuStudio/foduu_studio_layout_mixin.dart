@@ -92,22 +92,32 @@ mixin FoduuStudioLayoutMixin on GetxController {
   /// Build the [widgetList] from a raw list of section maps.
   void buildLayout(List sections) {
     widgetList.clear();
-    sectionTypes.assignAll(sections
+    final normalizedSections = sections
+        .whereType<Map>()
+        .map(_normalizeSection)
         .whereType<Map<String, dynamic>>()
-        .map((s) => s['type'])
+        .toList();
+    sectionTypes.assignAll(normalizedSections
+        .map((section) => section['type'])
         .whereType<String>());
-    for (var section in sections) {
-      if (section is Map<String, dynamic>) {
-        if (excludeSectionTypes.contains(section['type'])) continue;
-        try {
-          final widget = _registry.build(section);
-          if (widget != null) widgetList.add(widget);
-        } catch (e) {
-          print('DynamicLayoutMixin buildLayout: failed to build section '
-              '"${section['type']}": $e');
-        }
+    for (final section in normalizedSections) {
+      if (excludeSectionTypes.contains(section['type'])) continue;
+      try {
+        final widget = _registry.build(section);
+        if (widget != null) widgetList.add(widget);
+      } catch (e) {
+        print('DynamicLayoutMixin buildLayout: failed to build section '
+            '"${section['type']}": $e');
       }
     }
+  }
+
+  Map<String, dynamic>? _normalizeSection(Map raw) {
+    final normalized = <String, dynamic>{};
+    for (final entry in raw.entries) {
+      if (entry.key is String) normalized[entry.key as String] = entry.value;
+    }
+    return normalized.isEmpty ? null : normalized;
   }
 
   /// Build widgets for whatever CMS sections exist, skipping [excludeTypes].
@@ -120,15 +130,17 @@ mixin FoduuStudioLayoutMixin on GetxController {
   List<Widget> buildWidgetsExcluding(List<String> excludeTypes) {
     final result = <Widget>[];
     for (var section in _initialComponents) {
-      if (section is Map<String, dynamic>) {
-        if (excludeTypes.contains(section['type'])) continue;
-        try {
-          final widget = _registry.build(section);
-          if (widget != null) result.add(widget);
-        } catch (e) {
-          print('DynamicLayoutMixin buildWidgetsExcluding: failed to build '
-              'section "${section['type']}": $e');
-        }
+      if (section is! Map) continue;
+      final normalized = _normalizeSection(section);
+      if (normalized == null || excludeTypes.contains(normalized['type'])) {
+        continue;
+      }
+      try {
+        final widget = _registry.build(normalized);
+        if (widget != null) result.add(widget);
+      } catch (e) {
+        print('DynamicLayoutMixin buildWidgetsExcluding: failed to build '
+            'section "${normalized['type']}": $e');
       }
     }
     return result;
@@ -139,7 +151,9 @@ mixin FoduuStudioLayoutMixin on GetxController {
   Map<String, dynamic>? contentJsonFor(String type) {
     for (final section in _initialComponents) {
       if (section is Map && section['type'] == type) {
-        return section['content_json'] as Map<String, dynamic>?;
+        final raw = section['content_json'];
+        if (raw is! Map) return null;
+        return _normalizeSection(raw);
       }
     }
     return null;
@@ -189,10 +203,19 @@ mixin FoduuStudioLayoutMixin on GetxController {
       if (response != null) {
         hasError.value = false;
         errorMessage.value = "";
-        var list = response['sections'];
-        if (list != null && list is List) {
+        final list = response is List
+            ? response
+            : response is Map
+                ? response['sections']
+                : null;
+        if (list is List) {
           _initialComponents = list;
           buildLayout(list);
+        } else {
+          // Keep malformed CMS responses from being treated as an empty
+          // successful page. A later explicit refresh/recovery can retry.
+          hasError.value = true;
+          errorMessage.value = 'Page content could not be displayed.';
         }
       }
 

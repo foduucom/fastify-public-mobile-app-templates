@@ -1,45 +1,33 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:foduu_ecommerce/core/config/app_config.dart';
 
-const appMode = "test";
+/// Compatibility getters keep existing callers on the active tenant config.
+/// Tenant values are resolved once in `main()` before API and socket services
+/// are registered; URLs are derived on access so domain changes cannot leave
+/// stale API or image hosts behind.
+String get appMode => AppConfig.instance.appMode;
 
-// var isWeb = false;
+String get websiteDomain => AppConfig.instance.websiteDomain;
+set websiteDomain(String value) => AppConfig.instance.websiteDomain = value;
 
-// var websiteDomain = isWeb ? "testdemo.vbought.com" : 'Not Provided';
-// var url = isWeb ? "https://${websiteDomain}/" : 'Not Provided';
-// var socketUrl = "https://studio.vbought.com/";
+String get url => AppConfig.instance.url;
+String get socketUrl => AppConfig.instance.socketUrl;
+set socketUrl(String value) => AppConfig.instance.socketUrl = value;
 
-// var ACCESS_KEY =
-//     isWeb ? 'c4144f5a5223976f79ac555d0a95e35f6dd9e34a69e0f935' : 'Not Provided';
+String get ACCESS_KEY => AppConfig.instance.accessKey;
+set ACCESS_KEY(String value) => AppConfig.instance.accessKey = value;
 
-// Instad Mywatch = basicecom
-// var websiteDomain = "mywatch.vbought.com";
+String get assetURL => AppConfig.instance.assetUrl;
+String get apiURL => AppConfig.instance.apiUrl;
 
-var websiteDomain = "jewel-ecomm.foduu.store";
+String get appName => AppConfig.instance.appName;
+String get supportEmail => AppConfig.instance.supportEmail;
+set supportEmail(String value) => AppConfig.instance.supportEmail = value;
+String get supportContact => AppConfig.instance.supportContact;
+set supportContact(String value) => AppConfig.instance.supportContact = value;
 
-var url = "https://${websiteDomain}/";
-// var socketUrl = "https://mywatch.vbought.com/";
-
-// From The start we prefered this url
-var socketUrl = "https://studio.vbought.com/";
-
-//var ACCESS_KEY = '72a5a13ab02a20737217279980c33374f41554ec60742815';
-
-var ACCESS_KEY = 'cd5c79b39997c9de07304c615aaf30a4cfacf4a1dc27b88b';
-// var websiteDomain = "Not Provided";
-// var url = "https://${websiteDomain}/";
-// var socketUrl = "https://studio.vbought.com/";
-
-// var ACCESS_KEY = 'Not provided';
-
-var assetURL = "${url}images/";
-var apiURL = "${url}api/";
-
-const String appName = 'Store';
-String supportEmail = "support@vbought.com";
-String supportContact = "1-800-570-7777";
-
-bool isOtpLogin = false;
+bool get isOtpLogin => AppConfig.instance.isOtpLogin;
+set isOtpLogin(bool value) => AppConfig.instance.isOtpLogin = value;
 
 const Latofont = TextStyle(fontFamily: 'lato');
 

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:foduu_ecommerce/app/routes/app_pages.dart';
+import 'package:foduu_ecommerce/components/order_product_image.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:get/get.dart';
 
@@ -12,7 +12,6 @@ class OrderProductsView extends StatelessWidget {
     final dynamic order = args['order'];
 
     final orderId = (order['order_no'] ?? order['_id'] ?? '').toString();
-    final mongoId = (order['_id'] ?? order['id'] ?? '').toString();
     final paymentStatus = order['payment_status']?.toString() ?? 'pending';
     final currency = (order['currency'] ?? '₹').toString();
     final total = double.tryParse(order['total']?.toString() ?? '0') ?? 0;
@@ -323,70 +322,6 @@ class _ProductTile extends StatelessWidget {
   final dynamic product;
   final String currency;
 
-  // ─── URL Fixers ────────────────────────────────────────────────────────
-  String _constructImageUrl(Map imageObj) {
-    final filepath = imageObj['filepath']?.toString() ?? '';
-    if (filepath.isNotEmpty) {
-      final cleanPath =
-          filepath.startsWith('/') ? filepath.substring(1) : filepath;
-      return 'https://mywatch.vbought.com/images/$cleanPath';
-    }
-    final url = imageObj['download_url']?.toString() ?? '';
-    return _fixImageUrl(url);
-  }
-
-  String _fixImageUrl(String url) {
-    if (url.isEmpty) return '';
-    final uri = Uri.tryParse(url);
-    if (uri == null) return url;
-    if (uri.host.endsWith('.vbought.com') &&
-        uri.host != 'mywatch.vbought.com') {
-      return url.replaceFirst(uri.host, 'mywatch.vbought.com');
-    }
-    return url;
-  }
-
-  String? _extractImageUrl(dynamic product) {
-    try {
-      final productObj = product['product_id'];
-
-      // Case 1: product_id is a fully populated Map
-      if (productObj is Map) {
-        final fi = productObj['featured_image'];
-        if (fi is Map) {
-          final url = _constructImageUrl(fi);
-          if (url.isNotEmpty) return url;
-        }
-
-        final frontImageId = productObj['front_image']?.toString() ?? '';
-        final gallery = productObj['gallery'];
-
-        if (gallery is List && frontImageId.isNotEmpty) {
-          final match = gallery.firstWhere(
-            (g) =>
-                g is Map && (g['_id'] ?? g['id'])?.toString() == frontImageId,
-            orElse: () => null,
-          );
-          if (match != null) {
-            return _constructImageUrl(match);
-          }
-        }
-      }
-
-      // Case 2: Top level direct image (fallback)
-      final directImage = product['image'] ?? product['featured_image'];
-      if (directImage is Map) {
-        return _constructImageUrl(directImage);
-      }
-      if (directImage is String && directImage.startsWith('http')) {
-        return _fixImageUrl(directImage);
-      }
-    } catch (e) {
-      debugPrint('Image extraction error: $e');
-    }
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).colorScheme;
@@ -413,8 +348,6 @@ class _ProductTile extends StatelessWidget {
       }
     }
 
-    final String? imageUrl = _extractImageUrl(product);
-
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
@@ -433,48 +366,12 @@ class _ProductTile extends StatelessWidget {
       child: Row(
         children: [
           // ── Product Image ──
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox(
-              width: 64,
-              height: 64,
-              child: imageUrl != null && imageUrl.isNotEmpty
-                  ? Image.network(
-                      imageUrl,
-                      width: 64,
-                      height: 64,
-                      fit: BoxFit.cover,
-                      // Show shimmer while loading
-                      loadingBuilder: (context, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return Container(
-                          color: theme.surfaceVariant.withOpacity(0.4),
-                          child: Center(
-                            child: SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                value: loadingProgress.expectedTotalBytes !=
-                                        null
-                                    ? loadingProgress.cumulativeBytesLoaded /
-                                        loadingProgress.expectedTotalBytes!
-                                    : null,
-                                color: theme.primary.withOpacity(0.5),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                      // On error: show placeholder
-                      errorBuilder: (context, error, stackTrace) {
-                        debugPrint(
-                            'Image failed to load: $imageUrl\nError: $error');
-                        return _placeholder(theme);
-                      },
-                    )
-                  : _placeholder(theme),
-            ),
+          OrderProductImage(
+            orderLine: product,
+            width: 64,
+            height: 64,
+            radius: 8,
+            fit: BoxFit.cover,
           ),
 
           const SizedBox(width: 12),
@@ -528,15 +425,4 @@ class _ProductTile extends StatelessWidget {
       ),
     );
   }
-
-  Widget _placeholder(ColorScheme theme) => Container(
-        color: theme.surfaceVariant.withOpacity(0.4),
-        child: Center(
-          child: Icon(
-            Icons.shopping_bag_outlined,
-            color: theme.onSurfaceVariant.withOpacity(0.4),
-            size: 26,
-          ),
-        ),
-      );
 }

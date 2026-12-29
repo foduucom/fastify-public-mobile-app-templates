@@ -34,7 +34,13 @@ class SessionService {
   static String? pendingNotice;
 
   /// Settings that are not user data and must survive a sign-out.
-  static const _keptKeys = ['auth_preference', 'store_name', 'isIntroViewed'];
+  static const _keptKeys = [
+    'auth_preference',
+    'store_name',
+    'isIntroViewed',
+    'local_cart',
+    'tenant_config',
+  ];
 
   static void showPendingNotice() {
     final notice = pendingNotice;
@@ -48,6 +54,16 @@ class SessionService {
   /// Firebase or the network.
   static Future<void> clearLocalSession() async {
     final box = GetStorage();
+    // Snapshot the authenticated cart into the existing local-cart key before
+    // the storage wipe. The cart service reconciles any interrupted guest
+    // merge so logout cannot silently discard device or account cart lines.
+    try {
+      if (Get.isRegistered<CartService>()) {
+        CartService.to.prepareGuestCartForSessionEnd();
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('Guest cart preservation failed: $e');
+    }
     final kept = {for (final k in _keptKeys) k: box.read(k)};
     await box.erase();
     for (final e in kept.entries) {
@@ -60,7 +76,7 @@ class SessionService {
         WishListService.to.wishListItems.clear();
       }
       if (Get.isRegistered<CartService>()) {
-        CartService.to.cartItems.clear();
+        CartService.to.restoreGuestCartAfterSessionEnd();
       }
       if (Get.isRegistered<ProfileController>()) {
         Get.find<ProfileController>().profiledata.clear();

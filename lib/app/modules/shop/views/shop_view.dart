@@ -23,185 +23,243 @@ class ShopView extends GetView<ShopController> {
     // Plain Shop landing: the CMS layout fills the screen, so the filter /
     // sort toolbar only shows once the user is looking at a filtered list.
     return Obx(() {
-    final isPlain = controller.isPlainShopEntry.value;
-    return Scaffold(
-      key: scaffoldKey,
-      backgroundColor: colorScheme.background,
-      drawer: ShopFilterDrawer(controller: controller),
-      appBar: AppBar(
+      final isPlain = controller.isPlainShopEntry.value;
+      return Scaffold(
+        key: scaffoldKey,
         backgroundColor: colorScheme.background,
-        elevation: 0,
-        centerTitle: true,
-        leading: Obx(() {
-          if (controller.isPlainShopEntry.value) {
-            return const SizedBox.shrink();
-          }
-          return IconButton(
-            icon: Icon(
-              Icons.arrow_back_ios_new,
-              color: colorScheme.onSurface,
-              size: 20,
-            ),
-            tooltip: 'Back',
-            onPressed: () {
-              if (controller.filterCategoryStack.isNotEmpty) {
-                controller.goUpFilterCategory();
-              } else if (Navigator.canPop(context)) {
-                Get.back();
-              } else if (Get.isRegistered<BottombarController>() &&
-                  Get.find<BottombarController>().popTabHistory()) {
-                // Popped back to previous tab
-              } else {
-                controller.isPlainShopEntry.value = true;
-                controller.fetchLayout(ShopController.pageSlug);
-              }
-            },
-          );
-        }),
-        title: Obx(() {
-          if (controller.isPlainShopEntry.value) {
-            return Text(
-              "Shop",
-              style:
-                  textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+        drawer: ShopFilterDrawer(controller: controller),
+        appBar: AppBar(
+          backgroundColor: colorScheme.background,
+          elevation: 0,
+          centerTitle: true,
+          leading: Obx(() {
+            if (controller.isPlainShopEntry.value) {
+              return const SizedBox.shrink();
+            }
+            return IconButton(
+              icon: Icon(
+                Icons.arrow_back_ios_new,
+                color: colorScheme.onSurface,
+                size: 20,
+              ),
+              tooltip: 'Back',
+              onPressed: () {
+                if (controller.filterCategoryStack.isNotEmpty) {
+                  controller.goUpFilterCategory();
+                } else if (Navigator.canPop(context)) {
+                  Get.back();
+                } else if (Get.isRegistered<BottombarController>() &&
+                    Get.find<BottombarController>().popTabHistory()) {
+                  // Popped back to previous tab
+                } else {
+                  controller.isPlainShopEntry.value = true;
+                  controller.fetchLayout(ShopController.pageSlug);
+                }
+              },
             );
-          }
-          return Column(
-            children: [
-              Text(
-                controller.collectionName.value,
+          }),
+          title: Obx(() {
+            if (controller.isPlainShopEntry.value) {
+              return Text(
+                "Shop",
                 style:
                     textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              Text(
-                "${controller.totalProducts.value} items",
-                style: textTheme.bodySmall
-                    ?.copyWith(color: colorScheme.onSurfaceVariant),
-              ),
-            ],
-          );
-        }),
-        bottom: isPlain ? null : PreferredSize(
-          preferredSize: const Size.fromHeight(52),
+              );
+            }
+            return Column(
+              children: [
+                Text(
+                  controller.collectionName.value,
+                  style: textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  "${controller.totalProducts.value} items",
+                  style: textTheme.bodySmall
+                      ?.copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+              ],
+            );
+          }),
+          bottom: isPlain
+              ? null
+              : PreferredSize(
+                  preferredSize: const Size.fromHeight(104),
+                  child: Obx(() {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: _FilterTrigger(
+                                  count: controller.activeFilterCount,
+                                  onTap: () {
+                                    controller.ensureFilterDataLoaded();
+                                    controller.ensureCategoryTreeLoaded();
+                                    scaffoldKey.currentState?.openDrawer();
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: PopupMenuButton<ShopSortOption>(
+                                  onSelected: controller.applySortOption,
+                                  itemBuilder: (_) => [
+                                    CheckedPopupMenuItem(
+                                      value: ShopSortOption.featured,
+                                      checked:
+                                          controller.selectedSortOption.value ==
+                                              ShopSortOption.featured,
+                                      child: const Text("Featured"),
+                                    ),
+                                    CheckedPopupMenuItem(
+                                      value: ShopSortOption.priceLowHigh,
+                                      checked:
+                                          controller.selectedSortOption.value ==
+                                              ShopSortOption.priceLowHigh,
+                                      child: const Text("Price: Low to High"),
+                                    ),
+                                    CheckedPopupMenuItem(
+                                      value: ShopSortOption.priceHighLow,
+                                      checked:
+                                          controller.selectedSortOption.value ==
+                                              ShopSortOption.priceHighLow,
+                                      child: const Text("Price: High to Low"),
+                                    ),
+                                    CheckedPopupMenuItem(
+                                      value: ShopSortOption.newest,
+                                      checked:
+                                          controller.selectedSortOption.value ==
+                                              ShopSortOption.newest,
+                                      child: const Text("Newest"),
+                                    ),
+                                    CheckedPopupMenuItem(
+                                      value: ShopSortOption.trending,
+                                      checked:
+                                          controller.selectedSortOption.value ==
+                                              ShopSortOption.trending,
+                                      child: const Text("Trending"),
+                                    ),
+                                  ],
+                                  child:
+                                      _SortTrigger(label: controller.sortLabel),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: controller.isListView.value
+                                    ? 'Show grid'
+                                    : 'Show list',
+                                onPressed: controller.isListView.toggle,
+                                icon: Icon(controller.isListView.value
+                                    ? Icons.grid_view_rounded
+                                    : Icons.view_list_rounded),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            height: 38,
+                            child: TextField(
+                              controller: controller.productSearchController,
+                              onChanged: controller.onProductSearchChanged,
+                              textInputAction: TextInputAction.search,
+                              decoration: InputDecoration(
+                                hintText: 'Search products',
+                                prefixIcon:
+                                    const Icon(Icons.search_rounded, size: 20),
+                                suffixIcon: controller
+                                        .productSearchText.value.isEmpty
+                                    ? null
+                                    : IconButton(
+                                        tooltip: 'Clear search',
+                                        onPressed: () {
+                                          controller.productSearchController
+                                              .clear();
+                                          controller.onProductSearchChanged('');
+                                        },
+                                        icon: const Icon(Icons.close_rounded,
+                                            size: 18),
+                                      ),
+                                filled: true,
+                                fillColor: colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.45),
+                                contentPadding:
+                                    const EdgeInsets.symmetric(vertical: 8),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                  borderSide: BorderSide.none,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ),
+        ),
+        body: PopScope(
+          canPop: controller.filterCategoryStack.isEmpty &&
+              controller.isPlainShopEntry.value,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            if (controller.filterCategoryStack.isNotEmpty) {
+              controller.goUpFilterCategory();
+              return;
+            }
+            if (Navigator.canPop(context)) {
+              Get.back();
+              return;
+            }
+            if (Get.isRegistered<BottombarController>() &&
+                Get.find<BottombarController>().popTabHistory()) {
+              return;
+            }
+            if (!controller.isPlainShopEntry.value) {
+              controller.isPlainShopEntry.value = true;
+              controller.fetchLayout(ShopController.pageSlug);
+              return;
+            }
+          },
           child: Obx(() {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Row(
-                children: [
-                  Flexible(
-                    child: _FilterTrigger(
-                      count: controller.activeFilterCount,
-                      onTap: () {
-                        controller.ensureFilterDataLoaded();
-                        controller.ensureCategoryTreeLoaded();
-                        scaffoldKey.currentState?.openDrawer();
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: PopupMenuButton<ShopSortOption>(
-                      onSelected: controller.applySortOption,
-                      itemBuilder: (_) => [
-                        CheckedPopupMenuItem(
-                          value: ShopSortOption.featured,
-                          checked: controller.selectedSortOption.value ==
-                              ShopSortOption.featured,
-                          child: const Text("Featured"),
+            if (controller.isPlainShopEntry.value) {
+              return FoduuStudioLayoutView(
+                onRefresh: () =>
+                    controller.fetchLayout(ShopController.pageSlug),
+                widgetList: controller.widgetList,
+                isLoading: controller.isLayoutLoading,
+                hasError: controller.hasError,
+              );
+            }
+            // ── FILTERED / DASHBOARD ENTRY ──
+            return Column(
+              children: [
+                // ── CMS FREE-WILL SECTIONS (banner, rich_text, etc.) ──
+                ...controller.buildWidgetsExcluding(['categories', 'products']),
+
+                // ── ACTIVE FILTER CHIPS (Horizontal Scroll) ──
+                if (_hasActiveFilters()) _buildActiveFilterChips(colorScheme),
+
+                // ── SUB CATEGORY STRIP (only when entered with category context) ──
+                _buildSubCategorySection(colorScheme),
+
+                // ── PRODUCT GRID ──
+                Expanded(
+                  child: controller.isLoading.value
+                      ? _buildGridShimmer()
+                      : RefreshIndicator(
+                          onRefresh: () =>
+                              controller.fetchProducts(isRefresh: true),
+                          child: _buildProductGrid(colorScheme, textTheme),
                         ),
-                        CheckedPopupMenuItem(
-                          value: ShopSortOption.priceLowHigh,
-                          checked: controller.selectedSortOption.value ==
-                              ShopSortOption.priceLowHigh,
-                          child: const Text("Price: Low to High"),
-                        ),
-                        CheckedPopupMenuItem(
-                          value: ShopSortOption.priceHighLow,
-                          checked: controller.selectedSortOption.value ==
-                              ShopSortOption.priceHighLow,
-                          child: const Text("Price: High to Low"),
-                        ),
-                        CheckedPopupMenuItem(
-                          value: ShopSortOption.newest,
-                          checked: controller.selectedSortOption.value ==
-                              ShopSortOption.newest,
-                          child: const Text("Newest"),
-                        ),
-                        CheckedPopupMenuItem(
-                          value: ShopSortOption.trending,
-                          checked: controller.selectedSortOption.value ==
-                              ShopSortOption.trending,
-                          child: const Text("Trending"),
-                        ),
-                      ],
-                      child: _SortTrigger(label: controller.sortLabel),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             );
           }),
         ),
-      ),
-      body: PopScope(
-        canPop: controller.filterCategoryStack.isEmpty &&
-            controller.isPlainShopEntry.value,
-        onPopInvokedWithResult: (didPop, _) {
-          if (didPop) return;
-          if (controller.filterCategoryStack.isNotEmpty) {
-            controller.goUpFilterCategory();
-            return;
-          }
-          if (Navigator.canPop(context)) {
-            Get.back();
-            return;
-          }
-          if (Get.isRegistered<BottombarController>() &&
-              Get.find<BottombarController>().popTabHistory()) {
-            return;
-          }
-          if (!controller.isPlainShopEntry.value) {
-            controller.isPlainShopEntry.value = true;
-            controller.fetchLayout(ShopController.pageSlug);
-            return;
-          }
-        },
-        child: Obx(() {
-          if (controller.isPlainShopEntry.value) {
-            return FoduuStudioLayoutView(
-              onRefresh: () => controller.fetchLayout(ShopController.pageSlug),
-              widgetList: controller.widgetList,
-              isLoading: controller.isLayoutLoading,
-              hasError: controller.hasError,
-            );
-          }
-          // ── FILTERED / DASHBOARD ENTRY ──
-          return Column(
-            children: [
-              // ── CMS FREE-WILL SECTIONS (banner, rich_text, etc.) ──
-              ...controller.buildWidgetsExcluding(['categories', 'products']),
-
-              // ── ACTIVE FILTER CHIPS (Horizontal Scroll) ──
-              if (_hasActiveFilters()) _buildActiveFilterChips(colorScheme),
-
-              // ── SUB CATEGORY STRIP (only when entered with category context) ──
-              _buildSubCategorySection(colorScheme),
-
-              // ── PRODUCT GRID ──
-              Expanded(
-                child: controller.isLoading.value
-                    ? _buildGridShimmer()
-                    : RefreshIndicator(
-                        onRefresh: () =>
-                            controller.fetchProducts(isRefresh: true),
-                        child: _buildProductGrid(colorScheme, textTheme),
-                      ),
-              ),
-            ],
-          );
-        }),
-      ),
-    );
+      );
     });
   }
 
@@ -390,10 +448,11 @@ class ShopView extends GetView<ShopController> {
         externalIsLoadingMore: controller.isFetchingMore.value,
         onLoadMore: () => controller.fetchProducts(isRefresh: false),
         hideHeader: true,
-        contentJson: const {
-          'view': 'grid',
+        contentJson: {
+          'view': controller.isListView.value ? 'list' : 'grid',
           'layout': 'standard',
-          'columns': '2',
+          'columns': controller.isListView.value ? '1' : '2',
+          'list_view_type': 'vertical',
         },
       ),
     );

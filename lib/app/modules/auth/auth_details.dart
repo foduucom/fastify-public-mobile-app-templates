@@ -53,6 +53,39 @@ class AuthDetails with BaseController {
     }
   }
 
+  /// Returns whether a locally stored customer session is still usable.
+  ///
+  /// Some older backend responses only provide a token and no expiry. Those
+  /// sessions remain usable until logout; a supplied but malformed expiry is
+  /// treated as invalid so protected routes fail closed.
+  static bool hasLocalCustomerSession() {
+    if (!isUserLogin()) return false;
+
+    final token = getToken()?.toString().trim();
+    if (token == null || token.isEmpty) return false;
+
+    final rawExpiry = box.read('tokenExpiry');
+    if (rawExpiry == null || rawExpiry.toString().trim().isEmpty) return true;
+
+    DateTime? expiry;
+    if (rawExpiry is DateTime) {
+      expiry = rawExpiry;
+    } else {
+      final value = rawExpiry.toString().trim();
+      final numeric = num.tryParse(value);
+      if (numeric != null) {
+        final milliseconds = numeric.abs() < 100000000000
+            ? numeric.toInt() * 1000
+            : numeric.toInt();
+        expiry = DateTime.fromMillisecondsSinceEpoch(milliseconds);
+      } else {
+        expiry = DateTime.tryParse(value);
+      }
+    }
+
+    return expiry != null && expiry.isAfter(DateTime.now());
+  }
+
   static String? getToken() {
     var token = box.read('token');
     if (token != null) {
@@ -81,20 +114,75 @@ class AuthDetails with BaseController {
   //   }
   // }
 
-  static void saveLoginResponse(dynamic response) {
-    if (response != null) {
-      box.write('userData', response);
-      box.write('isLogin', true);
-
-      if (response['token'] != null) {
-        if (response['token'] is Map) {
-          box.write('token', response['token']['value']);
-          box.write('tokenExpiry', response['token']['expiry']);
-        } else {
-          box.write('token', response['token']);
-        }
-      }
+  static String? _tokenFromResponse(dynamic response) {
+    if (response is! Map) return null;
+    final data = response['data'] is Map ? response['data'] as Map : response;
+    dynamic token = data['token'] ??
+        data['access_token'] ??
+        response['token'] ??
+        response['access_token'];
+    if (token is Map) {
+      token = token['value'] ?? token['access_token'] ?? token['token'];
     }
+    final normalized = token?.toString().trim();
+    return normalized == null || normalized.isEmpty ? null : normalized;
+  }
+
+  static bool hasUsableLoginToken(dynamic response) =>
+      _tokenFromResponse(response) != null;
+
+  static bool saveLoginResponse(dynamic response, {bool markLoggedIn = true}) {
+    if (response is! Map) return false;
+    final data = response['data'] is Map ? response['data'] as Map : response;
+    final rawToken = data['token'] ??
+        data['access_token'] ??
+        response['token'] ??
+        response['access_token'];
+    dynamic expiry;
+    if (rawToken is Map) {
+      expiry =
+          rawToken['expiry'] ?? rawToken['expires_at'] ?? rawToken['expiresAt'];
+    } else {
+      expiry = data['token_expiry'] ??
+          data['expires_at'] ??
+          response['token_expiry'] ??
+          response['expires_at'];
+    }
+    final token = _tokenFromResponse(response);
+    if (token == null || token.isEmpty) {
+      box.write('isLogin', false);
+      box.remove('token');
+      box.remove('tokenExpiry');
+      box.remove('userData');
+      return false;
+    }
+
+    box.write('token', token);
+    if (expiry != null && expiry.toString().trim().isNotEmpty) {
+      box.write('tokenExpiry', expiry);
+    } else {
+      box.remove('tokenExpiry');
+    }
+    box.write('userData', response);
+    if (markLoggedIn) box.write('isLogin', true);
+    return true;
+  }
+
+  static bool completeLogin() {
+    final token = getToken()?.toString().trim();
+    if (token == null || token.isEmpty) {
+      box.write('isLogin', false);
+      return false;
+    }
+    box.write('isLogin', true);
+    return true;
+  }
+
+  static Future<void> discardPendingLogin() async {
+    box.write('isLogin', false);
+    await box.remove('token');
+    await box.remove('tokenExpiry');
+    await box.remove('userData');
   }
 
   static dynamic getUserDetails() {

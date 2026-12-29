@@ -231,6 +231,38 @@ class HelpandsupportView extends GetView<HelpandsupportController> {
                   );
                 }
 
+                if (controller.hasError.value) {
+                  return Card(
+                    elevation: 0,
+                    color: surfaceColor,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: borderColor),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        children: [
+                          Text(
+                            'FAQs could not be loaded.',
+                            style: TextStyle(
+                              fontFamily: 'lato',
+                              fontSize: 13,
+                              color: secondaryTextColor,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          TextButton.icon(
+                            onPressed: controller.getFaqs,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try again'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
                 if (controller.faqs.isEmpty) {
                   return Card(
                     elevation: 0,
@@ -289,7 +321,8 @@ class HelpandsupportView extends GetView<HelpandsupportController> {
                       child: ExpansionTile(
                         tilePadding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 4),
-                        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        childrenPadding:
+                            const EdgeInsets.fromLTRB(16, 0, 16, 16),
                         title: Text(
                           question,
                           style: TextStyle(
@@ -316,14 +349,12 @@ class HelpandsupportView extends GetView<HelpandsupportController> {
                           if (subFaqs.isNotEmpty) ...[
                             if (answer.isNotEmpty) const SizedBox(height: 10),
                             ...subFaqs.map((sub) {
-                              final subQ = (sub['name'] ??
-                                      sub['question'] ??
-                                      'Detail')
-                                  .toString();
-                              final subA = (sub['answer'] ??
-                                      sub['description'] ??
-                                      '')
-                                  .toString();
+                              final subQ =
+                                  (sub['name'] ?? sub['question'] ?? 'Detail')
+                                      .toString();
+                              final subA =
+                                  (sub['answer'] ?? sub['description'] ?? '')
+                                      .toString();
                               return Padding(
                                 padding: const EdgeInsets.only(top: 8),
                                 child: Column(

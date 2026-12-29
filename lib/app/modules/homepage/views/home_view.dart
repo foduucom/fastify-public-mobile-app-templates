@@ -1,19 +1,16 @@
 import 'package:foduu_ecommerce/services/api_health_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
 import '../../../../components/shimmer/home_shimmer.dart';
 import 'package:foduu_ecommerce/core/services/wishlistService.dart';
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/app/modules/bottomar/controllers/bottombar_controller.dart';
 import 'package:foduu_ecommerce/app/modules/homepage/controllers/homepage_controller.dart';
-import 'package:foduu_ecommerce/app/modules/notification/controller/notification_controller.dart';
-import 'package:foduu_ecommerce/app/modules/wishlist/controllers/wishlist_controller.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
+import 'package:foduu_ecommerce/app/routes/auth_navigation.dart';
 import 'package:foduu_ecommerce/components/buttons/appbutton.dart';
 import 'package:foduu_ecommerce/components/commonWidgets/appbarIcons.dart';
 import '../../../../components/studio_widget/customDrawer.dart';
-import 'package:foduu_ecommerce/constants/constants.dart';
 import 'package:foduu_ecommerce/constants/theme.dart';
 import '../../../../core/foduuStudio/foduu_studio_layout_view.dart';
 import 'package:foduu_ecommerce/helpers/socket_helper.dart';
@@ -119,7 +116,10 @@ class Testinghome extends GetView<HomepageController> {
                         itemText: 'Login',
                         keypressEvent: () {
                           // Removed the unused isOtpLogin check
-                          Get.offAllNamed(Routes.LOGIN);
+                          AuthNavigation.offAllToProtected(
+                            Routes.BOTTOMBAR,
+                            arguments: {'index': 4},
+                          );
                         }),
                   ),
                 ],
@@ -129,9 +129,9 @@ class Testinghome extends GetView<HomepageController> {
       body: Obx(() {
         // After a few seconds of an unreachable backend the layout view
         // swaps the skeleton for a friendly retry state.
-        final backendDown = ApiHealthService.maybe?.status.value ==
-                ApiHealth.down &&
-            controller.widgetList.isEmpty;
+        final backendDown =
+            ApiHealthService.maybe?.status.value == ApiHealth.down &&
+                controller.widgetList.isEmpty;
         if (controller.isLoading.value && !backendDown) {
           return const HomeShimmer();
         }

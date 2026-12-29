@@ -24,7 +24,14 @@ class _BadgeData {
 }
 
 class ProductView extends GetView<ProductController> {
-  ProductView({Key? key}) : super(key: key);
+  ProductView({Key? key, String? tag})
+      : _controllerTag = tag,
+        super(key: key);
+
+  final String? _controllerTag;
+
+  @override
+  String? get tag => _controllerTag;
 
   Widget _buildBadges(BuildContext context, Map<String, dynamic> details) {
     final badges = <_BadgeData>[];
@@ -259,7 +266,8 @@ class ProductView extends GetView<ProductController> {
             const SizedBox(width: 8),
             Text(
               'Tags',
-              style: txtTheme().titleLarge!.copyWith(fontWeight: FontWeight.bold),
+              style:
+                  txtTheme().titleLarge!.copyWith(fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -450,7 +458,9 @@ class ProductView extends GetView<ProductController> {
                                   children: [
                                     Text(
                                       "₹${priceInfo['productPrice']}",
-                                      style: Theme.of(context).textTheme.titleLarge,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge,
                                     ),
                                     const SizedBox(width: 08),
                                     priceInfo['salePrice'] == "0" ||
@@ -462,8 +472,8 @@ class ProductView extends GetView<ProductController> {
                                                 .textTheme
                                                 .titleMedium
                                                 ?.copyWith(
-                                                  decoration:
-                                                      TextDecoration.lineThrough,
+                                                  decoration: TextDecoration
+                                                      .lineThrough,
                                                   color: Theme.of(
                                                     context,
                                                   ).colorScheme.outline,
@@ -551,10 +561,9 @@ class ProductView extends GetView<ProductController> {
                                                 ),
                                           ),
                                           Obx(() {
-                                            final currentSelection =
-                                                controller.selectedVariant[
-                                                    controller
-                                                        .labels[parentIndex]];
+                                            final currentSelection = controller
+                                                    .selectedVariant[
+                                                controller.labels[parentIndex]];
                                             return Text(
                                               currentSelection?.toString() ??
                                                   '',
@@ -669,70 +678,75 @@ class ProductView extends GetView<ProductController> {
                           }
                           if (isComingSoon) return const SizedBox.shrink();
                           return Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              "Quantity:",
-                              style: txtTheme().titleLarge!.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                            ),
-                            Container(
-                              width: Get.width * 0.32,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  IconButton(
-                                    onPressed: () {
-                                      controller.decrement();
-                                    },
-                                    icon: Container(
-                                      padding: const EdgeInsets.all(0.01),
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(02),
-                                        border: Border.all(
-                                          width: 1.2,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.outline,
-                                        ),
-                                      ),
-                                      child: const Icon(Icons.remove, size: 14),
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                "Quantity:",
+                                style: txtTheme().titleLarge!.copyWith(
+                                      fontWeight: FontWeight.bold,
                                     ),
-                                  ),
-                                  Obx(() {
-                                    return Text(
-                                      controller.count.toString(),
-                                      style: const TextStyle(fontWeight: FontWeight.bold),
-                                    );
-                                  }),
-                                  IconButton(
-                                    onPressed: () {
-                                      controller.increment();
-                                    },
-                                    icon: Container(
-                                      padding: const EdgeInsets.all(0.01),
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(02),
-                                        border: Border.all(
-                                          width: 1.2,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.outline,
-                                        ),
-                                      ),
-                                      child: const Icon(Icons.add, size: 14),
-                                    ),
-                                  ),
-                                ],
                               ),
-                            ),
-                          ],
-                        );
+                              Container(
+                                width: Get.width * 0.32,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    IconButton(
+                                      onPressed: () {
+                                        controller.decrement();
+                                      },
+                                      icon: Container(
+                                        padding: const EdgeInsets.all(0.01),
+                                        decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(02),
+                                          border: Border.all(
+                                            width: 1.2,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.outline,
+                                          ),
+                                        ),
+                                        child:
+                                            const Icon(Icons.remove, size: 14),
+                                      ),
+                                    ),
+                                    Obx(() {
+                                      return Text(
+                                        controller.count.toString(),
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold),
+                                      );
+                                    }),
+                                    IconButton(
+                                      onPressed: () {
+                                        controller.increment();
+                                      },
+                                      icon: Container(
+                                        padding: const EdgeInsets.all(0.01),
+                                        decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(02),
+                                          border: Border.all(
+                                            width: 1.2,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.outline,
+                                          ),
+                                        ),
+                                        child: const Icon(Icons.add, size: 14),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
                         }),
                         // Tags
                         Obx(() {
@@ -821,7 +835,8 @@ class ProductView extends GetView<ProductController> {
     );
   }
 
-  Widget _buildReviewsSection(BuildContext context, ProductController controller) {
+  Widget _buildReviewsSection(
+      BuildContext context, ProductController controller) {
     return Obx(() {
       if (controller.isLoadingReviews.value) {
         return const Padding(
@@ -830,13 +845,9 @@ class ProductView extends GetView<ProductController> {
         );
       }
 
-      final summary = controller.reviewsData['summary'];
-      final reviewsObj = controller.reviewsData['reviews'];
-      if (summary == null || reviewsObj == null) {
-        return const SizedBox.shrink();
-      }
-
-      final docs = reviewsObj['docs'] as List? ?? [];
+      final rawSummary = controller.reviewsData['summary'];
+      final summary = rawSummary is Map ? rawSummary : const <String, dynamic>{};
+      final docs = controller.visibleReviews;
       final averageRating =
           double.tryParse(summary['average_rating']?.toString() ?? '0.0') ??
               0.0;
@@ -870,6 +881,48 @@ class ProductView extends GetView<ProductController> {
               ],
             ),
             const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              children: List.generate(5, (index) {
+                final rating = index + 1;
+                return FilterChip(
+                  label: Text('$rating ★'),
+                  selected: controller.selectedReviewRating.value == rating,
+                  onSelected: (_) => controller.toggleReviewRating(rating),
+                  showCheckmark: false,
+                );
+              }),
+            ),
+            if (controller.selectedReviewRating.value != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => controller.selectedReviewRating.value = null,
+                  icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                  label: const Text('Clear rating filter'),
+                ),
+              ),
+            if (controller.reviewLoadError.value.isNotEmpty)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(controller.reviewLoadError.value)),
+                    TextButton(
+                      onPressed: controller.isLoadingReviews.value
+                          ? null
+                          : controller.retryProductReviews,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
             if (totalReviews > 0) ...[
               // Breakdown stats
               Container(
@@ -884,93 +937,108 @@ class ProductView extends GetView<ProductController> {
                   ),
                 ),
                 child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        averageRating.toStringAsFixed(1),
-                        style: const TextStyle(
-                            fontSize: 48,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'Lato'),
-                      ),
-                      RatingBarIndicator(
-                        rating: averageRating,
-                        itemBuilder: (context, index) => Icon(
-                          Icons.star,
-                          color: Theme.of(context).colorScheme.primary,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          averageRating.toStringAsFixed(1),
+                          style: const TextStyle(
+                              fontSize: 48,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'Lato'),
                         ),
-                        unratedColor: Theme.of(context).colorScheme.outline,
-                        itemCount: 5,
-                        itemSize: 18.0,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        "$totalReviews reviews",
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.outline,
-                            fontSize: 12),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 24),
-                  Expanded(
-                    child: Column(
-                      children: List.generate(5, (index) {
-                        final star = 5 - index;
-                        final count = int.tryParse(
-                                breakdown[star.toString()]?.toString() ??
-                                    '0') ??
-                            0;
-                        final pct =
-                            totalReviews > 0 ? count / totalReviews : 0.0;
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2.0),
-                          child: Row(
-                            children: [
-                              Text("$star star",
-                                  style: const TextStyle(
-                                      fontSize: 12, fontFamily: 'Lato')),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: LinearProgressIndicator(
-                                    value: pct,
-                                    backgroundColor: Theme.of(context)
-                                        .colorScheme
-                                        .outline
-                                        .withOpacity(0.1),
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                        Theme.of(context).colorScheme.primary),
-                                    minHeight: 6,
+                        RatingBarIndicator(
+                          rating: averageRating,
+                          itemBuilder: (context, index) => Icon(
+                            Icons.star,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          unratedColor: Theme.of(context).colorScheme.outline,
+                          itemCount: 5,
+                          itemSize: 18.0,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          "$totalReviews reviews",
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.outline,
+                              fontSize: 12),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(width: 24),
+                    Expanded(
+                      child: Column(
+                        children: List.generate(5, (index) {
+                          final star = 5 - index;
+                          final count = int.tryParse(
+                                  breakdown[star.toString()]?.toString() ??
+                                      '0') ??
+                              0;
+                          final pct =
+                              totalReviews > 0 ? count / totalReviews : 0.0;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2.0),
+                            child: Row(
+                              children: [
+                                Text("$star star",
+                                    style: const TextStyle(
+                                        fontSize: 12, fontFamily: 'Lato')),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: LinearProgressIndicator(
+                                      value: pct,
+                                      backgroundColor: Theme.of(context)
+                                          .colorScheme
+                                          .outline
+                                          .withOpacity(0.1),
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                          Theme.of(context)
+                                              .colorScheme
+                                              .primary),
+                                      minHeight: 6,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text("$count",
-                                  style: const TextStyle(
-                                      fontSize: 12, fontFamily: 'Lato')),
-                            ],
-                          ),
-                        );
-                      }),
+                                const SizedBox(width: 8),
+                                Text("$count",
+                                    style: const TextStyle(
+                                        fontSize: 12, fontFamily: 'Lato')),
+                              ],
+                            ),
+                          );
+                        }),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
                 ),
               ),
               const SizedBox(height: 20),
               // Reviews List
+              if (docs.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: Text(
+                    'No reviews match this rating yet.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+                  ),
+                )
+              else
               ListView.separated(
                 physics: const NeverScrollableScrollPhysics(),
                 shrinkWrap: true,
                 itemCount: docs.length,
                 separatorBuilder: (context, index) => const Divider(height: 24),
                 itemBuilder: (context, index) {
-                  final reviewItem = docs[index] as Map;
+                  final reviewItem = docs[index] is Map
+                      ? docs[index] as Map
+                      : const <String, dynamic>{};
                   final name = reviewItem['name']?.toString() ?? 'Anonymous';
                   final comment = reviewItem['comment']?.toString() ?? '';
                   final rating =
@@ -1050,7 +1118,7 @@ class ProductView extends GetView<ProductController> {
                   );
                 },
               ),
-            ] else ...[
+            ] else if (controller.reviewLoadError.value.isEmpty) ...[
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(24),
@@ -1142,7 +1210,9 @@ class ProductView extends GetView<ProductController> {
                     height: 5,
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.outline
+                      color: Theme.of(context)
+                          .colorScheme
+                          .outline
                           .withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -1177,8 +1247,7 @@ class ProductView extends GetView<ProductController> {
                         Get.toNamed(Routes.CART);
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor:
-                            Theme.of(context).colorScheme.primary,
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 10),
                         shape: RoundedRectangleBorder(
@@ -1211,8 +1280,7 @@ class ProductView extends GetView<ProductController> {
                 Obx(() {
                   final productDetails = controller.productDetials;
                   if (productDetails.isEmpty) return const SizedBox.shrink();
-                  final details =
-                      Map<String, dynamic>.from(productDetails);
+                  final details = Map<String, dynamic>.from(productDetails);
                   final imgUrl = ProductHelper.getProductImage(
                     details,
                     variantIndex: controller.selectedVariantIndex.value,
@@ -1237,7 +1305,8 @@ class ProductView extends GetView<ProductController> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: (imgUrl.isNotEmpty && imgUrl != HelperFunctions.getNoImage())
+                          child: (imgUrl.isNotEmpty &&
+                                  imgUrl != HelperFunctions.getNoImage())
                               ? CachedNetworkImage(
                                   imageUrl: imgUrl,
                                   width: 48,
@@ -1278,9 +1347,7 @@ class ProductView extends GetView<ProductController> {
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .primary,
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                             ],

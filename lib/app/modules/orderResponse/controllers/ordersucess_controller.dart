@@ -1,7 +1,5 @@
-import 'package:flutter/cupertino.dart';
 import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
-import 'package:foduu_ecommerce/app/data/models/region_model.dart';
 import 'package:foduu_ecommerce/app/data/services/region_service.dart';
 import 'package:foduu_ecommerce/app/modules/cart/controllers/cart_controller.dart';
 import 'package:foduu_ecommerce/core/services/cartServcie.dart';
@@ -56,8 +54,8 @@ class OrderSuccessController extends GetxController with BaseController {
       if (Get.isRegistered<CartService>()) {
         CartService.to.fetchCart();
       }
-    } catch (e) {
-      print('Error refreshing cart after order: $e');
+    } catch (_) {
+      print('Could not refresh the cart after order.');
     }
   }
 
@@ -71,8 +69,6 @@ class OrderSuccessController extends GetxController with BaseController {
       var response = await BasicProvider("order/${id.value}")
           .getRequest()
           .catchError(handleError);
-
-      printInfo(info: 'OrderDetail response: $response');
 
       if (response == null) return;
 
@@ -91,8 +87,8 @@ class OrderSuccessController extends GetxController with BaseController {
           ? Map<String, dynamic>.from(orderData['address'])
           : {};
       await _resolveAddressNames();
-    } catch (e) {
-      print('Error in OrderDetail $e');
+    } catch (_) {
+      print('Could not refresh order details.');
     } finally {
       isLoading.value = false;
     }
@@ -134,8 +130,8 @@ class OrderSuccessController extends GetxController with BaseController {
           return;
         }
       }
-    } catch (e) {
-      print('Error matching with AddressListController: $e');
+    } catch (_) {
+      print('Could not match the saved order address.');
     }
 
     // Fallback: Resolve via API calls if they are hexadecimal IDs
@@ -196,8 +192,8 @@ class OrderSuccessController extends GetxController with BaseController {
         }
       }
       address.refresh();
-    } catch (e) {
-      print('Error resolving address names in success controller: $e');
+    } catch (_) {
+      print('Could not resolve order address details.');
     }
   }
 }

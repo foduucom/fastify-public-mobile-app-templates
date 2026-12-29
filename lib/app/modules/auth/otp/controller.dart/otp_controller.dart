@@ -9,7 +9,7 @@ import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
-enum OtpContext { login, register }
+enum OtpContext { login, register, forgotPassword }
 
 class OtpController extends GetxController with BaseController {
   var isLoading = false.obs;
@@ -20,7 +20,12 @@ class OtpController extends GetxController with BaseController {
 
   // Context-specific variables
   var email = "".obs;
+  var mobile = ''.obs;
+  var countryCode = ''.obs;
   var otpContext = OtpContext.login.obs;
+  String? _redirectRoute;
+  dynamic _redirectArgs;
+  Map<String, String>? _redirectParameters;
 
   @override
   Future<void> onInit() async {
@@ -28,17 +33,32 @@ class OtpController extends GetxController with BaseController {
 
     // Get arguments passed from login/register screen
     final args = Get.arguments;
-    if (args != null) {
+    if (args is Map) {
       email.value = args['email'] ?? '';
-      otpLength.value = args['codeLength'] ?? 6;
+      mobile.value = args['mobile']?.toString() ?? '';
+      countryCode.value = args['country_code']?.toString() ?? '';
+      final parsedLength = int.tryParse(args['codeLength']?.toString() ?? '');
+      if (parsedLength != null && parsedLength > 0)
+        otpLength.value = parsedLength;
 
       // Determine context
-      String contextStr = args['context'] ?? 'login';
-      otpContext.value =
-          contextStr == 'register' ? OtpContext.register : OtpContext.login;
-
-      print(
-          'OTP Screen - Email: ${email.value}, Context: ${otpContext.value}, Length: ${otpLength.value}');
+      final contextStr = args['context']?.toString() ?? 'login';
+      otpContext.value = switch (contextStr) {
+        'register' => OtpContext.register,
+        'forgotPassword' => OtpContext.forgotPassword,
+        _ => OtpContext.login,
+      };
+      final route = args['redirectRoute']?.toString().trim();
+      if (route != null && route.startsWith('/') && route != Routes.LOGIN) {
+        _redirectRoute = route;
+        _redirectArgs = args['redirectArgs'];
+        final parameters = args['redirectParameters'];
+        if (parameters is Map) {
+          _redirectParameters = parameters.map(
+            (key, value) => MapEntry(key.toString(), value.toString()),
+          );
+        }
+      }
     }
   }
 
@@ -52,8 +72,9 @@ class OtpController extends GetxController with BaseController {
 
   /// Verify OTP based on context
   Future<void> verifyOtp({required String otp}) async {
+    if (isLoading.value) return;
     otpCode.value = otp;
-    if (otpCode == "" || otpCode.value.length < otpLength.value) {
+    if (otpCode.value.isEmpty || otpCode.value.length < otpLength.value) {
       HelperFunctions().showSnackBarError("Please enter OTP");
       return;
     }
@@ -61,78 +82,111 @@ class OtpController extends GetxController with BaseController {
     isLoading(true);
 
     try {
-      var body = {};
-      if (otpContext.value == OtpContext.login) {
-        body = {
-          'email': email.value,
-          'otp': otp,
-          // 'device_details': await HelperFunctions.getDeviceDetails(),
-        };
+      final body = <String, dynamic>{'otp': otp};
+      if (mobile.value.isNotEmpty) {
+        body['mobile'] = mobile.value;
+        if (countryCode.value.isNotEmpty) {
+          body['country_code'] = countryCode.value;
+        }
       } else {
-        body = {
-          'email': email.value,
-          'otp': otp,
-          // 'device_details': await HelperFunctions.getDeviceDetails(),
-        };
+        body['email'] = email.value;
       }
-
-      print('body ${body}');
 
       var response = await BasicProvider('auth/verify-otp')
           .postRequest(body)
           .catchError(handleError);
 
-      print('response from otp controller api response ${response}');
-
       if (response != null) {
-        AuthDetails.saveLoginResponse(response);
+        if (otpContext.value == OtpContext.forgotPassword) {
+          HelperFunctions().showSnackBarError(
+            'Password reset is not available for this account flow yet.',
+          );
+          isLoading(false);
+          return;
+        }
+        if (!AuthDetails.saveLoginResponse(response, markLoggedIn: false)) {
+          HelperFunctions().showSnackBarError(
+            'The verification response did not contain a valid sign-in token.',
+          );
+          return;
+        }
+
+        final profile = await BasicProvider('auth/customer/profile')
+            .getRequest(useCache: false, retry: false)
+            .catchError(handleError);
+        if (profile == null || !AuthDetails.completeLogin()) {
+          await AuthDetails.discardPendingLogin();
+          HelperFunctions().showSnackBarError(
+            'Could not confirm the sign-in session. Please try again.',
+          );
+          return;
+        }
+        box.write('userData', profile);
 
         // Sync any local (guest) cart items to the server
-        await CartService.to.syncLocalCartToServer();
+        final guestCartSynced = await CartService.to.syncLocalCartToServer();
 
         if (!kIsWeb) {
           await FirebaseHelpers.getFCMToken();
           await FirebaseHelpers.afterLoginSubscribe();
         }
 
-        Get.offAllNamed(Routes.BOTTOMBAR);
-      }
+        if (!guestCartSynced) {
+          HelperFunctions().showSnackBarError(
+            'Some cart items need review. Open your cart to retry the sync.',
+          );
+        }
 
-      // if()
+        if (_redirectRoute != null) {
+          Get.offAllNamed(
+            _redirectRoute!,
+            arguments: _redirectArgs,
+            parameters: _redirectParameters,
+          );
+        } else {
+          Get.offAllNamed(Routes.BOTTOMBAR);
+        }
+      }
     } catch (error) {
+      HelperFunctions()
+          .showSnackBarError('Code verification failed. Please try again.');
+    } finally {
       isLoading(false);
-      print('OTP verification error: $error');
     }
   }
 
   /// Resend OTP
   Future<void> resendOtp() async {
+    if (isLoading.value) return;
     isResendVisible(false);
     isLoading(true);
 
     try {
       var body = {};
       if (otpContext.value == OtpContext.login) {
-        body = {
-          'email': email.value,
-          'device_details': await HelperFunctions.getDeviceDetails(),
-        };
+        body = _identityBody();
+        body['device_details'] = await HelperFunctions.getDeviceDetails();
       } else {
-        body = {
-          'email': email.value,
-          'device_details': await HelperFunctions.getDeviceDetails(),
-        };
+        body = _identityBody();
+        body['device_details'] = await HelperFunctions.getDeviceDetails();
       }
 
-      var response = await BasicProvider('auth/resend-otp')
+      await BasicProvider('auth/resend-otp')
           .postRequest(body)
           .catchError(handleError);
 
-      print('Login Otp Success Response ${response}');
       isLoading(false);
     } catch (error) {
       isLoading(false);
-      print('Error resending OTP: $error');
+      HelperFunctions()
+          .showSnackBarError('Could not resend the code. Please try again.');
     }
   }
+
+  Map<String, dynamic> _identityBody() => mobile.value.isNotEmpty
+      ? {
+          'mobile': mobile.value,
+          if (countryCode.value.isNotEmpty) 'country_code': countryCode.value,
+        }
+      : {'email': email.value};
 }

@@ -1,4 +1,3 @@
-import 'package:foduu_ecommerce/core/services/wishlistService.dart';
 import 'package:foduu_ecommerce/components/resilience/friendly_error_state.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:foduu_ecommerce/components/app_image_placeholder.dart';
@@ -193,7 +192,6 @@ class _WishListItemCard extends StatelessWidget {
     final product = controller.getProduct(index);
     final variant = controller.getVariant(index);
     final productId = controller.getProductId(index);
-    final variantSlug = controller.getVariantSlug(index);
     final imageUrl = controller.getImageUrl(index);
     final priceInfo = controller.getPriceInfo(index);
     final badges = controller.getBadges(index);
@@ -232,7 +230,8 @@ class _WishListItemCard extends StatelessWidget {
                           radius: 8,
                           fit: BoxFit.contain,
                         ),
-                        progressIndicatorBuilder: (_, __, progress) => Container(
+                        progressIndicatorBuilder: (_, __, progress) =>
+                            Container(
                           width: 100,
                           height: 110,
                           color: colorScheme.surfaceVariant,
@@ -472,15 +471,7 @@ class _WishListItemCard extends StatelessWidget {
                     // Remove
                     Expanded(
                       child: InkWell(
-                        onTap: () {
-                          final variantId = variant['_id']?.toString();
-                          WishListService.to.toggleWishlist(
-                            productId: productId,
-                            variantSlug: variantSlug,
-                            variantId: variantId,
-                            productData: product,
-                          );
-                        },
+                        onTap: () => controller.removeWishlistItem(index),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8.0),
                           child: Row(

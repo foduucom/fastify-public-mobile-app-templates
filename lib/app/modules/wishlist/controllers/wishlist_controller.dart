@@ -14,6 +14,7 @@ class WishlistController extends GetxController
       WishListService.to.wishListItems;
   var isLoading = false.obs;
   var scrollController = ScrollController();
+  final removingItemKeys = <String>{}.obs;
 
   @override
   Future<void> onInit() async {
@@ -26,16 +27,95 @@ class WishlistController extends GetxController
 
   Future<void> fetchWishlist() async {
     isLoading.value = true;
-    await WishListService.to.fetchWishList();
-    isLoading.value = false;
+    try {
+      await WishListService.to.fetchWishList();
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   Future<void> onRefresh() async {
     await fetchWishlist();
   }
 
+  /// Removes one saved product/variant optimistically and restores it when the
+  /// existing wishlist endpoint reports a failed request.
+  Future<void> removeWishlistItem(int index) async {
+    if (index < 0 || index >= wishlistItems.length) return;
+
+    final item = Map<String, dynamic>.from(wishlistItems[index]);
+    final productId = getProductId(index);
+    final variantId = getVariantId(index);
+    final variantSlug = getVariantSlug(index);
+    if (productId.isEmpty || (variantId == null && variantSlug.isEmpty)) return;
+
+    final key = '$productId:${variantId ?? variantSlug}';
+    if (!removingItemKeys.add(key)) return;
+    wishlistItems.removeAt(index);
+
+    try {
+      final response = await WishListService.to.removeFromWishlist(
+        productId: productId,
+        variantSlug: variantSlug,
+        variantId: variantId,
+      );
+      if (response == null) _restoreWishlistItem(item, index, key);
+    } catch (error) {
+      _restoreWishlistItem(item, index, key);
+      HelperFunctions().showSnackBarError(
+          'Could not remove the saved item. Please try again.');
+    } finally {
+      removingItemKeys.remove(key);
+    }
+  }
+
+  void _restoreWishlistItem(Map<String, dynamic> item, int index, String key) {
+    final productId = _idOf(item['product_id'] ?? item['product']);
+    final variant = item['variant_id'] ?? item['variant'];
+    final variantId = _idOf(variant);
+    final variantSlug = (item['variant_slug'] ??
+            (variant is Map
+                ? (variant['slug'] ?? variant['variant_slug'])
+                : null) ??
+            item['slug'] ??
+            '')
+        .toString();
+    final itemKey = '$productId:${variantId ?? variantSlug}';
+    if (wishlistItems
+            .any((existing) => _wishlistItemKey(existing) == itemKey) ||
+        key != itemKey) {
+      return;
+    }
+    wishlistItems.insert(index.clamp(0, wishlistItems.length).toInt(), item);
+  }
+
+  String _wishlistItemKey(Map item) {
+    final productId = _idOf(item['product_id'] ?? item['product']);
+    final variant = item['variant_id'] ?? item['variant'];
+    final variantId = _idOf(variant);
+    final variantSlug = (item['variant_slug'] ??
+            (variant is Map
+                ? (variant['slug'] ?? variant['variant_slug'])
+                : null) ??
+            item['slug'] ??
+            '')
+        .toString();
+    return '$productId:${variantId ?? variantSlug}';
+  }
+
+  String? _idOf(dynamic value) {
+    if (value is Map) {
+      final id = value['_id'] ?? value['id'];
+      return id == null || id.toString().isEmpty ? null : id.toString();
+    }
+    if (value == null || value.toString().isEmpty) return null;
+    return value.toString();
+  }
+
   Map<String, dynamic> getProduct(int index) {
-    final product = wishlistItems[index]['product_id'];
+    if (index < 0 || index >= wishlistItems.length) return {};
+    final item = wishlistItems[index];
+    final product = item['product_id'] ?? item['product'];
     if (product is Map) {
       return Map<String, dynamic>.from(product);
     }
@@ -43,13 +123,18 @@ class WishlistController extends GetxController
   }
 
   Map<String, dynamic> getVariant(int index) {
-    final v = wishlistItems[index]['variant_id'];
+    if (index < 0 || index >= wishlistItems.length) return {};
+    final item = wishlistItems[index];
+    final v = item['variant_id'] ?? item['variant'];
     if (v is Map) return Map<String, dynamic>.from(v);
-    return {};
+    // Simple products may carry purchasable fields on the product itself.
+    return getProduct(index);
   }
 
   int getQuantity(int index) {
-    return wishlistItems[index]['quantity'] ?? 1;
+    if (index < 0 || index >= wishlistItems.length) return 1;
+    final quantity = wishlistItems[index]['quantity'];
+    return quantity is int ? quantity : int.tryParse('$quantity') ?? 1;
   }
 
   String getVariantSlug(int index) {
@@ -60,8 +145,8 @@ class WishlistController extends GetxController
         return slug.toString();
       }
     }
-    final itemSlug = wishlistItems[index]['variant_slug'] ??
-        wishlistItems[index]['slug'];
+    final itemSlug =
+        wishlistItems[index]['variant_slug'] ?? wishlistItems[index]['slug'];
     if (itemSlug != null && itemSlug.toString().isNotEmpty) {
       return itemSlug.toString();
     }
@@ -76,11 +161,16 @@ class WishlistController extends GetxController
   }
 
   String getProductId(int index) {
-    final product = wishlistItems[index]['product_id'];
-    if (product is Map) {
-      return product['_id'] ?? product['id'] ?? '';
-    }
-    return product?.toString() ?? '';
+    if (index < 0 || index >= wishlistItems.length) return '';
+    return _idOf(wishlistItems[index]['product_id'] ??
+            wishlistItems[index]['product']) ??
+        '';
+  }
+
+  String? getVariantId(int index) {
+    if (index < 0 || index >= wishlistItems.length) return null;
+    final item = wishlistItems[index];
+    return _idOf(item['variant_id'] ?? item['variant']);
   }
 
   // ── Derived display helpers ───────────────────────────────

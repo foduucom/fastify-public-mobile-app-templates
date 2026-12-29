@@ -1,4 +1,3 @@
-import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:foduu_ecommerce/constants/firebase_notification.dart';
 
@@ -9,6 +8,7 @@ import 'package:foduu_ecommerce/constants/constants.dart';
 import 'package:foduu_ecommerce/core/services/cartServcie.dart';
 import 'package:foduu_ecommerce/constants/dynamic_theme.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
+import 'package:foduu_ecommerce/core/config/app_config.dart';
 import 'core/foduuStudio/register_default_widgets.dart';
 import 'package:foduu_ecommerce/app/data/services/session_service.dart';
 import 'package:get/get.dart';
@@ -29,6 +29,7 @@ Future<void> main() async {
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
 
   await GetStorage.init();
+  final appConfig = await AppConfig.init();
   await ApiCache.init();
   Get.put(ApiHealthService(), permanent: true);
 
@@ -39,32 +40,7 @@ Future<void> main() async {
   Get.put(WishListService());
 
   if (kIsWeb) {
-    var accessKey = Uri.base.queryParameters['api_key'];
-    var domain = Uri.base.queryParameters['domain_name'];
-    String? slug = Uri.base.queryParameters['slug'] ?? 'home';
-    if (accessKey == null && Uri.base.fragment.isNotEmpty) {
-      try {
-        final fragmentUri = Uri.parse(Uri.base.fragment);
-        accessKey = fragmentUri.queryParameters['api_key'];
-        domain = fragmentUri.queryParameters['domain_name'];
-        slug = fragmentUri.queryParameters['slug'];
-        print('Access Key: $accessKey');
-        print('Domain: $domain');
-        print('Slug: $slug');
-      } catch (e) {
-        print("Error parsing URI fragment: $e");
-      }
-    }
-
-    if (accessKey != null && accessKey.isNotEmpty) {
-      ACCESS_KEY = accessKey;
-    }
-
-    if (domain != null && domain.isNotEmpty) {
-      websiteDomain = domain;
-    }
-
-    Get.put(StudioSocketRouting(initialSlug: slug));
+    Get.put(StudioSocketRouting(initialSlug: appConfig.initialSlug));
   }
 
   // Initialize Firebase and push notifications
@@ -126,7 +102,9 @@ Future<void> _refreshPublicSettings(GetStorage box) async {
     if (settings is! Map) return;
 
     final authPreference = settings['auth_preference'];
-    if (authPreference != null) box.write('auth_preference', authPreference);
+    if (authPreference is Map) {
+      await AppConfig.instance.persistAuthPreference(authPreference);
+    }
 
     final storeName = settings['name'] ?? settings['store_name'];
     if (storeName != null) box.write('store_name', storeName);

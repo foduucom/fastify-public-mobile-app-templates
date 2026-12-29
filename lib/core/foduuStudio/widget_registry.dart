@@ -29,10 +29,30 @@ class WidgetRegistry {
   /// Build a widget from a raw section map `{ "type": "...", "content_json": {...} }`.
   /// Returns `null` if the type is unknown.
   Widget? build(Map<String, dynamic> section) {
-    final type = section['type'] as String?;
-    final visible = section['visible'] as bool? ?? true;
-    if (type == null || !_builders.containsKey(type) || !visible) return null;
-    return _builders[type]!(section['content_json'] as Map<String, dynamic>?);
+    final type = section['type']?.toString().trim();
+    final visibleValue = section['visible'];
+    final visible = visibleValue is bool ? visibleValue : true;
+    if (type == null ||
+        type.isEmpty ||
+        !_builders.containsKey(type) ||
+        !visible) {
+      return null;
+    }
+
+    // CMS adapters may return Map<dynamic, dynamic> even though JSON decoding
+    // normally produces Map<String, dynamic>. Normalize only string keys and
+    // degrade malformed content to an empty config so one bad section doesn't
+    // prevent the rest of the page from rendering.
+    final rawContent = section['content_json'];
+    final content = <String, dynamic>{};
+    if (rawContent is Map) {
+      for (final entry in rawContent.entries) {
+        if (entry.key is String) {
+          content[entry.key as String] = entry.value;
+        }
+      }
+    }
+    return _builders[type]!(content);
   }
 
   /// Check whether a builder exists for [type].

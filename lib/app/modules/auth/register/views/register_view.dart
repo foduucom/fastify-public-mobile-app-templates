@@ -111,43 +111,58 @@ class _RegisterViewState extends State<RegisterView> {
                       ),
                       SizedBox(height: 20),
 
-                      /// MOBILE (Always visible)
-                      FoduuFormTextField(
-                        fieldHintText: "Phone",
-                        keyType: TextInputType.phone,
-                        title: 'Phone',
-                        controller: controller.mobileController,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(10),
-                        ],
-                        validCheck: (value) {
-                          if (value == null || value.trim().length != 10) {
-                            return 'Please enter a valid 10-digit mobile number';
-                          }
-                          return null;
-                        },
-                        validationmsg: "Enter valid mobile number!",
-                      ),
-                      SizedBox(height: 20),
-
-                      /// EMAIL (Always visible)
-                      FoduuFormTextField(
-                        fieldHintText: "Email",
-                        title: 'Email',
-                        controller: controller.emailController,
-                        keyType: TextInputType.emailAddress,
-                        validCheck: (value) {
-                          if (value == null || value.isEmpty) {
-                            return "Email required";
-                          }
-                          if (!GetUtils.isEmail(value)) {
-                            return "Enter valid email";
-                          }
-                          return null;
-                        },
-                        validationmsg: "Enter valid email address!",
-                      ),
+                      Obx(() => controller.isMobileOtpMode.value
+                          ? Row(children: [
+                              SizedBox(
+                                width: 92,
+                                child: TextField(
+                                  controller: controller.countryCodeController,
+                                  keyboardType: TextInputType.phone,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Dial code',
+                                    hintText: '+91',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: FoduuFormTextField(
+                                  fieldHintText: 'Phone',
+                                  keyType: TextInputType.phone,
+                                  title: 'Mobile number',
+                                  controller: controller.mobileController,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(15),
+                                  ],
+                                  validCheck: (value) {
+                                    final length = (value ?? '')
+                                        .replaceAll(RegExp(r'\D'), '')
+                                        .length;
+                                    return length >= 7 && length <= 15
+                                        ? null
+                                        : 'Please enter a valid mobile number';
+                                  },
+                                  validationmsg: 'Enter a valid mobile number',
+                                ),
+                              ),
+                            ])
+                          : FoduuFormTextField(
+                              fieldHintText: 'Email',
+                              title: 'Email',
+                              controller: controller.emailController,
+                              keyType: TextInputType.emailAddress,
+                              validCheck: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'Email required';
+                                }
+                                if (!GetUtils.isEmail(value)) {
+                                  return 'Enter valid email';
+                                }
+                                return null;
+                              },
+                              validationmsg: 'Enter valid email address!',
+                            )),
                       SizedBox(height: 20),
 
                       /// PASSWORD (Only for password registration)
@@ -238,7 +253,10 @@ class _RegisterViewState extends State<RegisterView> {
                 /// LOGIN redirect
                 Center(
                   child: InkWell(
-                    onTap: () => Get.offNamed(Routes.LOGIN),
+                    onTap: () => Get.offNamed(
+                      Routes.LOGIN,
+                      arguments: controller.authRedirectArguments,
+                    ),
                     child: RichText(
                       text: TextSpan(
                         text: "Already have an Account? ",

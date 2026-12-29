@@ -37,26 +37,23 @@ class RazorPayPayment {
     try {
       _razorpay.open(options);
     } catch (e) {
-      print('Error opening Razorpay: $e');
-      throw 'Could not open Razorpay: $e';
+      throw 'Could not open Razorpay';
     }
   }
 
   void _handlePaymentSuccess(PaymentSuccessResponse response) {
-    print('Razorpay Success: ${response.paymentId}');
     HelperFunctions()
-        .showSnackBarSuccess('Payment Successful: ${response.paymentId}');
+        .showSnackBarSuccess('Payment result received; checking order status.');
   }
 
   void _handlePaymentError(PaymentFailureResponse response) {
-    print('Razorpay Error: ${response.code} - ${response.message}');
-    HelperFunctions().showSnackBarError('Payment Failed: ${response.message}');
+    HelperFunctions().showSnackBarError(
+        'Payment failed. Please check order status before retrying.');
   }
 
   void _handleExternalWallet(ExternalWalletResponse response) {
-    print('Razorpay External Wallet: ${response.walletName}');
-    HelperFunctions()
-        .showSnackBarError('Payment Failed: ${response.walletName}');
+    HelperFunctions().showSnackBarError(
+        'The selected external wallet did not complete payment.');
   }
 
   void dispose() {

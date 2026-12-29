@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
@@ -27,6 +29,7 @@ class ShopController extends GetxController
   var products = [].obs;
   var isLoading = true.obs;
   var isFetchingMore = false.obs;
+  var isListView = false.obs;
   var isBrandsLoading = false.obs;
   var isCategoriesLoading = false.obs;
   var totalProducts = 0.obs;
@@ -35,6 +38,10 @@ class ShopController extends GetxController
   var availableCategories = [].obs;
 
   late ScrollController scrollController;
+  late TextEditingController productSearchController;
+  Timer? _productSearchDebounce;
+  String _productSearchQuery = '';
+  final productSearchText = ''.obs;
   int currentPage = 1;
   bool hasNextPage = false;
 
@@ -85,6 +92,7 @@ class ShopController extends GetxController
   void onInit() {
     super.onInit();
     scrollController = ScrollController();
+    productSearchController = TextEditingController();
     scrollController.addListener(_scrollListener);
 
     _parseArguments();
@@ -136,6 +144,10 @@ class ShopController extends GetxController
     selectedBrands.clear();
     selectedAttributes.clear();
     filterCurrentCategories.clear();
+    _productSearchDebounce?.cancel();
+    _productSearchQuery = '';
+    productSearchText.value = '';
+    productSearchController.clear();
     minPrice.value = 0.0;
     maxPrice.value = 10000.0;
     currentPriceRange.value = const RangeValues(0, 10000);
@@ -190,6 +202,8 @@ class ShopController extends GetxController
 
   @override
   void onClose() {
+    _productSearchDebounce?.cancel();
+    productSearchController.dispose();
     scrollController.dispose();
     disposeCategoryFilterControllers();
     disposeAttributeFilterControllers();
@@ -231,6 +245,9 @@ class ShopController extends GetxController
       }
       if (sortOrder.value.isNotEmpty) {
         queryParams['sort_order'] = sortOrder.value;
+      }
+      if (_productSearchQuery.isNotEmpty) {
+        queryParams['search'] = _productSearchQuery;
       }
 
       if (isFeatured.value) queryParams['featured'] = 'true';
@@ -447,6 +464,15 @@ class ShopController extends GetxController
     applyFiltersAndRefresh();
   }
 
+  void onProductSearchChanged(String query) {
+    _productSearchQuery = query.trim();
+    productSearchText.value = query;
+    _productSearchDebounce?.cancel();
+    _productSearchDebounce = Timer(const Duration(milliseconds: 350), () {
+      fetchProducts(isRefresh: true);
+    });
+  }
+
   void applySortOption(ShopSortOption option) {
     isFeatured.value = false;
     isHot.value = false;
@@ -501,6 +527,10 @@ class ShopController extends GetxController
     selectedBrands.clear();
     selectedAttributes.clear();
     filterCurrentCategories.clear();
+    _productSearchDebounce?.cancel();
+    _productSearchQuery = '';
+    productSearchText.value = '';
+    productSearchController.clear();
     minPrice.value = 0.0;
     maxPrice.value = 10000.0;
     currentPriceRange.value = const RangeValues(0, 10000);

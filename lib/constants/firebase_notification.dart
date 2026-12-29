@@ -105,7 +105,8 @@ class FirebaseHelpers {
   }
 
   @pragma("vm:entry-point")
-  static Future<void> onActionReceivedMethod(ReceivedAction receivedAction) async {
+  static Future<void> onActionReceivedMethod(
+      ReceivedAction receivedAction) async {
     final payload = receivedAction.payload ?? {};
     navigateOnNotificationClick(payload);
   }
@@ -237,7 +238,8 @@ class FirebaseHelpers {
     final notification = message.notification;
     if (notification == null) return;
 
-    final id = message.messageId ?? DateTime.now().millisecondsSinceEpoch.toString();
+    final id =
+        message.messageId ?? DateTime.now().millisecondsSinceEpoch.toString();
     final localNotif = LocalNotification(
       id: id,
       title: notification.title ?? '',
@@ -269,7 +271,8 @@ class FirebaseHelpers {
       'is_synced': localNotif.isSynced,
     };
 
-    final existingIndex = localNotifications.indexWhere((n) => n['id'] == localNotif.id);
+    final existingIndex =
+        localNotifications.indexWhere((n) => n['id'] == localNotif.id);
     if (existingIndex != -1) {
       localNotifications[existingIndex] = legacyNotif;
     } else {
@@ -308,9 +311,6 @@ class FirebaseHelpers {
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null) {
         box.write('my_fcm_token', token);
-        debugPrint('====================================');
-        debugPrint('FCM TOKEN: $token');
-        debugPrint('====================================');
         // Send token to backend if user is logged in
         if (AuthDetails.isUserLogin()) {
           try {

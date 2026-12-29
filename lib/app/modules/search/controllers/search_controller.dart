@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
+import 'package:foduu_ecommerce/app/data/services/recently_viewed_products_service.dart';
 import 'package:foduu_ecommerce/core/foduuStudio/foduu_studio_layout_mixin.dart';
 import 'package:foduu_ecommerce/models/blog_model.dart';
 import 'package:get/get.dart';
@@ -20,6 +21,10 @@ class SearchsController extends GetxController
   var searchCategories = [].obs;
   var searchBlogs = <BlogModel>[].obs;
   var recentSearchList = [].obs;
+  final recentlyViewedProducts = RecentlyViewedProductsService.instance;
+  final availableBrands = <Map<String, dynamic>>[].obs;
+  final selectedBrand = ''.obs;
+  final selectedSort = 'newest'.obs;
 
   var isSearching = false.obs; // True for initial load
   var isFetchingMore = false.obs; // True for pagination load
@@ -74,12 +79,78 @@ class SearchsController extends GetxController
     scrollController.addListener(_scrollListener);
 
     getRecentSearch();
+    fetchBrands();
     // The page renders its own dedicated search field above the CMS
     // layout, so skip any `search` block from the CMS config to avoid
     // showing a second, redundant search bar.
     excludeSectionTypes = const ['search'];
     fetchLayout(pageSlug);
     super.onInit();
+  }
+
+  static const Map<String, Map<String, String>> sortOptions = {
+    'newest': {
+      'label': 'Newest',
+      'sort_by': 'created_at',
+      'sort_order': 'desc'
+    },
+    'price_low': {
+      'label': 'Price: Low to High',
+      'sort_by': 'price',
+      'sort_order': 'asc'
+    },
+    'price_high': {
+      'label': 'Price: High to Low',
+      'sort_by': 'price',
+      'sort_order': 'desc'
+    },
+    'featured': {'label': 'Featured', 'featured': 'true'},
+    'trending': {'label': 'Trending', 'trending': 'true'},
+  };
+
+  String get selectedSortLabel =>
+      sortOptions[selectedSort.value]?['label'] ?? 'Newest';
+
+  Future<void> fetchBrands() async {
+    try {
+      final response =
+          await BasicProvider('brands').getRequest().catchError(handleError);
+      final dynamic raw = response is Map ? response['data'] : response;
+      if (raw is List) {
+        availableBrands.assignAll(raw
+            .whereType<Map>()
+            .map((brand) => Map<String, dynamic>.from(brand))
+            .where((brand) =>
+                (brand['name']?.toString().trim().isNotEmpty ?? false)));
+      }
+    } catch (error) {
+      debugPrint('Search brand filters unavailable: $error');
+    }
+  }
+
+  Map<String, String> _productQuery(int page, {String? search}) {
+    final query = <String, String>{'page': page.toString()};
+    final normalizedSearch = (search ?? queryText.value).trim();
+    if (normalizedSearch.isNotEmpty) query['search'] = normalizedSearch;
+    final sort = sortOptions[selectedSort.value] ?? sortOptions['newest']!;
+    for (final key in const ['sort_by', 'sort_order', 'featured', 'trending']) {
+      final value = sort[key];
+      if (value != null) query[key] = value;
+    }
+    if (selectedBrand.value.isNotEmpty) query['brand'] = selectedBrand.value;
+    return query;
+  }
+
+  void selectSort(String value) {
+    if (!sortOptions.containsKey(value) || selectedSort.value == value) return;
+    selectedSort.value = value;
+    getSearchSuggestion(text: queryText.value);
+  }
+
+  void selectBrand(String value) {
+    if (selectedBrand.value == value) return;
+    selectedBrand.value = value;
+    getSearchSuggestion(text: queryText.value);
   }
 
   @override
@@ -131,22 +202,26 @@ class SearchsController extends GetxController
   }
 
   // ── Initial Load (Page 1) ──
-  void loadAllProducts() async {
+  Future<void> loadAllProducts({int? requestToken}) async {
+    final token = requestToken ?? ++_searchToken;
     try {
       currentPage = 1;
       hasNextPage = false;
       isSearching.value = true;
       searchProduct.clear();
 
-      var response = await BasicProvider('products').getRequest(queryParams: {
-        'page': currentPage.toString()
-      }).catchError(handleError);
+      var response = await BasicProvider('products')
+          .getRequest(queryParams: _productQuery(currentPage, search: ''))
+          .catchError(handleError);
 
+      if (token != _searchToken) return;
       _parseAndSetProducts(response, isRefresh: true);
     } catch (e) {
-      debugPrint('❌ loadAllProducts error: $e');
+      if (token == _searchToken) {
+        debugPrint('Search browse request failed.');
+      }
     } finally {
-      isSearching.value = false;
+      if (token == _searchToken) isSearching.value = false;
     }
   }
 
@@ -164,11 +239,12 @@ class SearchsController extends GetxController
     _debounce?.cancel();
     queryText.value = text;
     final token = ++_searchToken;
+    isFetchingMore.value = false;
 
     if (text.trim().isEmpty) {
       searchCategories.clear();
       searchBlogs.clear();
-      loadAllProducts();
+      await loadAllProducts(requestToken: token);
       return;
     }
 
@@ -193,10 +269,9 @@ class SearchsController extends GetxController
       isSearching.value = true;
       searchProduct.clear();
 
-      var response = await BasicProvider('products').getRequest(queryParams: {
-        'search': text,
-        'page': currentPage.toString()
-      }).catchError(handleError);
+      var response = await BasicProvider('products')
+          .getRequest(queryParams: _productQuery(currentPage, search: text))
+          .catchError(handleError);
 
       if (token != _searchToken) return; // a newer search superseded this one
       _parseAndSetProducts(response, isRefresh: true);
@@ -267,27 +342,25 @@ class SearchsController extends GetxController
 
   // ── Pagination Load (Page 2+) ──
   void loadNextPage() async {
+    final token = _searchToken;
     try {
       isFetchingMore.value = true;
       currentPage++;
 
       // Check if we are searching or just browsing all
-      String text = searchTextController.text.trim();
-      Map<String, String> queryParams = {'page': currentPage.toString()};
-      if (text.isNotEmpty) {
-        queryParams['search'] = text;
-      }
-
       var response = await BasicProvider('products')
-          .getRequest(queryParams: queryParams)
+          .getRequest(queryParams: _productQuery(currentPage))
           .catchError(handleError);
 
+      if (token != _searchToken) return;
       _parseAndSetProducts(response, isRefresh: false);
     } catch (e) {
-      debugPrint('❌ loadNextPage error: $e');
-      currentPage--; // Revert page number on failure
+      if (token == _searchToken) {
+        debugPrint('Search pagination request failed.');
+        currentPage--; // Revert page number on failure
+      }
     } finally {
-      isFetchingMore.value = false;
+      if (token == _searchToken) isFetchingMore.value = false;
     }
   }
 

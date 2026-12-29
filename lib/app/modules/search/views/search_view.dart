@@ -4,7 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:foduu_ecommerce/app/modules/product/views/product_view.dart';
-import 'package:foduu_ecommerce/app/modules/shop/bindings/shop_binding.dart';
+import 'package:foduu_ecommerce/app/modules/product/bindings/product_binding.dart';
 import 'package:foduu_ecommerce/core/foduuStudio/foduu_studio_layout_view.dart';
 import '../../../../components/studio_widget/studio_search_bar_rounded.dart';
 import '../../../../components/studio_widget/studio_products.dart';
@@ -43,7 +43,8 @@ class SearchView extends GetView<SearchsController> {
               if (controller.sectionTypes.contains('search'))
                 _SearchBar(controller: controller),
               Expanded(
-                child: _buildBody(context, colorScheme, textTheme, isSearchMode),
+                child:
+                    _buildBody(context, colorScheme, textTheme, isSearchMode),
               ),
             ],
           );
@@ -56,10 +57,18 @@ class SearchView extends GetView<SearchsController> {
       TextTheme textTheme, bool isSearchMode) {
     // ── Browse mode: CMS-authored layout, when the backend has one ──
     if (!isSearchMode && controller.widgetList.isNotEmpty) {
-      return FoduuStudioLayoutView(
-        onRefresh: () => controller.fetchLayout(SearchsController.pageSlug),
-        widgetList: controller.widgetList,
-        isLoading: controller.isLayoutLoading,
+      return Column(
+        children: [
+          _buildRecentlyViewed(context, colorScheme, textTheme),
+          Expanded(
+            child: FoduuStudioLayoutView(
+              onRefresh: () =>
+                  controller.fetchLayout(SearchsController.pageSlug),
+              widgetList: controller.widgetList,
+              isLoading: controller.isLayoutLoading,
+            ),
+          ),
+        ],
       );
     }
 
@@ -67,7 +76,7 @@ class SearchView extends GetView<SearchsController> {
     if (!isSearchMode &&
         controller.widgetList.isEmpty &&
         !controller.isLayoutLoading.value) {
-      return const SizedBox.shrink();
+      return _buildRecentlyViewed(context, colorScheme, textTheme);
     }
 
     // ── Initial loading state (search) ──
@@ -89,149 +98,217 @@ class SearchView extends GetView<SearchsController> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-              // ── CMS FREE-WILL SECTIONS (banner, rich_text, etc.) ──
-              ...controller.buildWidgetsExcluding(['search', 'products']),
+            _buildRecentlyViewed(context, colorScheme, textTheme),
+            // ── CMS FREE-WILL SECTIONS (banner, rich_text, etc.) ──
+            ...controller.buildWidgetsExcluding(['search', 'products']),
 
-              // ── RECENT SEARCHES (CHIPS) ──
-              if (controller.recentSearchList.isNotEmpty &&
-                  controller.queryText.value.trim().isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                "Recent Searches",
-                                style: textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.onSurface,
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: controller.clearRecentSearches,
-                                style: TextButton.styleFrom(
-                                  padding: EdgeInsets.zero,
-                                  minimumSize: const Size(0, 0),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                child: Text(
-                                  'Clear All',
-                                  style: textTheme.labelLarge?.copyWith(
-                                      color: colorScheme.primary,
-                                      fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                            ],
+            // ── RECENT SEARCHES (CHIPS) ──
+            if (controller.recentSearchList.isNotEmpty &&
+                controller.queryText.value.trim().isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          "Recent Searches",
+                          style: textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
                           ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children:
-                                controller.recentSearchList.take(6).map((item) {
-                              return InputChip(
-                                label: Text(item['name']?.toString() ?? ''),
-                                avatar: Icon(Icons.history,
-                                    size: 16,
-                                    color: colorScheme.onSurfaceVariant),
-                                deleteIcon: Icon(Icons.close,
-                                    size: 16,
-                                    color: colorScheme.onSurfaceVariant),
-                                onDeleted: () =>
-                                    controller.removeRecentSearch(item),
-                                backgroundColor: colorScheme
-                                    .surfaceContainerHighest
-                                    .withValues(alpha: 0.4),
-                                side: BorderSide.none,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(20)),
-                                labelStyle: textTheme.bodySmall?.copyWith(
-                                    color: colorScheme.onSurface,
-                                    fontWeight: FontWeight.w500),
-                                onPressed: () {
-                                  controller.searchTextController.text =
-                                      item['name']?.toString() ?? '';
-                                  controller.getSearchSuggestion(
-                                      text:
-                                          controller.searchTextController.text);
-                                },
-                              );
-                            }).toList(),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                  // ── EMPTY STATE ──
-                  if (!controller.isSearching.value &&
-                      controller.searchProduct.isEmpty &&
-                      controller.searchCategories.isEmpty &&
-                      controller.searchBlogs.isEmpty)
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 60),
-                        child: Column(
-                          children: [
-                            Icon(Icons.search_off_rounded,
-                                size: 80,
-                                color:
-                                    colorScheme.outline.withValues(alpha: 0.5)),
-                            const SizedBox(height: 16),
-                            Text("No results found",
-                                style: textTheme.titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 8),
-                            Text("Try searching with a different keyword.",
-                                style: TextStyle(
-                                    color: colorScheme.onSurfaceVariant)),
-                          ],
                         ),
-                      ),
+                        TextButton(
+                          onPressed: controller.clearRecentSearches,
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(0, 0),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            'Clear All',
+                            style: textTheme.labelLarge?.copyWith(
+                                color: colorScheme.primary,
+                                fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
                     ),
-
-                  // ── RESULT GROUPS, in the order the CMS lays them out ──
-                  for (final type in controller.resultOrder) ...[
-                    if (type == 'products')
-                      ..._buildProductsGroup(textTheme, colorScheme),
-                    if (type == 'categories')
-                      ..._buildCategoriesGroup(textTheme, colorScheme),
-                    if (type == 'blog')
-                      ..._buildBlogsGroup(textTheme, colorScheme),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: controller.recentSearchList.take(6).map((item) {
+                        return InputChip(
+                          label: Text(item['name']?.toString() ?? ''),
+                          avatar: Icon(Icons.history,
+                              size: 16, color: colorScheme.onSurfaceVariant),
+                          deleteIcon: Icon(Icons.close,
+                              size: 16, color: colorScheme.onSurfaceVariant),
+                          onDeleted: () => controller.removeRecentSearch(item),
+                          backgroundColor: colorScheme.surfaceContainerHighest
+                              .withValues(alpha: 0.4),
+                          side: BorderSide.none,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20)),
+                          labelStyle: textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurface,
+                              fontWeight: FontWeight.w500),
+                          onPressed: () {
+                            controller.searchTextController.text =
+                                item['name']?.toString() ?? '';
+                            controller.getSearchSuggestion(
+                                text: controller.searchTextController.text);
+                          },
+                        );
+                      }).toList(),
+                    ),
                   ],
-
-                  // ── PAGINATION LOADER ──
-                  if (!controller.searchesProducts)
-                    const SizedBox(height: 40)
-                  else if (controller.isFetchingMore.value)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Center(
-                        child: CupertinoActivityIndicator(radius: 14),
-                      ),
-                    )
-                  else if (!controller.hasNextPage &&
-                      controller.searchProduct.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
-                      child: Center(
-                        child: Text("No more products",
-                            style:
-                                TextStyle(color: colorScheme.onSurfaceVariant)),
-                      ),
-                    )
-                  else
-                    const SizedBox(height: 40),
-                ],
+                ),
               ),
-            ),
+
+            // ── EMPTY STATE ──
+            if (!controller.isSearching.value &&
+                controller.searchProduct.isEmpty &&
+                controller.searchCategories.isEmpty &&
+                controller.searchBlogs.isEmpty)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 60),
+                  child: Column(
+                    children: [
+                      Icon(Icons.search_off_rounded,
+                          size: 80,
+                          color: colorScheme.outline.withValues(alpha: 0.5)),
+                      const SizedBox(height: 16),
+                      Text("No results found",
+                          style: textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      Text("Try searching with a different keyword.",
+                          style:
+                              TextStyle(color: colorScheme.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+              ),
+
+            // ── RESULT GROUPS, in the order the CMS lays them out ──
+            for (final type in controller.resultOrder) ...[
+              if (type == 'products')
+                ..._buildProductsGroup(textTheme, colorScheme),
+              if (type == 'categories')
+                ..._buildCategoriesGroup(textTheme, colorScheme),
+              if (type == 'blog') ..._buildBlogsGroup(textTheme, colorScheme),
+            ],
+
+            // ── PAGINATION LOADER ──
+            if (!controller.searchesProducts)
+              const SizedBox(height: 40)
+            else if (controller.isFetchingMore.value)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(
+                  child: CupertinoActivityIndicator(radius: 14),
+                ),
+              )
+            else if (!controller.hasNextPage &&
+                controller.searchProduct.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Center(
+                  child: Text("No more products",
+                      style: TextStyle(color: colorScheme.onSurfaceVariant)),
+                ),
+              )
+            else
+              const SizedBox(height: 40),
+          ],
+        ),
+      ),
     );
   }
 
+  Widget _buildRecentlyViewed(
+    BuildContext context,
+    ColorScheme colorScheme,
+    TextTheme textTheme,
+  ) {
+    return Obx(() {
+      final products = controller.recentlyViewedProducts.products;
+      if (controller.queryText.value.trim().isNotEmpty || products.isEmpty) {
+        return const SizedBox.shrink();
+      }
 
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _groupTitle('Recently viewed', textTheme, colorScheme),
+          SizedBox(
+            height: 132,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: products.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final product = products[index];
+                final id = product['id']?.toString() ?? '';
+                final name = product['name']?.toString() ?? '';
+                final imageUrl = product['imageUrl']?.toString() ?? '';
+                return SizedBox(
+                  width: 104,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: id.isEmpty
+                        ? null
+                        : () => Get.to(
+                              () => ProductView(tag: id),
+                              binding: ProductBinding(productId: id),
+                              arguments: {'productId': id},
+                            ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: SizedBox(
+                            width: 104,
+                            height: 88,
+                            child: imageUrl.isEmpty
+                                ? const AppImagePlaceholder(radius: 10)
+                                : CachedNetworkImage(
+                                    imageUrl: imageUrl,
+                                    fit: BoxFit.cover,
+                                    placeholder: (_, __) =>
+                                        const AppImagePlaceholder(radius: 10),
+                                    errorWidget: (_, __, ___) =>
+                                        const AppImagePlaceholder(radius: 10),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      );
+    });
+  }
 
   Widget _groupTitle(String text, TextTheme textTheme, ColorScheme cs) =>
       Padding(
@@ -243,34 +320,124 @@ class SearchView extends GetView<SearchsController> {
 
   // ── Products ──
   List<Widget> _buildProductsGroup(TextTheme textTheme, ColorScheme cs) {
-    if (controller.searchProduct.isEmpty) return const [];
     final isSearchMode = controller.queryText.value.trim().isNotEmpty;
     return [
       _groupTitle(
           isSearchMode ? "Products" : "Discover Products", textTheme, cs),
-      TrendingProductSection(
-        externalProducts: controller.searchProduct,
-        externalHasMore: controller.hasNextPage,
-        externalIsLoadingMore: controller.isFetchingMore.value,
-        onLoadMore: controller.loadNextPage,
-        hideHeader: true,
-        onProductTap: (product) {
-          final productId = product['_id']?.toString() ?? '';
-          final productName = product['name']?.toString() ?? '';
-          if (productId.isNotEmpty) {
-            controller.saveRecentSearch(
-                id: productId, name: productName, type: 'product');
-            Get.to(() => ProductView(),
-                binding: ShopBinding(), arguments: {'productId': productId});
-          }
-        },
-        contentJson: const {
-          'view': 'grid',
-          'layout': 'standard',
-          'columns': '2',
-        },
-      ),
+      _buildProductControls(textTheme, cs),
+      if (controller.searchProduct.isNotEmpty)
+        TrendingProductSection(
+          externalProducts: controller.searchProduct,
+          externalHasMore: controller.hasNextPage,
+          externalIsLoadingMore: controller.isFetchingMore.value,
+          onLoadMore: controller.loadNextPage,
+          hideHeader: true,
+          onProductTap: (product) {
+            final productId = product['_id']?.toString() ?? '';
+            final productName = product['name']?.toString() ?? '';
+            if (productId.isNotEmpty) {
+              controller.saveRecentSearch(
+                  id: productId, name: productName, type: 'product');
+              Get.to(
+                () => ProductView(tag: productId),
+                binding: ProductBinding(productId: productId),
+                arguments: {'productId': productId},
+              );
+            }
+          },
+          contentJson: const {
+            'view': 'grid',
+            'layout': 'standard',
+            'columns': '2',
+          },
+        )
+      else if (controller.queryText.value.trim().isNotEmpty &&
+          !controller.isSearching.value)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Text('No products match these filters.',
+              style:
+                  textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+        ),
     ];
+  }
+
+  Widget _buildProductControls(TextTheme textTheme, ColorScheme cs) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          PopupMenuButton<String>(
+            initialValue: controller.selectedSort.value,
+            onSelected: controller.selectSort,
+            itemBuilder: (_) => SearchsController.sortOptions.entries
+                .map((entry) => CheckedPopupMenuItem<String>(
+                      value: entry.key,
+                      checked: controller.selectedSort.value == entry.key,
+                      child: Text(entry.value['label']!),
+                    ))
+                .toList(),
+            child: _filterChip(
+              label: 'Sort: ${controller.selectedSortLabel}',
+              icon: Icons.swap_vert,
+              cs: cs,
+            ),
+          ),
+          PopupMenuButton<String>(
+            onSelected: controller.selectBrand,
+            itemBuilder: (_) => [
+              CheckedPopupMenuItem<String>(
+                value: '',
+                checked: controller.selectedBrand.value.isEmpty,
+                child: const Text('All brands'),
+              ),
+              ...controller.availableBrands.map((brand) {
+                final value = brand['slug']?.toString() ??
+                    brand['_id']?.toString() ??
+                    brand['id']?.toString() ??
+                    '';
+                return CheckedPopupMenuItem<String>(
+                  value: value,
+                  checked: controller.selectedBrand.value == value,
+                  child: Text(brand['name']?.toString() ?? 'Brand'),
+                );
+              }),
+            ],
+            child: _filterChip(
+              label: controller.selectedBrand.value.isEmpty
+                  ? 'Brand'
+                  : (controller.availableBrands
+                          .firstWhereOrNull((brand) =>
+                              (brand['slug']?.toString() ??
+                                  brand['_id']?.toString() ??
+                                  brand['id']?.toString()) ==
+                              controller.selectedBrand.value)?['name']
+                          ?.toString() ??
+                      'Brand'),
+              icon: Icons.storefront_outlined,
+              cs: cs,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterChip({
+    required String label,
+    required IconData icon,
+    required ColorScheme cs,
+  }) {
+    return Chip(
+      avatar: Icon(icon, size: 16, color: cs.primary),
+      label: Text(label),
+      backgroundColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+      side: BorderSide(color: cs.outline.withValues(alpha: 0.2)),
+      visualDensity: VisualDensity.compact,
+      labelStyle: TextStyle(color: cs.onSurface, fontSize: 12),
+    );
   }
 
   // ── Categories ──
@@ -319,13 +486,18 @@ class SearchView extends GetView<SearchsController> {
                             color: cs.outline.withValues(alpha: 0.15)),
                       ),
                       child: ClipOval(
-                        child: (HelperFunctions().getImage(category['featured_image']).isNotEmpty &&
-                                HelperFunctions().getImage(category['featured_image']) != HelperFunctions.getNoImage())
+                        child: (HelperFunctions()
+                                    .getImage(category['featured_image'])
+                                    .isNotEmpty &&
+                                HelperFunctions()
+                                        .getImage(category['featured_image']) !=
+                                    HelperFunctions.getNoImage())
                             ? CachedNetworkImage(
                                 fit: BoxFit.cover,
                                 imageUrl: HelperFunctions()
                                     .getImage(category['featured_image']),
-                                errorWidget: (_, __, ___) => const AppImagePlaceholder.circular(
+                                errorWidget: (_, __, ___) =>
+                                    const AppImagePlaceholder.circular(
                                   size: 66,
                                 ),
                               )

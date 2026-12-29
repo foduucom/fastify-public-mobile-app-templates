@@ -7,7 +7,6 @@ import 'package:foduu_ecommerce/constants/constants.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:get/get.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:image_picker/image_picker.dart';
 
 class SupportTicketDetailsController extends GetxController
@@ -44,10 +43,10 @@ class SupportTicketDetailsController extends GetxController
       final str = attachment.trim();
       if (str.isEmpty) return '';
       if (str.startsWith('http://') || str.startsWith('https://')) return str;
-      if (str.startsWith('/images/')) return "\$url\${str.substring(1)}";
-      if (str.startsWith('images/')) return "\$url\$str";
-      if (str.startsWith('/')) return "\$url\${str.substring(1)}";
-      return "\$assetURL\$str";
+      if (str.startsWith('/images/')) return '$url${str.substring(1)}';
+      if (str.startsWith('images/')) return '$url$str';
+      if (str.startsWith('/')) return '$url${str.substring(1)}';
+      return '$assetURL$str';
     }
     if (attachment is Map) {
       final raw = attachment['url'] ??
@@ -206,7 +205,8 @@ class SupportTicketDetailsController extends GetxController
         final file = File(video.path);
         final size = await file.length();
         if (size > 30 * 1024 * 1024) {
-          HelperFunctions().showSnackBarError('Video size must be less than 30MB');
+          HelperFunctions()
+              .showSnackBarError('Video size must be less than 30MB');
           return;
         }
         selectedFiles.value = [file];
@@ -216,7 +216,7 @@ class SupportTicketDetailsController extends GetxController
     }
   }
 
-    Future<void> pickDocument() async {
+  Future<void> pickDocument() async {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -226,7 +226,8 @@ class SupportTicketDetailsController extends GetxController
         final file = File(result.files.single.path!);
         final size = await file.length();
         if (size > 25 * 1024 * 1024) {
-          HelperFunctions().showSnackBarError('File size must be less than 25MB');
+          HelperFunctions()
+              .showSnackBarError('File size must be less than 25MB');
           return;
         }
         selectedFiles.value = [file];
@@ -239,7 +240,8 @@ class SupportTicketDetailsController extends GetxController
   Future<void> fetchChatsMessages(String id) async {
     try {
       isChatLoading.value = true;
-      var response = await BasicProvider("customer/support-tickets/\$id")
+      var response = await BasicProvider(
+              'customer/support-tickets/${Uri.encodeComponent(id)}')
           .getRequest()
           .catchError(handleError);
 
@@ -248,7 +250,9 @@ class SupportTicketDetailsController extends GetxController
       Map<String, dynamic> ticket = {};
       List replies = [];
 
-      final rawTicket = response['ticket'] ?? (response['data'] is Map ? response['data']['ticket'] : null) ?? response['data'];
+      final rawTicket = response['ticket'] ??
+          (response['data'] is Map ? response['data']['ticket'] : null) ??
+          response['data'];
       if (rawTicket is Map) {
         if (rawTicket['ticket'] is Map) {
           ticket = Map<String, dynamic>.from(rawTicket['ticket']);
@@ -257,7 +261,8 @@ class SupportTicketDetailsController extends GetxController
         }
       }
 
-      final rawReplies = response['replies'] ?? (response['data'] is Map ? response['data']['replies'] : null);
+      final rawReplies = response['replies'] ??
+          (response['data'] is Map ? response['data']['replies'] : null);
       if (rawReplies is List) {
         replies = rawReplies;
       }
@@ -297,6 +302,10 @@ class SupportTicketDetailsController extends GetxController
     required String message,
     List<File> files = const [],
   }) async {
+    if (supportTicketId.trim().isEmpty) {
+      HelperFunctions().showSnackBarError('Ticket reference is unavailable');
+      return;
+    }
     final text = message.trim();
     if (text.isEmpty && files.isEmpty) return;
     if (supportTicketDetails['can_reply'] == false) {
@@ -307,7 +316,9 @@ class SupportTicketDetailsController extends GetxController
       isMessageSendLoading.value = true;
 
       final Map<String, dynamic> formMap = {
-        'message': text.isNotEmpty ? text : (files.isNotEmpty ? files.first.path.split('/').last : ''),
+        'message': text.isNotEmpty
+            ? text
+            : (files.isNotEmpty ? files.first.path.split('/').last : ''),
       };
 
       if (files.isNotEmpty) {
@@ -315,16 +326,17 @@ class SupportTicketDetailsController extends GetxController
         final name = file.path.split('/').last;
         final mimeType = mimeTypeFor(name);
 
-        final multipart = MultipartFile(file, filename: name, contentType: mimeType);
+        final multipart =
+            MultipartFile(file, filename: name, contentType: mimeType);
         formMap['attachment'] = multipart;
         formMap['image'] = multipart;
       }
 
       var form = FormData(formMap);
-      var response =
-          await BasicProvider("customer/support-tickets/\$supportTicketId/replies")
-              .postRequest(form)
-              .catchError(handleError);
+      var response = await BasicProvider(
+              'customer/support-tickets/${Uri.encodeComponent(supportTicketId)}/replies')
+          .postRequest(form)
+          .catchError(handleError);
 
       if (response == null) return;
 

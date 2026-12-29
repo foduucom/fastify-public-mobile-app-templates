@@ -68,10 +68,11 @@ class BasicProvider {
     final cached = cacheable ? ApiCache.read(cacheKey) : null;
 
     try {
-      final response = await _fetchWithRetry(uri,
-          hasCache: cached != null, retry: retry);
+      final response =
+          await _fetchWithRetry(uri, hasCache: cached != null, retry: retry);
       final result = _processResponse(response, fetchUrl());
-      if (cacheable && (response.statusCode == 200 || response.statusCode == 201)) {
+      if (cacheable &&
+          (response.statusCode == 200 || response.statusCode == 201)) {
         ApiCache.write(cacheKey, result);
       }
       return result;
@@ -86,7 +87,6 @@ class BasicProvider {
     } on UnAuthorizedException {
       rethrow;
     } catch (e) {
-      print(e.toString());
       rethrow;
     }
   }
@@ -119,7 +119,8 @@ class BasicProvider {
       {required bool hasCache, required bool retry}) async {
     // With a cached copy to show we only wait briefly; without one we keep
     // trying long enough to ride out a ~30s deploy.
-    final budget = hasCache ? const Duration(seconds: 8) : const Duration(seconds: 35);
+    final budget =
+        hasCache ? const Duration(seconds: 8) : const Duration(seconds: 35);
     final attemptTimeout =
         hasCache ? const Duration(seconds: 6) : const Duration(seconds: 15);
     final watch = Stopwatch()..start();
@@ -157,7 +158,8 @@ class BasicProvider {
       }
       delay = Duration(
           milliseconds:
-              (delay.inMilliseconds * (0.75 + _random.nextDouble() * 0.5)).round());
+              (delay.inMilliseconds * (0.75 + _random.nextDouble() * 0.5))
+                  .round());
       if (watch.elapsed + delay >= budget) break;
       await Future.delayed(delay);
       attempt++;
@@ -174,7 +176,6 @@ class BasicProvider {
     try {
       http.Response response;
       if (form is get_x.FormData) {
-        print("Detected FormData, sending MultipartRequest to: ${fetchUrl()}");
         var request = http.MultipartRequest('POST', Uri.parse(fetchUrl()));
 
         // Add headers
@@ -182,7 +183,6 @@ class BasicProvider {
         headers
             .removeWhere((key, value) => key.toLowerCase() == 'content-type');
         request.headers.addAll(headers);
-        print("MultipartRequest final headers: ${request.headers}");
 
         // Add fields
         for (var field in form.fields) {
@@ -192,20 +192,15 @@ class BasicProvider {
         // Add files
         for (var file in form.files) {
           get_x.MultipartFile getFile = file.value;
-          if (getFile.stream != null) {
-            request.files.add(http.MultipartFile(
-              file.key,
-              getFile.stream!,
-              getFile.length ?? 0,
-              filename: getFile.filename,
-              contentType: getFile.contentType != null
-                  ? MediaType.parse(getFile.contentType!)
-                  : null,
-            ));
-          } else {
-            print(
-                "Warning: MultipartFile stream is null for field: ${file.key}");
-          }
+          final stream = getFile.stream;
+          if (stream == null) continue;
+          request.files.add(http.MultipartFile(
+            file.key,
+            stream,
+            getFile.length ?? 0,
+            filename: getFile.filename,
+            contentType: MediaType.parse(getFile.contentType),
+          ));
         }
 
         var streamedResponse =
@@ -238,7 +233,8 @@ class BasicProvider {
     } on UnAuthorizedException {
       rethrow;
     } catch (e) {
-      print("POST request failed with error: $e");
+      // Transport and server exceptions can contain response bodies or user
+      // supplied fields. Callers can map the exception to user feedback.
       rethrow;
     }
   }
@@ -307,7 +303,9 @@ class BasicProvider {
 
   String _writeFailedMessage() {
     final p = custom_url.toLowerCase();
-    return (p.contains('checkout') || p.contains('payment') || p.contains('order'))
+    return (p.contains('checkout') ||
+            p.contains('payment') ||
+            p.contains('order'))
         ? ResilienceStrings.checkoutFailed
         : ResilienceStrings.writeFailed;
   }
@@ -328,16 +326,21 @@ class BasicProvider {
 
       return userHeader;
     } catch (e) {
-      print('header error $e');
+      // Do not print header construction errors: the header map can contain
+      // credentials in nearby call paths.
       return {'': ''};
     }
   }
 
   dynamic _processResponse(http.Response response, url) {
-    print('url === $url ${response.statusCode}');
+    // Log only the endpoint path and status. Full URLs may include sensitive
+    // query parameters, and response bodies can contain customer data.
+    final requestUri = Uri.tryParse(url.toString());
+    print('API ${requestUri?.path ?? 'request'} ${response.statusCode}');
 
     if (_transientStatuses.contains(response.statusCode)) {
-      throw ServiceUnavailableException(null, url.toString(), response.statusCode);
+      throw ServiceUnavailableException(
+          null, url.toString(), response.statusCode);
     }
 
     var responseBody;
@@ -345,7 +348,8 @@ class BasicProvider {
       try {
         responseBody = json.decode(response.body);
       } catch (e) {
-        print("JSON decode error: $e");
+        // Malformed response errors can include a server body; keep it out of
+        // device logs.
       }
     }
 

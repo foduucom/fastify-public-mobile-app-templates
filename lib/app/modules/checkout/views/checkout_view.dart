@@ -113,6 +113,29 @@ class CheckOutView extends GetView<CheckOutController> {
                       ),
                     ),
                     const Divider(thickness: 10),
+                    Obx(() => controller.paymentRetryAvailable.value
+                        ? Padding(
+                            padding: pageSurroundingPadding,
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .errorContainer,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                controller.paymentRetryMessage.value,
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onErrorContainer,
+                                ),
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink()),
                     Padding(
                       padding: pageSurroundingPadding,
                       child: _buildOrderSummary(context),
@@ -124,7 +147,9 @@ class CheckOutView extends GetView<CheckOutController> {
             ),
             Obx(
               () => bottomButton(
-                buttonText: 'Place Order',
+                buttonText: controller.paymentRetryAvailable.value
+                    ? 'Retry Payment'
+                    : 'Place Order',
                 priceText: cartController.total.value.toString(),
                 keypressEvent: () => controller.processOrder(),
                 otherText: 'View Details',

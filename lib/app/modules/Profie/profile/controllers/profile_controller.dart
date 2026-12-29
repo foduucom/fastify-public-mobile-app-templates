@@ -25,6 +25,7 @@ class ProfileController extends GetxController with BaseController {
       comfirmPasswordController;
   final isLoading = false.obs;
   var imagePath = "".obs;
+  bool _isDisposed = false;
 
   var obsecureValue = true.obs;
   var newPasswordObsecureValue = true.obs;
@@ -59,6 +60,13 @@ class ProfileController extends GetxController with BaseController {
       if (userData != null && userData is Map) {
         profiledata.clear();
         profiledata.addAll(Map<String, dynamic>.from(userData));
+        final featuredImage = userData['featured_image'];
+        if (featuredImage != null) {
+          final imageUrl = HelperFunctions().getImage(featuredImage);
+          if (imageUrl.isNotEmpty && imageUrl != HelperFunctions.getNoImage()) {
+            imagePath.value = imageUrl;
+          }
+        }
       }
     }
   }
@@ -75,12 +83,10 @@ class ProfileController extends GetxController with BaseController {
         "new_password": newPasswordController.text,
         "confirm_password": comfirmPasswordController.text
       };
-      print(form);
       var response = await BasicProvider("public/customer/change/password")
           .postRequest(form)
           .catchError(handleError);
       if (response == null) return;
-      print('passowrd 111 $response');
       Get.back();
       newPasswordController.text = '';
       oldPasswordController.text = '';
@@ -90,7 +96,7 @@ class ProfileController extends GetxController with BaseController {
       comfirmPasswordObsecureValue.value = true;
       HelperFunctions().showSnackBarSuccess('Password Change successfully');
     } catch (e) {
-      print('profile update error $e');
+      debugPrint('Password update failed.');
     }
   }
 
@@ -116,12 +122,20 @@ class ProfileController extends GetxController with BaseController {
   }
 
   Future<void> fetchDataFromServer() async {
+    if (!AuthDetails.hasLocalCustomerSession()) {
+      profiledata.clear();
+      imagePath.value = '';
+      if (!_isDisposed) isLoading(false);
+      return;
+    }
+
     try {
       isLoading(true);
       var response = await BasicProvider("auth/customer/profile")
           .getRequest()
           .catchError(handleError);
 
+      if (_isDisposed) return;
       if (response != null && response is Map) {
         profiledata.clear();
         profiledata.addAll(Map<String, dynamic>.from(response));
@@ -165,14 +179,15 @@ class ProfileController extends GetxController with BaseController {
         genderController.text = genderVal;
       }
     } catch (e) {
-      debugPrint('profile error $e');
+      if (!_isDisposed) debugPrint('Profile fetch failed: ${e.runtimeType}');
     } finally {
-      isLoading(false);
+      if (!_isDisposed) isLoading(false);
     }
   }
 
   @override
   void onClose() {
+    _isDisposed = true;
     super.onClose();
     nameController.dispose();
     emailController.dispose();
@@ -279,9 +294,7 @@ class ProfileController extends GetxController with BaseController {
       }
 
       var form = FormData(formMap);
-      print("Profile Data : $form");
       try {
-        debugPrint("form To UPDATE Profile ${form.files}");
         var response = await BasicProvider("auth/customer/profile/update")
             .postRequest(form)
             .catchError(handleError);
@@ -303,7 +316,7 @@ class ProfileController extends GetxController with BaseController {
         HelperFunctions().hideOverlayLoader();
         HelperFunctions().showSnackBarSuccess('Profile update successfully');
       } catch (e) {
-        print('profile update error $e');
+        debugPrint('Profile update failed.');
         HelperFunctions().hideOverlayLoader();
       } finally {
         isLoading(false);

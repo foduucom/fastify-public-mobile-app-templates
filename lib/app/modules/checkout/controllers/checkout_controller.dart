@@ -16,7 +16,6 @@ import 'package:foduu_ecommerce/components/paymentGateway/Stripe.dart';
 import 'package:foduu_ecommerce/components/paymentGateway/PhonePe.dart';
 import 'package:foduu_ecommerce/components/paymentGateway/COD.dart';
 import 'package:foduu_ecommerce/services/payment_handler_controller.dart'; // Import PaymentHandlerController
-import 'package:foduu_ecommerce/components/paymentGateway/RazorPay.dart';
 import 'package:foduu_ecommerce/app/modules/address/controllers/address_list_controller.dart';
 
 /// 'SANDBOX' for testing, 'PRODUCTION' for a real release build.
@@ -93,6 +92,16 @@ class CheckOutController extends GetxController with BaseController {
   }
 
   var isPaymentLoading = true.obs;
+  final isOrderSubmitting = false.obs;
+  final paymentRetryAvailable = false.obs;
+  final paymentRetryMessage = ''.obs;
+
+  // Kept only for this controller's lifetime. A retry reuses the already
+  // created order and never issues a second order/create request.
+  Map<String, dynamic>? _pendingPaymentOrder;
+  String? _pendingPaymentMethod;
+  String? _pendingPaymentOrderId;
+  double? _pendingPaymentAmount;
 
   // ── Payment options ───────────────────────────────────────────────────
 
@@ -254,10 +263,6 @@ class CheckOutController extends GetxController with BaseController {
     String addressId = "";
 
     try {
-      String name = "";
-      String phone = "";
-      String email = "";
-
       if (Get.isRegistered<AddressListController>()) {
         final addressController = Get.find<AddressListController>();
         addressId = addressController.selectAddressId.value;
@@ -277,9 +282,6 @@ class CheckOutController extends GetxController with BaseController {
         "payment_method": isCod ? 'cod' : methodName,
         "currency":
             currency, // ✅ tells backend which currency to use for payment gateway
-        // "name": name,
-        // "phone": phone,
-        // "email": email,
       };
 
       if (isCod) {
@@ -291,8 +293,6 @@ class CheckOutController extends GetxController with BaseController {
           form['secondary_method'] = secondaryPaymentGateway.value;
         }
       }
-
-      print("order/create form:: ${form}");
 
       dynamic response;
       try {
@@ -496,6 +496,10 @@ class CheckOutController extends GetxController with BaseController {
     required String methodName,
     required double amount,
   }) async {
+    if (isOrderSubmitting.value) return;
+    isOrderSubmitting.value = true;
+    paymentRetryAvailable.value = false;
+    paymentRetryMessage.value = '';
     HelperFunctions().showOverlayLoader();
 
     try {
@@ -514,6 +518,13 @@ class CheckOutController extends GetxController with BaseController {
           orderResponse['order_no'] ?? orderResponse['_id'] ?? "";
       final String rawOrderId = orderResponse['_id'] ?? "";
 
+      _rememberPendingPayment(
+        orderResponse: orderResponse,
+        methodName: methodName,
+        amount: amount,
+        rawOrderId: rawOrderId,
+      );
+
       // Set order details in PaymentHandlerController before opening gateway
       final String razorpayOrderId = orderResponse['payment_intent_id'] ?? "";
       Get.find<PaymentHandlerController>()
@@ -527,6 +538,7 @@ class CheckOutController extends GetxController with BaseController {
       );
 
       if (methodName != 'razorpay') {
+        _clearPendingPayment();
         if (Get.isDialogOpen ?? false) Get.back();
         Get.offAllNamed(Routes.ORDERSUCCESS, arguments: {
           'id': orderId,
@@ -536,11 +548,23 @@ class CheckOutController extends GetxController with BaseController {
       }
     } catch (e) {
       if (Get.isDialogOpen ?? false) Get.back();
+      if (_pendingPaymentOrder != null) {
+        paymentRetryAvailable.value = true;
+        paymentRetryMessage.value =
+            'Payment did not complete. Retry payment to continue with this order.';
+      }
       HelperFunctions().showSnackBarError('Failed to place order: $e');
+    } finally {
+      isOrderSubmitting.value = false;
     }
   }
 
   Future<void> processOrder() async {
+    if (paymentRetryAvailable.value && _pendingPaymentOrder != null) {
+      await retryPendingPayment();
+      return;
+    }
+    if (isOrderSubmitting.value) return;
     if (deliveryOption.isEmpty) {
       HelperFunctions().showSnackBarError('Please select a payment method');
       return;
@@ -629,6 +653,78 @@ class CheckOutController extends GetxController with BaseController {
 
     // ── Standard flow for online payment methods ──
     await _executeOrderPlacement(methodName: methodName, amount: amount);
+  }
+
+  void _rememberPendingPayment({
+    required Map<String, dynamic> orderResponse,
+    required String methodName,
+    required double amount,
+    required String rawOrderId,
+  }) {
+    _pendingPaymentOrder = Map<String, dynamic>.from(orderResponse);
+    _pendingPaymentMethod = methodName;
+    _pendingPaymentAmount = amount;
+    _pendingPaymentOrderId = rawOrderId;
+  }
+
+  void markPendingPaymentFailed([String? message]) {
+    if (_pendingPaymentOrder == null) return;
+    paymentRetryAvailable.value = true;
+    paymentRetryMessage.value = message?.trim().isNotEmpty == true
+        ? message!.trim()
+        : 'Payment did not complete. Retry payment to continue with this order.';
+  }
+
+  Future<void> retryPendingPayment() async {
+    if (isOrderSubmitting.value) return;
+    final order = _pendingPaymentOrder;
+    final method = _pendingPaymentMethod;
+    final orderId = _pendingPaymentOrderId;
+    final amount = _pendingPaymentAmount;
+    if (order == null || method == null || orderId == null || amount == null) {
+      _clearPendingPayment();
+      HelperFunctions().showSnackBarError(
+          'The pending payment is no longer available. Please review your order.');
+      return;
+    }
+
+    isOrderSubmitting.value = true;
+    paymentRetryAvailable.value = false;
+    paymentRetryMessage.value = '';
+    HelperFunctions().showOverlayLoader();
+    try {
+      await _processGatewayPayment(
+        methodName: method,
+        amount: amount,
+        orderResponse: order,
+        rawOrderId: orderId,
+      );
+      if (method != 'razorpay') {
+        final orderNumber = order['order_no']?.toString() ?? orderId;
+        _clearPendingPayment();
+        if (Get.isDialogOpen ?? false) Get.back();
+        Get.offAllNamed(Routes.ORDERSUCCESS, arguments: {
+          'id': orderNumber,
+          'order_no': orderNumber,
+          'method': method,
+        });
+      }
+    } catch (e) {
+      if (Get.isDialogOpen ?? false) Get.back();
+      markPendingPaymentFailed();
+      HelperFunctions().showSnackBarError('Payment retry failed: $e');
+    } finally {
+      isOrderSubmitting.value = false;
+    }
+  }
+
+  void _clearPendingPayment() {
+    _pendingPaymentOrder = null;
+    _pendingPaymentMethod = null;
+    _pendingPaymentOrderId = null;
+    _pendingPaymentAmount = null;
+    paymentRetryAvailable.value = false;
+    paymentRetryMessage.value = '';
   }
 
   Future<void> _processGatewayPayment({

@@ -48,6 +48,7 @@ abstract class Routes {
   static const TERMSANDCONDITION = _Paths.TERMSANDCONDITION;
   static const PHONEPAY = _Paths.PHONEPAY;
   static const PRODUCTDETAILS = _Paths.PRODUCTDETAILS;
+  static const PRODUCTDETAILS_BY_ID = _Paths.PRODUCTDETAILS_BY_ID;
   static const BLOG_DETAILS = _Paths.BLOG_DETAILS;
   static const CUSTOMPAGE = _Paths.CUSTOMPAGE;
   static const CONTACTUS = _Paths.CONTACTUS;
@@ -57,7 +58,6 @@ abstract class Routes {
   static const MY_REVIEWS = _Paths.MY_REVIEWS;
   static const SUPPORT_TICKET = _Paths.SUPPORT_TICKET;
   static const SUPPORT_TICKET_DETAILS = _Paths.SUPPORT_TICKET_DETAILS;
-
 }
 
 abstract class _Paths {
@@ -83,6 +83,7 @@ abstract class _Paths {
   static const CATEGORY = '/category';
   static const SHOPPRODUCTLISTVIEW = '/productlistview';
   static const PRODUCTDETAILS = '/productdetails';
+  static const PRODUCTDETAILS_BY_ID = '/productdetails/:productId';
   static const NOTIFICATION = '/notification';
   static const BLOG = '/blog';
 
@@ -116,5 +117,4 @@ abstract class _Paths {
   static const MY_REVIEWS = '/my-reviews';
   static const SUPPORT_TICKET = '/support-ticket';
   static const SUPPORT_TICKET_DETAILS = '/support-ticket-details';
-
 }

@@ -6,6 +6,7 @@ import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart'; // For navigation
 import 'package:get_storage/get_storage.dart';
 import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
+import 'package:foduu_ecommerce/app/modules/checkout/controllers/checkout_controller.dart';
 
 class PaymentHandlerController extends GetxController {
   // These would typically be passed to this controller when initiating the payment
@@ -71,11 +72,14 @@ class PaymentHandlerController extends GetxController {
       debugPrint('Error opening Razorpay: $e');
       HelperFunctions()
           .showSnackBarError('Error initiating payment. Please try again.');
+      if (Get.isRegistered<CheckOutController>()) {
+        Get.find<CheckOutController>().markPendingPaymentFailed();
+      }
     }
   }
 
   void _handleRazorpayPaymentSuccess(PaymentSuccessResponse response) async {
-    debugPrint('Razorpay Success: ${response.paymentId}');
+    debugPrint('Razorpay returned a payment result.');
 
     if (_currentOrderId == null || _currentPaymentIntentId == null) {
       HelperFunctions()
@@ -99,12 +103,11 @@ class PaymentHandlerController extends GetxController {
         HelperFunctions().hideOverlayLoader();
 
         // The ordersucess_view.dart will handle displaying the final status based on fetched order details.
-        debugPrint(
-            'Navigating to order response page for order: $_currentOrderId');
+        debugPrint('Opening order status after payment confirmation.');
         Get.offAllNamed(Routes.ORDERSUCCESS, arguments: _currentOrderId);
-      } catch (e) {
+      } catch (_) {
         HelperFunctions().hideOverlayLoader();
-        debugPrint('An error occurred during payment confirmation: $e');
+        debugPrint('Payment confirmation needs order-status reconciliation.');
         HelperFunctions().showSnackBarError(
             'An error occurred during payment confirmation. Please try again.');
         Get.offAllNamed(Routes.ORDERSUCCESS, arguments: _currentOrderId);
@@ -117,16 +120,19 @@ class PaymentHandlerController extends GetxController {
   }
 
   void _handleRazorpayPaymentError(PaymentFailureResponse response) {
-    debugPrint(
-        'Razorpay Error: Code ${response.code} - Description: ${response.message}');
+    debugPrint('Razorpay reported a payment error (code ${response.code}).');
     HelperFunctions().hideOverlayLoader();
     HelperFunctions().showSnackBarError(
         'Payment failed: ${response.message ?? "Unknown error"}');
+    if (Get.isRegistered<CheckOutController>()) {
+      Get.find<CheckOutController>().markPendingPaymentFailed(
+          response.message ?? 'Payment did not complete.');
+    }
     // Navigation to failure page removed. UI will remain on the checkout screen allowing the user to retry.
   }
 
   void _handleRazorpayExternalWallet(ExternalWalletResponse response) {
-    debugPrint('External Wallet: ${response.walletName}');
+    debugPrint('Razorpay external wallet flow was selected.');
     HelperFunctions().hideOverlayLoader();
     HelperFunctions().showSnackBarError(
         'Payment via external wallet: ${response.walletName}');

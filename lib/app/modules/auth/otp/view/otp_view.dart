@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/app/modules/auth/otp/controller.dart/otp_controller.dart';
-import 'package:foduu_ecommerce/constants/constants.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:foduu_ecommerce/constants/otp_timer.dart';
 import 'package:get/get.dart';
@@ -62,7 +61,9 @@ class OTPView extends GetView<OtpController> {
                                 ),
                                 children: <TextSpan>[
                                   TextSpan(
-                                    text: controller.email.value,
+                                    text: controller.mobile.value.isNotEmpty
+                                        ? '+${controller.countryCode.value} ${controller.mobile.value}'
+                                        : controller.email.value,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                       // color: themeTextColor

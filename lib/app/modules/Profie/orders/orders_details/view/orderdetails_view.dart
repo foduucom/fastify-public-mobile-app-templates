@@ -1,5 +1,4 @@
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:foduu_ecommerce/components/app_image_placeholder.dart';
+import 'package:foduu_ecommerce/components/order_product_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
@@ -52,191 +51,215 @@ class OrderdetailView extends GetView<OrderdetailController> {
         body: Obx(
           () => controller.isLoading.value && controller.item.isEmpty
               ? const Center(child: CircularProgressIndicator())
-              : ListView(
-                  children: [
-                    // Order status timeline (placed → delivered)
-                    _OrderStatusTimeline(controller: controller),
-                    Divider(
-                      thickness: 8,
-                      color: Theme.of(context).dividerTheme.color ??
-                          Colors.grey.shade100,
-                    ),
+              : controller.loadFailed.value && controller.item.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'We could not load this order.',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: controller.OrderDetail,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Try again'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListView(
+                      children: [
+                        // Order status timeline (placed → delivered)
+                        _OrderStatusTimeline(controller: controller),
+                        Divider(
+                          thickness: 8,
+                          color: Theme.of(context).dividerTheme.color ??
+                              Colors.grey.shade100,
+                        ),
 
-                    // Order Tracking Card
-                    OrderTrackingCard(),
-                    const SizedBox(height: 10),
-                    Divider(
-                      thickness: 8,
-                      color: Theme.of(context).dividerTheme.color ??
-                          Colors.grey.shade100,
-                    ),
+                        // Order Tracking Card
+                        OrderTrackingCard(),
+                        const SizedBox(height: 10),
+                        Divider(
+                          thickness: 8,
+                          color: Theme.of(context).dividerTheme.color ??
+                              Colors.grey.shade100,
+                        ),
 
-                    // Amount paid / due on delivery
-                    Obx(() => controller.item.isNotEmpty
-                        ? PaymentTransactionsCard(item: controller.item)
-                        : const SizedBox.shrink()),
-                    Divider(
-                      thickness: 8,
-                      color: Theme.of(context).dividerTheme.color ??
-                          Colors.grey.shade100,
-                    ),
+                        // Amount paid / due on delivery
+                        Obx(() => controller.item.isNotEmpty
+                            ? PaymentTransactionsCard(item: controller.item)
+                            : const SizedBox.shrink()),
+                        Divider(
+                          thickness: 8,
+                          color: Theme.of(context).dividerTheme.color ??
+                              Colors.grey.shade100,
+                        ),
 
-                    // Rate & review / help row
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 16),
-                      child: Row(
-                        children: [
-                          Icon(
-                            CupertinoIcons.star,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.outline,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () {
-                                reviewModal(context, controller);
-                              },
-                              child: Text(
-                                'rate and review product'.tr,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w400,
-                                  fontSize: 14,
+                        // Rate & review / help row
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 16),
+                          child: Row(
+                            children: [
+                              Icon(
+                                CupertinoIcons.star,
+                                size: 18,
+                                color: Theme.of(context).colorScheme.outline,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () {
+                                    reviewModal(context, controller);
+                                  },
+                                  child: Text(
+                                    'rate and review product'.tr,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w400,
+                                      fontSize: 14,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          SvgPicture.asset(
-                            'assets/images/helpcircle.svg',
-                            height: 18,
-                            width: 18,
-                          ),
-                          const SizedBox(width: 6),
-                          GestureDetector(
-                            onTap: () {
-                              Get.toNamed(Routes.HELPANDSUPPORT);
-                            },
-                            child: Row(
-                              children: [
-                                Text(
-                                  'need help'.tr,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w400,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                const Text(
-                                  ' ?',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w400,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Divider(
-                      color: Theme.of(context).dividerTheme.color,
-                      height: 1,
-                    ),
-
-                    // Shipping Details
-                    Obx(() => controller.item.isNotEmpty &&
-                            controller.item['address'] != null
-                        ? ShippingAddress(
-                            mobileNo: (controller.item['address'] is Map &&
-                                    controller.item['address']['mobile'] !=
-                                        null)
-                                ? controller.item['address']['mobile']
-                                    .toString()
-                                : (controller.item['customer'] is Map &&
-                                        controller.item['customer']['mobile'] !=
-                                            null)
-                                    ? controller.item['customer']['mobile']
-                                        .toString()
-                                    : '',
-                            address: controller.item['address'],
-                          )
-                        : const ShippingAddressShimmer()),
-                    Divider(
-                      color: Theme.of(context).dividerTheme.color,
-                      height: 1,
-                    ),
-
-                    // Price Details
-                    Obx(() => controller.item.isNotEmpty
-                        ? PriceDetails(item: controller.item)
-                        : const ShippingAddressShimmer()),
-
-                    const SizedBox(height: 20),
-
-                    // Download Invoice Button
-                    Obx(() {
-                      final status = controller.item['payment_status']
-                              ?.toString()
-                              .toLowerCase() ??
-                          '';
-                      if (status != 'paid') {
-                        final scheme = Theme.of(context).colorScheme;
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: scheme.surfaceContainerHighest
-                                  .withValues(alpha: 0.3),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.info_outline,
-                                    size: 18, color: scheme.onSurfaceVariant),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'Invoice will be available for download once order payment is completed.',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: scheme.onSurfaceVariant,
+                              const SizedBox(width: 10),
+                              SvgPicture.asset(
+                                'assets/images/helpcircle.svg',
+                                height: 18,
+                                width: 18,
+                              ),
+                              const SizedBox(width: 6),
+                              GestureDetector(
+                                onTap: () {
+                                  Get.toNamed(Routes.HELPANDSUPPORT);
+                                },
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      'need help'.tr,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w400,
+                                        fontSize: 14,
+                                      ),
                                     ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: SizedBox(
-                          width: double.infinity,
-                          height: 48,
-                          child: ElevatedButton(
-                            style: themeButton,
-                            onPressed: () => controller
-                                .downloadAndSavePDF(controller.item['_id']),
-                            child: controller.downloading.value
-                                ? HelperFunctions()
-                                    .loadingIndicator(color: Colors.white)
-                                : Text(
-                                    'Download Invoice'.tr,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600,
+                                    const Text(
+                                      ' ?',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w400,
+                                        fontSize: 14,
+                                      ),
                                     ),
-                                  ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      );
-                    }),
-                    const SizedBox(height: 30),
-                  ],
-                ),
+                        Divider(
+                          color: Theme.of(context).dividerTheme.color,
+                          height: 1,
+                        ),
+
+                        // Shipping Details
+                        Obx(() => controller.item.isNotEmpty &&
+                                controller.item['address'] != null
+                            ? ShippingAddress(
+                                mobileNo: (controller.item['address'] is Map &&
+                                        controller.item['address']['mobile'] !=
+                                            null)
+                                    ? controller.item['address']['mobile']
+                                        .toString()
+                                    : (controller.item['customer'] is Map &&
+                                            controller.item['customer']
+                                                    ['mobile'] !=
+                                                null)
+                                        ? controller.item['customer']['mobile']
+                                            .toString()
+                                        : '',
+                                address: controller.item['address'],
+                              )
+                            : const ShippingAddressShimmer()),
+                        Divider(
+                          color: Theme.of(context).dividerTheme.color,
+                          height: 1,
+                        ),
+
+                        // Price Details
+                        Obx(() => controller.item.isNotEmpty
+                            ? PriceDetails(item: controller.item)
+                            : const ShippingAddressShimmer()),
+
+                        const SizedBox(height: 20),
+
+                        // Download Invoice Button
+                        Obx(() {
+                          final status = controller.item['payment_status']
+                                  ?.toString()
+                                  .toLowerCase() ??
+                              '';
+                          if (status != 'paid') {
+                            final scheme = Theme.of(context).colorScheme;
+                            return Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 20),
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: scheme.surfaceContainerHighest
+                                      .withValues(alpha: 0.3),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.info_outline,
+                                        size: 18,
+                                        color: scheme.onSurfaceVariant),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        'Invoice will be available for download once order payment is completed.',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: 48,
+                              child: ElevatedButton(
+                                style: themeButton,
+                                onPressed: () => controller
+                                    .downloadAndSavePDF(controller.item['_id']),
+                                child: controller.downloading.value
+                                    ? HelperFunctions()
+                                        .loadingIndicator(color: Colors.white)
+                                    : Text(
+                                        'Download Invoice'.tr,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          );
+                        }),
+                        const SizedBox(height: 30),
+                      ],
+                    ),
         ),
       ),
     );
@@ -1042,30 +1065,13 @@ class PriceDetails extends StatelessWidget {
                         border: Border.all(
                             color: Theme.of(context).colorScheme.outline),
                         borderRadius: BorderRadius.circular(8)),
-                    child: (HelperFunctions.resolveProductImage(currentProduct)
-                                .isNotEmpty &&
-                            HelperFunctions.resolveProductImage(
-                                    currentProduct) !=
-                                HelperFunctions.getNoImage())
-                        ? CachedNetworkImage(
-                            errorWidget: (context, url, error) =>
-                                const AppImagePlaceholder(
-                                  radius: 6,
-                                  width: 100,
-                                  height: 100,
-                                  fit: BoxFit.contain,
-                                ),
-                            height: 100,
-                            width: 100,
-                            imageUrl: HelperFunctions.resolveProductImage(
-                                currentProduct),
-                            fit: BoxFit.contain)
-                        : const AppImagePlaceholder(
-                            radius: 6,
-                            width: 100,
-                            height: 100,
-                            fit: BoxFit.contain,
-                          ),
+                    child: OrderProductImage(
+                      orderLine: currentProduct,
+                      width: Get.width * 0.26,
+                      height: Get.width * 0.26,
+                      radius: 6,
+                      fit: BoxFit.contain,
+                    ),
                   ),
                   Expanded(
                     child: Column(

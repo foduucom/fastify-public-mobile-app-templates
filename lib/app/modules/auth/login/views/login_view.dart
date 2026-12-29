@@ -1,7 +1,6 @@
 // ignore_for_file: prefer_const_constructors
 
 import 'package:flutter/material.dart';
-import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/components/buttons/appbutton.dart';
 import 'package:foduu_ecommerce/components/foduuformtextfield.dart';
@@ -88,27 +87,60 @@ class _LoginViewState extends State<LoginView> {
                     ),
                     SizedBox(height: 60),
 
-                    // Email Field
-                    FoduuFormTextField(
-                      fieldHintText: '',
-                      title: 'Email',
-                      validationmsg: 'Please enter email',
-                      validCheck: (value) {
-                        if (value == null || value.isEmpty) {
-                          return "Please enter an email address".tr;
-                        } else if (!GetUtils.isEmail(value)) {
-                          return "Please enter a valid email address".tr;
-                        }
-                        return null;
-                      },
-                      keyType: TextInputType.emailAddress,
-                      controller: controller.emailController,
-                    ),
+                    Obx(() => controller.isMobileOtpMode
+                        ? Row(children: [
+                            SizedBox(
+                              width: 92,
+                              child: TextField(
+                                controller: controller.countryCodeController,
+                                keyboardType: TextInputType.phone,
+                                decoration: const InputDecoration(
+                                  labelText: 'Dial code',
+                                  hintText: '+91',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: FoduuFormTextField(
+                                fieldHintText: '',
+                                title: 'Mobile number',
+                                validationmsg:
+                                    'Please enter a valid mobile number',
+                                validCheck: (value) {
+                                  final digits = (value ?? '')
+                                      .replaceAll(RegExp(r'\D'), '');
+                                  return digits.length >= 7 &&
+                                          digits.length <= 15
+                                      ? null
+                                      : 'Please enter a valid mobile number';
+                                },
+                                keyType: TextInputType.phone,
+                                controller: controller.mobileController,
+                              ),
+                            ),
+                          ])
+                        : FoduuFormTextField(
+                            fieldHintText: '',
+                            title: 'Email',
+                            validationmsg: 'Please enter email',
+                            validCheck: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Please enter an email address'.tr;
+                              }
+                              if (!GetUtils.isEmail(value)) {
+                                return 'Please enter a valid email address'.tr;
+                              }
+                              return null;
+                            },
+                            keyType: TextInputType.emailAddress,
+                            controller: controller.emailController,
+                          )),
                     SizedBox(height: 20),
 
                     // Password Field - only show if password mode
                     Obx(() {
-                      if (!controller.isOtpMode.value) {
+                      if (!controller.isOtpMode) {
                         return Column(
                           children: [
                             FoduuFormTextField(
@@ -167,9 +199,11 @@ class _LoginViewState extends State<LoginView> {
                         );
                       } else {
                         return AppButton(
-                          itemText: controller.isOtpMode.value
+                          itemText: controller.isMobileOtpMode
                               ? 'Send OTP'
-                              : 'Sign In',
+                              : controller.isOtpMode
+                                  ? 'Send OTP'
+                                  : 'Continue',
                           keypressEvent: () {
                             print('Loing click click click lickc ');
                             HelperFunctions().closeKeyboard(context);
@@ -187,7 +221,10 @@ class _LoginViewState extends State<LoginView> {
                       child: TextButton(
                         onPressed: () {
                           HelperFunctions().closeKeyboard(context);
-                          Get.offNamed(Routes.REGISTER);
+                          Get.offNamed(
+                            Routes.REGISTER,
+                            arguments: controller.authRedirectArguments,
+                          );
                         },
                         child: RichText(
                           text: TextSpan(

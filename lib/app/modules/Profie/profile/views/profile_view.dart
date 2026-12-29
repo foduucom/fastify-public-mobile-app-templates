@@ -7,7 +7,7 @@ import 'package:foduu_ecommerce/app/modules/bottomar/controllers/bottombar_contr
 import 'package:foduu_ecommerce/app/modules/Profie/profile/controllers/profile_controller.dart';
 import 'package:foduu_ecommerce/app/modules/Profie/profile/views/editprofile_view.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
-import 'package:foduu_ecommerce/components/buttons/outlinebutton.dart';
+import 'package:foduu_ecommerce/app/routes/auth_navigation.dart';
 import 'package:foduu_ecommerce/constants/constants.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:foduu_ecommerce/components/support_call_sheet.dart';
@@ -123,10 +123,11 @@ class ProfileView extends GetView<ProfileController> {
                             child: ClipOval(
                               child: (hasImage &&
                                       HelperFunctions()
-                                          .getImage(controller.profiledata['featured_image'])
+                                          .getImage(controller
+                                              .profiledata['featured_image'])
                                           .isNotEmpty &&
-                                      HelperFunctions()
-                                              .getImage(controller.profiledata['featured_image']) !=
+                                      HelperFunctions().getImage(controller
+                                              .profiledata['featured_image']) !=
                                           HelperFunctions.getNoImage())
                                   ? CachedNetworkImage(
                                       width: 58,
@@ -418,7 +419,8 @@ class ProfileView extends GetView<ProfileController> {
           'Are you sure you want to sign out of your account?',
           style: TextStyle(fontFamily: 'lato', fontSize: 13.5),
         ),
-        actionsPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        actionsPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         actions: [
           TextButton(
             onPressed: () => Get.back(),
@@ -460,10 +462,12 @@ class ProfileView extends GetView<ProfileController> {
     final surfaceColor = theme.colorScheme.surface;
     final onSurfaceColor = theme.colorScheme.onSurface;
     final secondaryTextColor = onSurfaceColor.withOpacity(0.65);
-    final cardBorderColor =
-        isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.06);
-    final hairlineColor =
-        isDark ? Colors.white.withOpacity(0.07) : Colors.black.withOpacity(0.06);
+    final cardBorderColor = isDark
+        ? Colors.white.withOpacity(0.08)
+        : Colors.black.withOpacity(0.06);
+    final hairlineColor = isDark
+        ? Colors.white.withOpacity(0.07)
+        : Colors.black.withOpacity(0.06);
 
     return SafeArea(
       child: Scaffold(
@@ -597,7 +601,10 @@ class ProfileView extends GetView<ProfileController> {
                               onPressed: () {
                                 isOtpLogin
                                     ? Get.toNamed(Routes.MOBILELOGIN)
-                                    : Get.toNamed(Routes.LOGIN);
+                                    : AuthNavigation.toProtected(
+                                        Routes.BOTTOMBAR,
+                                        arguments: {'index': 4},
+                                      );
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: primaryColor,

@@ -2,9 +2,9 @@ import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/constants/resilience_strings.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
+import 'package:foduu_ecommerce/constants/constants.dart' as app_constants;
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
 import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
 
@@ -42,7 +42,7 @@ class WishListService extends GetxService with BaseController {
 
       loadError.value = false;
       parseWishListResponse(response);
-    } catch (e, stackTrack) {
+    } catch (e) {
       debugPrint('WishlistService.fetchWishList error: $e');
     }
   }
@@ -61,7 +61,6 @@ class WishListService extends GetxService with BaseController {
       'variant_slug': variantSlug,
       if (variantId != null) 'variant_id': variantId,
     };
-    print("add wishlist form === $form");
     var response = await BasicProvider("wishlist/add")
         .postRequest(form)
         .catchError(handleError);
@@ -85,7 +84,6 @@ class WishListService extends GetxService with BaseController {
       'variant_slug': variantSlug,
       if (variantId != null) 'variant_id': variantId,
     };
-    print("remove wishlist form === $form");
     var response = await BasicProvider("wishlist/remove")
         .postRequest(form)
         .catchError(handleError);
@@ -113,8 +111,9 @@ class WishListService extends GetxService with BaseController {
     Map<String, dynamic>? productData,
   }) async {
     if (!AuthDetails.isUserLogin()) {
-      HelperFunctions().showSnackBarError('Please login to manage your wishlist');
-      final isOtp = GetStorage().read('isOtpLogin') == true;
+      HelperFunctions()
+          .showSnackBarError('Please login to manage your wishlist');
+      final isOtp = app_constants.isOtpLogin;
       Get.toNamed(isOtp ? Routes.MOBILELOGIN : Routes.LOGIN);
       return;
     }
@@ -165,28 +164,33 @@ class WishListService extends GetxService with BaseController {
     HelperFunctions().showSnackBarError(ResilienceStrings.writeFailed);
   }
 
-  void parseWishListResponse(dynamic data) {
-    List<dynamic>? items;
-    if (data is List) {
-      items = data;
-    } else if (data is Map) {
-      // API might return { "status": "success", "data": [...] }
-      // Or { "status": "success", "data": "Product added..." }
-      final d = data['data'];
-      if (d is List) {
-        items = d;
-      } else {
-        // If data is a String (success message), don't clear the list
-        // as we've already updated it optimistically.
-        return;
+  /// Applies only responses that contain a recognizable full item list.
+  /// Message-only or unknown success envelopes leave the optimistic list intact.
+  bool parseWishListResponse(dynamic data) {
+    final items = _findWishlistItems(data);
+    if (items == null) return false;
+
+    wishListItems.assignAll(
+        items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)));
+    return true;
+  }
+
+  List<dynamic>? _findWishlistItems(dynamic data, [int depth = 0]) {
+    if (depth > 4) return null;
+    if (data is List) return data;
+    if (data is! Map) return null;
+
+    // Accept the list envelopes used by the service/API, including the common
+    // nested `data` wrapper. Do not interpret an unrelated object as empty.
+    for (final key in const ['data', 'wishlist', 'items', 'docs', 'results']) {
+      if (!data.containsKey(key)) continue;
+      final nested = data[key];
+      if (nested is List) return nested;
+      if (nested is Map) {
+        final result = _findWishlistItems(nested, depth + 1);
+        if (result != null) return result;
       }
     }
-
-    if (items != null) {
-      wishListItems.value = items
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-    }
+    return null;
   }
 }

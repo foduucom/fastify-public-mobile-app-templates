@@ -7,6 +7,7 @@ import 'package:foduu_ecommerce/core/services/cartServcie.dart';
 import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
 import 'package:foduu_ecommerce/app/modules/product/views/product_view.dart';
+import 'package:foduu_ecommerce/app/modules/product/bindings/product_binding.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/constants/constants.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
@@ -80,7 +81,8 @@ class _TrendingProductCardState extends State<TrendingProductSection>
   bool _useParentScroll = false;
   final _debugScrollInfo = "Pos: N/A".obs;
 
-  bool get _hasMoreValue => _isExternal ? widget.externalHasMore : _hasMore.value;
+  bool get _hasMoreValue =>
+      _isExternal ? widget.externalHasMore : _hasMore.value;
   bool get _isLoadingMoreValue =>
       _isExternal ? widget.externalIsLoadingMore : _isLoadingMore.value;
 
@@ -314,7 +316,9 @@ class _TrendingProductCardState extends State<TrendingProductSection>
         if (productData is List) {
           trendingList.assignAll(productData);
         } else if (productData is Map) {
-          final data = productData['data'] ?? productData['products'] ?? productData['docs'];
+          final data = productData['data'] ??
+              productData['products'] ??
+              productData['docs'];
           if (data is List) {
             trendingList.assignAll(data);
           }
@@ -337,7 +341,8 @@ class _TrendingProductCardState extends State<TrendingProductSection>
     // 'style': 'standard' (default), 'horizontal', or 'overlay'
     String style = widget.contentJson?['layout'] ?? 'standard';
 
-    debugPrint('DEBUG PRODUCTS SECTION: heading=$heading, layout=$style, infiniteScroll=$_infiniteScroll, contentJson=${widget.contentJson}');
+    debugPrint(
+        'DEBUG PRODUCTS SECTION: heading=$heading, layout=$style, infiniteScroll=$_infiniteScroll, contentJson=${widget.contentJson}');
 
     return Obx(() => Stack(
           children: [
@@ -626,81 +631,81 @@ class _TrendingProductCardState extends State<TrendingProductSection>
               // Product Image
               Expanded(
                 child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: (imageUrl.isNotEmpty &&
-                              imageUrl != HelperFunctions.getNoImage())
-                          ? CachedNetworkImage(
-                              imageUrl: imageUrl,
-                              fit: BoxFit.cover,
-                              progressIndicatorBuilder: (_, __, ___) =>
-                                  HelperFunctions().loadingIndicator(),
-                              errorWidget: (_, __, ___) =>
-                                  const AppImagePlaceholder(radius: 10),
-                            )
-                          : const AppImagePlaceholder(radius: 10),
+                  children: [
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: (imageUrl.isNotEmpty &&
+                                imageUrl != HelperFunctions.getNoImage())
+                            ? CachedNetworkImage(
+                                imageUrl: imageUrl,
+                                fit: BoxFit.cover,
+                                progressIndicatorBuilder: (_, __, ___) =>
+                                    HelperFunctions().loadingIndicator(),
+                                errorWidget: (_, __, ___) =>
+                                    const AppImagePlaceholder(radius: 10),
+                              )
+                            : const AppImagePlaceholder(radius: 10),
+                      ),
                     ),
-                  ),
-                  // Wishlist Button
-                  _buildWishlistButton(product),
-                  // Add to Cart Control
-                  if (inStock)
-                    Positioned(
-                      right: 6,
-                      bottom: 6,
-                      child: _buildCartControl(product),
-                    ),
-                  // Discount Badge
-                  if (inStock &&
-                      priceInfo['discountRate'] != null &&
-                      priceInfo['discountRate'].toString().isNotEmpty)
-                    Positioned(
-                      right: 6,
-                      top: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: colorScheme.error,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          priceInfo['discountRate'],
-                          style: textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onError,
-                            fontWeight: FontWeight.w600,
+                    // Wishlist Button
+                    _buildWishlistButton(product),
+                    // Add to Cart Control
+                    if (inStock)
+                      Positioned(
+                        right: 6,
+                        bottom: 6,
+                        child: _buildCartControl(product),
+                      ),
+                    // Discount Badge
+                    if (inStock &&
+                        priceInfo['discountRate'] != null &&
+                        priceInfo['discountRate'].toString().isNotEmpty)
+                      Positioned(
+                        right: 6,
+                        top: 6,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: colorScheme.error,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            priceInfo['discountRate'],
+                            style: textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onError,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  // Out of Stock Badge
-                  if (!inStock)
-                    Positioned(
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.6),
-                          borderRadius: const BorderRadius.only(
-                            bottomLeft: Radius.circular(10),
-                            bottomRight: Radius.circular(10),
+                    // Out of Stock Badge
+                    if (!inStock)
+                      Positioned(
+                        bottom: 0,
+                        left: 0,
+                        right: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.6),
+                            borderRadius: const BorderRadius.only(
+                              bottomLeft: Radius.circular(10),
+                              bottomRight: Radius.circular(10),
+                            ),
                           ),
-                        ),
-                        child: Text(
-                          'Out of Stock',
-                          textAlign: TextAlign.center,
-                          style: textTheme.labelSmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
+                          child: Text(
+                            'Out of Stock',
+                            textAlign: TextAlign.center,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
                 ),
               ),
               const SizedBox(height: 8),
@@ -845,7 +850,8 @@ class _TrendingProductCardState extends State<TrendingProductSection>
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    ProductHelper.buildRatingWidget(product, textTheme, colorScheme),
+                    ProductHelper.buildRatingWidget(
+                        product, textTheme, colorScheme),
                     const SizedBox(height: 6),
                     if (productType == 'variable')
                       _buildVariablePrice(priceInfo)
@@ -964,8 +970,7 @@ class _TrendingProductCardState extends State<TrendingProductSection>
             fit: StackFit.expand,
             children: [
               // Full background image
-              (imageUrl.isNotEmpty &&
-                      imageUrl != HelperFunctions.getNoImage())
+              (imageUrl.isNotEmpty && imageUrl != HelperFunctions.getNoImage())
                   ? CachedNetworkImage(
                       imageUrl: imageUrl,
                       fit: BoxFit.cover,
@@ -1008,7 +1013,8 @@ class _TrendingProductCardState extends State<TrendingProductSection>
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      ProductHelper.buildRatingWidget(product, textTheme, colorScheme),
+                      ProductHelper.buildRatingWidget(
+                          product, textTheme, colorScheme),
                       const SizedBox(height: 4),
                       if (productType == 'variable')
                         _buildVariablePrice(priceInfo)
@@ -1106,7 +1112,8 @@ class _TrendingProductCardState extends State<TrendingProductSection>
     }
     final productId = ProductHelper.getProductId(product);
     Get.to(
-      () => ProductView(),
+      () => ProductView(tag: productId),
+      binding: ProductBinding(productId: productId),
       preventDuplicates: false,
       arguments: {'productId': productId},
     );
@@ -1234,8 +1241,8 @@ class _TrendingProductCardState extends State<TrendingProductSection>
                 () => _handleAddToCart(product, productId, variantId, -1)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text('$qty',
-                  style: Theme.of(context).textTheme.labelMedium),
+              child:
+                  Text('$qty', style: Theme.of(context).textTheme.labelMedium),
             ),
             _cartStepperButton(Icons.add, colorScheme,
                 () => _handleAddToCart(product, productId, variantId, 1)),
@@ -1256,8 +1263,8 @@ class _TrendingProductCardState extends State<TrendingProductSection>
     );
   }
 
-  Future<void> _handleAddToCart(Map<String, dynamic> product,
-      String productId, String variantId, int delta) async {
+  Future<void> _handleAddToCart(Map<String, dynamic> product, String productId,
+      String variantId, int delta) async {
     HelperFunctions().showOverlayLoader();
     try {
       await CartService.to.manageCart(

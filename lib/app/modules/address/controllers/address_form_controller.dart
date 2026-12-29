@@ -120,9 +120,8 @@ class AddressFormController extends GetxController with BaseController {
             addr['is_default'] == true ||
             addr['is_default'] == '1');
 
-        selectedCountry.value = (addr['country'] is Map)
-            ? Map.from(addr['country'])
-            : {};
+        selectedCountry.value =
+            (addr['country'] is Map) ? Map.from(addr['country']) : {};
         selectedState.value =
             (addr['state'] is Map) ? Map.from(addr['state']) : {};
         final cityValue = addr['city'] is Map
@@ -180,8 +179,6 @@ class AddressFormController extends GetxController with BaseController {
         'is_default': isDefault.value ? 1 : 0
       };
 
-      print('postman body ${body}');
-
       dynamic response;
       if (isEditMode) {
         print("Here We are In Edit Mode");
@@ -193,8 +190,6 @@ class AddressFormController extends GetxController with BaseController {
             .postRequest(body)
             .catchError(handleError);
       }
-
-      print('response fro add address ${response}');
 
       Get.until((route) => !Get.isDialogOpen!); // Close loader
       isLoading.value = false;

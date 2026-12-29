@@ -1,10 +1,6 @@
 import 'dart:io';
-import 'package:foduu_ecommerce/constants/constants.dart';
-import 'package:get_storage/get_storage.dart';
-import 'package:http/http.dart' as http;
-
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
@@ -16,6 +12,7 @@ class OrderdetailController extends GetxController with BaseController {
   var item = {}.obs;
   final id = '0'.obs;
   var isLoading = false.obs;
+  var loadFailed = false.obs;
   var downloading = false.obs;
 
   final List<String> stages = [
@@ -29,25 +26,46 @@ class OrderdetailController extends GetxController with BaseController {
   @override
   Future<void> onInit() async {
     super.onInit();
-    if (Get.arguments != null && Get.arguments['id'] != null) {
-      id.value = Get.arguments['id'].toString();
+    final args = Get.arguments;
+    if (args is Map) {
+      final initialOrder = args['order'];
+      if (initialOrder is Map) {
+        item.value = Map<String, dynamic>.from(initialOrder);
+      }
+      final rawId = args['id'] ??
+          (initialOrder is Map
+              ? (initialOrder['_id'] ?? initialOrder['id'])
+              : null);
+      if (rawId != null && rawId.toString().trim().isNotEmpty) {
+        id.value = rawId.toString().trim();
+      }
     }
 
-    await OrderDetail();
+    if (id.value != '0') {
+      await OrderDetail();
+    } else {
+      loadFailed.value = item.isEmpty;
+    }
   }
 
   Future<void> OrderDetail() async {
+    if (isLoading.value || id.value == '0' || id.value.trim().isEmpty) return;
     try {
       isLoading.value = true;
-      var response =
-          await BasicProvider("order/$id").getRequest().catchError(handleError);
+      loadFailed.value = false;
+      var response = await BasicProvider("order/${id.value}")
+          .getRequest(useCache: false)
+          .catchError(handleError);
 
-      printInfo(info: 'OrderDetail response: $response');
-      if (response == null) return;
+      if (response == null || response is! Map || response.isEmpty) {
+        loadFailed.value = item.isEmpty;
+        return;
+      }
 
       item.value = response;
     } catch (e) {
-      print('Error in OrderDetail: $e');
+      debugPrint('Order detail fetch failed: ${e.runtimeType}');
+      loadFailed.value = item.isEmpty;
     } finally {
       isLoading.value = false;
     }
@@ -63,12 +81,22 @@ class OrderdetailController extends GetxController with BaseController {
             ?.toString()
             .toLowerCase() ??
         '';
-    if (status.contains('delivered')) return 5;
+    if (status.contains('cancel') ||
+        status.contains('refund') ||
+        status.contains('return')) return 0;
+    if (status.contains('delivered') ||
+        status == 'complete' ||
+        status == 'completed') return 5;
     if (status.contains('out for delivery') ||
         status.contains('out_for_delivery')) return 4;
     if (status.contains('shipped')) return 3;
-    if (status.contains('processing')) return 2;
-    return 1; // Order Placed
+    if (status.contains('processing') || status.contains('packed')) return 2;
+    if (status.contains('placed') ||
+        status.contains('created') ||
+        status.contains('received') ||
+        status.contains('confirmed') ||
+        status.contains('pending')) return 1;
+    return 0;
   }
 
   Future<void> downloadAndSavePDF(String id) async {
@@ -89,14 +117,12 @@ class OrderdetailController extends GetxController with BaseController {
           options: Options(responseType: ResponseType.bytes),
         );
 
-        final directory = Platform.isAndroid
-            ? await getExternalStorageDirectory()
-            : await getApplicationDocumentsDirectory();
-
         final Uint8List bytes = Uint8List.fromList(response.data!);
         final appDocDir = await getExternalStorageDirectory();
         final String filePath = '/storage/emulated/0/Download/invoice_$id.pdf';
-        final pdfPath = '${appDocDir!.path}/your_file_name.pdf';
+        if (appDocDir == null) {
+          throw StateError('Unable to access app storage.');
+        }
 
         // await File(filePath).writeAsBytes(bytes);
 

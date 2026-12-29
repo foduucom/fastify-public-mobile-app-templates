@@ -5,18 +5,28 @@ import 'package:foduu_ecommerce/constants/constants.dart';
 import 'package:foduu_ecommerce/core/services/cartServcie.dart';
 import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
 import 'package:foduu_ecommerce/app/data/basic_provider.dart';
+import 'package:foduu_ecommerce/app/data/services/recently_viewed_products_service.dart';
+import 'package:foduu_ecommerce/app/modules/auth/auth_details.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:intl/intl.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
+import 'package:foduu_ecommerce/constants/product_helper.dart';
 
 class ProductController extends GetxController
     with BaseController, GetTickerProviderStateMixin {
+  ProductController({this.initialProductId});
+
+  final String? initialProductId;
+
   var isLoading = false.obs;
   var productDetials = {}.obs;
   var reviewsData = {}.obs;
   var isLoadingReviews = false.obs;
+  var reviewLoadError = ''.obs;
   var isSubmittingReview = false.obs;
+  var selectedReviewRating = RxnInt();
+  var isAddingToCart = false.obs;
   var box = GetStorage();
   var pageController = PageController();
   int _currentPage = 0;
@@ -32,6 +42,65 @@ class ProductController extends GetxController
   var selectedVariantIndex = 0.obs;
   var selectedVariant = {}.obs;
   var productVariantOption = List<dynamic>.empty();
+  int _reviewsRequestId = 0;
+
+  Map<String, dynamic>? get selectedVariantData {
+    final variants = productDetials['variants'];
+    final index = selectedVariantIndex.value;
+    if (variants is! List || index < 0 || index >= variants.length) return null;
+    final variant = variants[index];
+    return variant is Map ? Map<String, dynamic>.from(variant) : null;
+  }
+
+  bool get requiresVariantSelection {
+    final type = (productDetials['type'] ?? 'simple').toString().toLowerCase();
+    final variants = productDetials['variants'];
+    return type == 'variable' ||
+        type == 'variant' ||
+        (variants is List && variants.isNotEmpty);
+  }
+
+  int? get selectedVariantStockLimit {
+    final raw = selectedVariantData?['quantity'] ??
+        (requiresVariantSelection ? null : productDetials['quantity']);
+    if (raw is num) return raw.toInt();
+    return int.tryParse(raw?.toString() ?? '');
+  }
+
+  bool get selectedVariantInStock {
+    if (productDetials.isEmpty) return false;
+    final variant = selectedVariantData;
+    if (variant == null && requiresVariantSelection) return false;
+    final source = variant ?? Map<String, dynamic>.from(productDetials);
+    final rawQuantity = source['quantity'];
+    if (rawQuantity != null) {
+      final quantity = rawQuantity is num
+          ? rawQuantity.toDouble()
+          : double.tryParse(rawQuantity.toString());
+      if (quantity != null) return quantity > 0;
+    }
+    final status =
+        (source['stock_status'] ?? productDetials['stock_status'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+    final inStock = source['in_stock'] ?? productDetials['in_stock'];
+    return inStock != false &&
+        inStock?.toString().toLowerCase() != 'false' &&
+        status != 'out_of_stock' &&
+        status != 'out of stock';
+  }
+
+  bool get canIncrementQuantity {
+    final stock = selectedVariantStockLimit;
+    final limit = stock != null && stock < 10 ? stock : 10;
+    return selectedVariantInStock && count.value < limit;
+  }
+
+  bool get canAddSelectedVariant =>
+      selectedVariantInStock &&
+      (!requiresVariantSelection || selectedVariantData != null) &&
+      !isAddingToCart.value;
 
   final count = 1.obs;
   late AnimationController controller;
@@ -44,17 +113,21 @@ class ProductController extends GetxController
     pageController = PageController(
         initialPage: _currentPage, viewportFraction: 0.8, keepPage: true);
     try {
-      var argument = Get.arguments;
-      if (argument != null) {
-        productId = argument['productId'];
-        box.write('tempProductId', productId);
-      } else {
-        productId = box.read('tempProductId');
-      }
+      final routeId = Get.parameters['productId']?.trim();
+      final argument = Get.arguments;
+      final argumentId =
+          argument is Map ? argument['productId']?.toString().trim() : null;
+      final resolvedId = [initialProductId, routeId, argumentId]
+          .map((value) => value?.trim())
+          .firstWhere((value) => value != null && value.isNotEmpty,
+              orElse: () => null);
+      productId = resolvedId ?? box.read('tempProductId')?.toString();
+      if (resolvedId != null) box.write('tempProductId', resolvedId);
     } catch (e) {
       print('product details init error $e');
     }
 
+    if (productId == null || productId.toString().trim().isEmpty) return;
     await getProductDetials(id: productId);
     await getProductReviews(id: productId);
 
@@ -78,44 +151,94 @@ class ProductController extends GetxController
 
   Future<void> getProductDetials({required String id}) async {
     isLoading.value = true;
-    var response = await BasicProvider("products/$id")
-        .getRequest()
-        .catchError(handleError);
-    if (response == null) return;
-
-    printInfo(info: 'response ----->>>>>>> ${response.toString()}');
-    isLoading.value = false;
-
-    productDetials.value = response;
+    try {
+      final response = await BasicProvider("products/$id")
+          .getRequest()
+          .catchError(handleError);
+      if (response is Map) {
+        productDetials.value = Map<String, dynamic>.from(response);
+        try {
+          final viewedProduct = Map<String, dynamic>.from(productDetials)
+            ..['imageUrl'] = ProductHelper.getProductImage(
+              Map<String, dynamic>.from(productDetials),
+            );
+          RecentlyViewedProductsService.instance.record(viewedProduct);
+        } catch (error) {
+          debugPrint('Could not save recently viewed product: $error');
+        }
+      }
+    } catch (error) {
+      debugPrint('Product details unavailable: $error');
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   Future<void> getProductReviews({required String id}) async {
+    final requestId = ++_reviewsRequestId;
     isLoadingReviews.value = true;
-    var response = await BasicProvider("review/product/$id")
-        .getRequest()
-        .catchError(handleError);
-    isLoadingReviews.value = false;
-    if (response == null) return;
-
-    printInfo(info: 'reviews response ----->>>>>>> ${response.toString()}');
-    reviewsData.value = response;
+    reviewLoadError.value = '';
+    try {
+      final response = await BasicProvider("review/product/$id")
+          .getRequest()
+          .catchError(handleError);
+      if (requestId != _reviewsRequestId) return;
+      if (response is Map) {
+        final data = Map<String, dynamic>.from(response);
+        final summary = data['summary'];
+        final reviews = data['reviews'];
+        if (summary is Map && reviews is Map && reviews['docs'] is List) {
+          reviewsData.value = data;
+        } else {
+          reviewsData.clear();
+          reviewLoadError.value = 'Review details are unavailable right now.';
+        }
+      } else {
+        reviewsData.clear();
+        reviewLoadError.value = 'Reviews could not be loaded.';
+      }
+    } catch (error) {
+      debugPrint('Product reviews unavailable: $error');
+      if (requestId == _reviewsRequestId) {
+        reviewsData.clear();
+        reviewLoadError.value = 'Reviews could not be loaded. Please retry.';
+      }
+    } finally {
+      if (requestId == _reviewsRequestId) isLoadingReviews.value = false;
+    }
   }
 
-  Future<void> postReview({required String comment, required int rating}) async {
-    isSubmittingReview.value = true;
-    var body = {
-      "product_id": productId,
-      "comment": comment,
-      "rating": rating,
-    };
-    var response = await BasicProvider("review/create")
-        .postRequest(body)
-        .catchError(handleError);
-    isSubmittingReview.value = false;
-    if (response == null) return;
+  Future<void> retryProductReviews() async {
+    final id = productId?.toString().trim() ?? '';
+    if (id.isEmpty) return;
+    await getProductReviews(id: id);
+  }
 
-    HelperFunctions().showSnackBarSuccess("Review added successfully.");
-    await getProductReviews(id: productId);
+  Future<void> postReview(
+      {required String comment, required int rating}) async {
+    if (isSubmittingReview.value) return;
+    if (comment.trim().isEmpty || rating < 1 || rating > 5) {
+      HelperFunctions().showSnackBarError('Add a comment and valid rating.');
+      return;
+    }
+    isSubmittingReview.value = true;
+    try {
+      final body = {
+        "product_id": productId,
+        "comment": comment.trim(),
+        "rating": rating,
+      };
+      final response = await BasicProvider("review/create")
+          .postRequest(body)
+          .catchError(handleError);
+      if (response == null) return;
+      HelperFunctions().showSnackBarSuccess("Review added successfully.");
+      await getProductReviews(id: productId.toString());
+    } catch (error) {
+      debugPrint('Product review submission failed: $error');
+    } finally {
+      isSubmittingReview.value = false;
+    }
   }
 
   void getVariantDetails() {
@@ -173,11 +296,14 @@ class ProductController extends GetxController
 
           if (isMatch) {
             selectedVariantIndex.value = i;
+            _clampQuantityToStock();
             return;
           }
         }
       }
     }
+    selectedVariantIndex.value = -1;
+    _clampQuantityToStock();
   }
 
   bool containsExactSize(String variants, String target) {
@@ -185,17 +311,50 @@ class ProductController extends GetxController
     return parts.contains(target);
   }
 
-  Future<void> addToCart() async {
-    final variants = productDetials['variants'];
-    if (variants == null || (variants as List).isEmpty) return;
-
-    await CartService.to.manageCart(
-        productId: productId,
-        variantId: variants[selectedVariantIndex.value]['_id'],
+  Future<bool> addToCart() async {
+    if (!canAddSelectedVariant) {
+      HelperFunctions().showSnackBarError(
+        selectedVariantInStock
+            ? 'Select an available product option first.'
+            : 'This product option is currently out of stock.',
+      );
+      return false;
+    }
+    final variantId = (selectedVariantData?['_id'] ??
+            selectedVariantData?['id'] ??
+            productDetials['variant_id'] ??
+            '')
+        .toString();
+    if (requiresVariantSelection && variantId.isEmpty) {
+      HelperFunctions().showSnackBarError('Select a valid product option.');
+      return false;
+    }
+    final productIdentity =
+        (productDetials['_id'] ?? productDetials['id'] ?? productId ?? '')
+            .toString();
+    if (productIdentity.isEmpty) {
+      HelperFunctions().showSnackBarError('Product details are unavailable.');
+      return false;
+    }
+    final stock = selectedVariantStockLimit;
+    if (stock != null && count.value > stock) count.value = stock;
+    isAddingToCart.value = true;
+    try {
+      final response = await CartService.to.manageCart(
+        productId: productIdentity,
+        variantId: variantId,
         quantity: count.value,
-        product: Map<String, dynamic>.from(productDetials));
-    isLoading.value = false;
-    Get.until((route) => !Get.isDialogOpen!);
+        product: Map<String, dynamic>.from(productDetials),
+      );
+      if (AuthDetails.isUserLogin() && response == null) return false;
+      return true;
+    } catch (error) {
+      debugPrint('Product could not be added to cart: $error');
+      HelperFunctions().showSnackBarError('Could not add this item to cart.');
+      return false;
+    } finally {
+      isAddingToCart.value = false;
+    }
   }
 
   @override
@@ -204,9 +363,36 @@ class ProductController extends GetxController
   }
 
   void increment() {
-    if (count.value != 10) {
+    if (canIncrementQuantity) {
       count.value++;
     }
+  }
+
+  void _clampQuantityToStock() {
+    final stock = selectedVariantStockLimit;
+    final effectiveMax = stock == null ? 10 : stock.clamp(0, 10);
+    if (effectiveMax <= 0) {
+      count.value = 1;
+      return;
+    }
+    if (count.value > effectiveMax) count.value = effectiveMax;
+  }
+
+  List<dynamic> get visibleReviews {
+    final reviewData = reviewsData['reviews'];
+    final rawDocs = reviewData is Map ? reviewData['docs'] : null;
+    final docs = rawDocs is List ? rawDocs : <dynamic>[];
+    final rating = selectedReviewRating.value;
+    if (rating == null) return docs;
+    return docs.where((entry) {
+      if (entry is! Map) return false;
+      return int.tryParse(entry['rating']?.toString() ?? '') == rating;
+    }).toList(growable: false);
+  }
+
+  void toggleReviewRating(int rating) {
+    selectedReviewRating.value =
+        selectedReviewRating.value == rating ? null : rating;
   }
 
   void decrement() {
