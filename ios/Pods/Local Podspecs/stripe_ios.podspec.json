@@ -13,25 +13,26 @@
   "source": {
     "path": "."
   },
+  "source_files": "Classes/**/*",
   "dependencies": {
     "Flutter": [],
     "Stripe": [
-      "~> 25.6.0"
+      "~> 23.27.0"
     ],
     "StripePaymentSheet": [
-      "~> 25.6.0"
+      "~> 23.27.0"
     ],
     "StripePayments": [
-      "~> 25.6.0"
+      "~> 23.27.0"
     ],
     "StripePaymentsUI": [
-      "~> 25.6.0"
+      "~> 23.27.0"
     ],
     "StripeApplePay": [
-      "~> 25.6.0"
+      "~> 23.27.0"
     ],
     "StripeFinancialConnections": [
-      "~> 25.6.0"
+      "~> 23.27.0"
     ]
   },
   "platforms": {
@@ -42,19 +43,5 @@
     "EXCLUDED_ARCHS[sdk=iphonesimulator*]": "i386"
   },
   "swift_versions": "5.0",
-  "subspecs": [
-    {
-      "name": "stripe_objc",
-      "source_files": "stripe_ios/Sources/**/*.{m,h}",
-      "public_header_files": "stripe_ios/Sources/stripe_objc/include/**/*.h"
-    },
-    {
-      "name": "stripe_ios",
-      "source_files": "stripe_ios/Sources/**/*.{swift}",
-      "dependencies": {
-        "stripe_ios/stripe_objc": []
-      }
-    }
-  ],
   "swift_version": "5.0"
 }
