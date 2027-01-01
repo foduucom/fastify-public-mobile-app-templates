@@ -38,6 +38,10 @@ class BasicProvider {
     Duration(seconds: 8),
   ];
   static final Map<String, Future<http.Response>> _inFlightGets = {};
+  static final Map<String, ({dynamic value, DateTime expiresAt})>
+      _shortTtlCache = {};
+  static const _shortTtlEndpoints = {'public-settings'};
+  static const _shortTtl = Duration(seconds: 10);
   static final Random _random = Random();
 
   /// GET with automatic retry (502/503/504, timeouts, connection errors) and a
@@ -65,15 +69,28 @@ class BasicProvider {
 
     final cacheable = useCache && ApiCache.isCacheable(custom_url);
     final cacheKey = ApiCache.keyFor(uri, AuthDetails.getToken());
+    if (useCache && _shortTtlEndpoints.contains(custom_url)) {
+      final recent = _shortTtlCache[cacheKey];
+      if (recent != null && DateTime.now().isBefore(recent.expiresAt)) {
+        return recent.value;
+      }
+    }
     final cached = cacheable ? ApiCache.read(cacheKey) : null;
 
     try {
       final response =
           await _fetchWithRetry(uri, hasCache: cached != null, retry: retry);
       final result = _processResponse(response, fetchUrl());
-      if (cacheable &&
-          (response.statusCode == 200 || response.statusCode == 201)) {
-        ApiCache.write(cacheKey, result);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        if (cacheable) {
+          ApiCache.write(cacheKey, result);
+        }
+        if (useCache && _shortTtlEndpoints.contains(custom_url)) {
+          _shortTtlCache[cacheKey] = (
+            value: result,
+            expiresAt: DateTime.now().add(_shortTtl),
+          );
+        }
       }
       return result;
     } on ServiceUnavailableException {
@@ -106,7 +123,7 @@ class BasicProvider {
       {required bool hasCache, required bool retry}) {
     // Several widgets asking for the same URL while the server is restarting
     // share one retry loop instead of hammering it.
-    final key = '$uri|${AuthDetails.getToken()}|$retry';
+    final key = '$uri|${AuthDetails.getToken()}';
     final existing = _inFlightGets[key];
     if (existing != null) return existing;
     final future = _doFetch(uri, hasCache: hasCache, retry: retry);

@@ -1,3 +1,4 @@
+import 'package:foduu_ecommerce/components/app_image_placeholder.dart';
 import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/components/buttons/appbutton.dart';
 import 'package:foduu_ecommerce/constants/constants.dart';
@@ -345,21 +346,8 @@ class OrderCard extends StatelessWidget {
     );
   }
 
-  Widget _imageFallback(ColorScheme theme) {
-    return Container(
-      width: 70,
-      height: 70,
-      decoration: BoxDecoration(
-        color: theme.onSurface.withOpacity(0.06),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Icon(
-        Icons.shopping_bag_outlined,
-        color: theme.onSurface.withOpacity(0.3),
-        size: 28,
-      ),
-    );
-  }
+  Widget _imageFallback(ColorScheme theme) =>
+      const AppImagePlaceholder(width: 70, height: 70, radius: 10);
 }
 
 // ─── Status Badge ──────────────────────────────────────────────────────────────

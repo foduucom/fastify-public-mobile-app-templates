@@ -1,173 +1,167 @@
 import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/app/modules/auth/otp/controller.dart/otp_controller.dart';
+import 'package:foduu_ecommerce/app/modules/auth/widgets/auth_primary_button.dart';
+import 'package:foduu_ecommerce/app/modules/auth/widgets/auth_scaffold.dart';
+import 'package:foduu_ecommerce/app/modules/auth/widgets/auth_text_styles.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:foduu_ecommerce/constants/otp_timer.dart';
 import 'package:get/get.dart';
 import 'package:sms_autofill/sms_autofill.dart';
 
 class OTPView extends GetView<OtpController> {
-  OTPView({super.key});
+  const OTPView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text('Otp Verfiy'),
-          elevation: 0,
-        ),
-        body: GestureDetector(
-          onTap: () {
-            HelperFunctions().closeKeyboard(context);
-          },
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(10.0),
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(25.0),
-                    child: Form(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Dynamic title based on context
-                          Obx(() {
-                            String contextText =
-                                controller.otpContext.value == OtpContext.login
-                                    ? 'Login'
-                                    : 'Registration';
-                            return Text("$contextText Code Verification:".tr,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600, fontSize: 16));
-                          }),
-                          SizedBox(height: Get.height * 0.01),
-                          // Show email being verified
-                          Obx(() {
-                            return RichText(
-                              textAlign: TextAlign.center,
-                              text: TextSpan(
-                                text: 'Enter the verification code sent to '.tr,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w400,
-                                  fontSize: Theme.of(context)
-                                      .textTheme
-                                      .bodyLarge!
-                                      .fontSize,
-                                  color:
-                                      Theme.of(context).colorScheme.onSurface,
-                                ),
-                                children: <TextSpan>[
-                                  TextSpan(
-                                    text: controller.mobile.value.isNotEmpty
-                                        ? '+${controller.countryCode.value} ${controller.mobile.value}'
-                                        : controller.email.value,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      // color: themeTextColor
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }),
-                          const SizedBox(height: 30.0),
-                          Obx(() => PinFieldAutoFill(
-                                codeLength: controller.otpLength.value,
-                                keyboardType: TextInputType.number,
-                                decoration: BoxLooseDecoration(
-                                  textStyle: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w500,
-                                    color:
-                                        Theme.of(context).colorScheme.onSurface,
-                                  ),
-                                  bgColorBuilder: FixedColorBuilder(
-                                      Theme.of(context).colorScheme.surface),
-                                  strokeColorBuilder: FixedColorBuilder(
-                                      Theme.of(context).colorScheme.primary),
-                                ),
-                                autoFocus: true,
-                                onCodeSubmitted: (value) {
-                                  print(value);
-                                },
-                                cursor: Cursor(
-                                  width: 2,
-                                  height: 25,
-                                  color: Theme.of(context).colorScheme.primary,
-                                  radius: const Radius.circular(1),
-                                  enabled: true,
-                                ),
-                                onCodeChanged: (value) {
-                                  if (value!.length ==
-                                      controller.otpLength.value) {
-                                    FocusScope.of(context)
-                                        .requestFocus(FocusNode());
-                                    controller.verifyOtp(otp: value);
-                                  }
-                                },
-                              )),
-                          const SizedBox(height: 30),
-                          // Obx(() {
-                          //   if (controller.isLoading.value) {
-                          //     return Center(
-                          //       child: HelperFunctions().loadingIndicator(),
-                          //     );
-                          //   }
-                          //   return const SizedBox.shrink();
-                          // }),
-                          const SizedBox(height: 2.0),
-                          Obx(() {
-                            if (!controller.isResendVisible.value) {
-                              return OtpTimer(
-                                onEnd: () {
-                                  controller.isResendVisible(true);
-                                },
-                                timeDuration: 60,
-                              );
-                            }
-                            return Container();
-                          }),
-                          const SizedBox(height: 15.0),
-                          Obx(() {
-                            if (controller.isResendVisible.value) {
-                              return Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                mainAxisAlignment: MainAxisAlignment.start,
-                                children: [
-                                  Text("Don't get code?".tr,
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        // color: themeTextColor
-                                      )),
-                                  TextButton(
-                                    onPressed: () {
-                                      controller.resendOtp();
-                                    },
-                                    child: Text(
-                                      'Resend'.tr,
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w400,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              );
-                            }
-                            return Container();
-                          }),
-                        ],
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return AuthScaffold(
+      heroSubtitle: 'One quick step to protect your account.',
+      compactHero: true,
+      showBackButton: true,
+      onBack: () => Get.back(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Obx(() {
+            final heading = controller.otpContext.value == OtpContext.register
+                ? 'Verify Your Account'
+                : controller.otpContext.value == OtpContext.forgotPassword
+                    ? 'Verify Reset Code'
+                    : 'Verify Code';
+            return Text(
+              heading.tr,
+              style: AuthTextStyles.pageTitle(context),
+            );
+          }),
+          const SizedBox(height: 8),
+          Obx(() {
+            final destination = controller.mobile.value.isNotEmpty
+                ? '+${controller.countryCode.value} ${controller.mobile.value}'
+                : controller.email.value;
+            return RichText(
+              text: TextSpan(
+                text: 'Enter the verification code sent to '.tr,
+                style: AuthTextStyles.pageSubtitle(context),
+                children: [
+                  TextSpan(
+                    text: destination,
+                    style: AuthTextStyles.pageSubtitle(context).copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+          const SizedBox(height: 30),
+
+          // Pin code autofill input
+          Obx(() => PinFieldAutoFill(
+                codeLength: controller.otpLength.value,
+                keyboardType: TextInputType.number,
+                decoration: BoxLooseDecoration(
+                  radius: const Radius.circular(10),
+                  gapSpace: 10,
+                  strokeWidth: 1.2,
+                  textStyle: AuthTextStyles.input(context).copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onSurface,
+                  ),
+                  bgColorBuilder: FixedColorBuilder(
+                    isDark ? colorScheme.surfaceVariant : colorScheme.surface,
+                  ),
+                  strokeColorBuilder: PinListenColorBuilder(
+                    colorScheme.primary,
+                    colorScheme.outline,
+                  ),
+                ),
+                autoFocus: true,
+                cursor: Cursor(
+                  width: 2,
+                  height: 22,
+                  color: colorScheme.primary,
+                  radius: const Radius.circular(1),
+                  enabled: true,
+                ),
+                onCodeSubmitted: (value) {
+                  if (value.length == controller.otpLength.value) {
+                    HelperFunctions().closeKeyboard(context);
+                    controller.verifyOtp(otp: value);
+                  }
+                },
+                onCodeChanged: (value) {
+                  if (value != null) {
+                    controller.otpCode.value = value;
+                    if (value.length == controller.otpLength.value) {
+                      HelperFunctions().closeKeyboard(context);
+                      controller.verifyOtp(otp: value);
+                    }
+                  }
+                },
+              )),
+          const SizedBox(height: 28),
+
+          Obx(() => AuthPrimaryButton(
+                label: 'Verify & Continue'.tr,
+                isLoading: controller.isLoading.value,
+                loadingLabel: 'Verifying...',
+                onPressed: () {
+                  HelperFunctions().closeKeyboard(context);
+                  controller.verifyOtp(otp: controller.otpCode.value);
+                },
+              )),
+          const SizedBox(height: 20),
+
+          // Timer or resend prompt
+          Center(
+            child: Obx(() {
+              if (!controller.isResendVisible.value) {
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Resend code in '.tr,
+                      style: AuthTextStyles.body(context),
+                    ),
+                    OtpTimer(
+                      onEnd: () => controller.isResendVisible(true),
+                      timeDuration: 60,
+                    ),
+                  ],
+                );
+              }
+              return Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                children: [
+                  Text(
+                    "Didn't receive a code?".tr,
+                    style: AuthTextStyles.body(context),
+                  ),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(4),
+                    onTap: controller.resendOtp,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        'Resend'.tr,
+                        style: AuthTextStyles.link(context),
                       ),
                     ),
                   ),
-                ),
-              ),
-            ],
+                ],
+              );
+            }),
           ),
-        ),
+        ],
       ),
     );
   }

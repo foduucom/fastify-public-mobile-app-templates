@@ -6,6 +6,7 @@ import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.
 import 'package:foduu_ecommerce/app/modules/bottomar/controllers/bottombar_controller.dart';
 import 'package:foduu_ecommerce/components/app_image_placeholder.dart';
 import 'package:foduu_ecommerce/constants/constants.dart';
+import 'package:foduu_ecommerce/constants/dynamic_theme.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:get/get.dart';
 import 'package:shimmer/shimmer.dart';
@@ -94,9 +95,12 @@ class _TopCategoryHomeState extends State<CategoryHome>
             _buildCategoryItem(categories[index], style, isVerticalList: true),
       );
     } else {
+      final bool isOverlay = style == 'overlay';
       return SizedBox(
-        height:
-            style == 'circular' ? 110 : 140, // Adjust height based on style
+        // Adjust height based on style
+        height: isOverlay
+            ? _OverlayCategoryCard.tallHeight
+            : (style == 'circular' ? 110 : 140),
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(
             dragDevices: {
@@ -108,7 +112,7 @@ class _TopCategoryHomeState extends State<CategoryHome>
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: categories.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 4),
+            separatorBuilder: (_, __) => SizedBox(width: isOverlay ? 12 : 4),
             itemBuilder: (context, index) =>
                 _buildCategoryItem(categories[index], style),
           ),
@@ -176,8 +180,11 @@ class CategoryGridItem extends StatelessWidget {
     required BoxFit fit,
     IconData? icon,
     bool isCircular = false,
+    Widget? fallback,
   }) {
-    Widget placeholder() => isCircular
+    Widget placeholder() => fallback != null
+        ? fallback
+        : isCircular
         ? AppImagePlaceholder.circular(
             width: width,
             height: height,
@@ -241,6 +248,7 @@ class CategoryGridItem extends StatelessWidget {
       return _OverlayCategoryCard(
         category: category,
         categoryImage: _categoryImage,
+        isBanner: isVerticalList,
         onTap: _navigate,
       );
     }
@@ -433,108 +441,138 @@ typedef _CategoryImageBuilder = Widget Function({
   required BoxFit fit,
   IconData? icon,
   bool isCircular,
+  Widget? fallback,
 });
 
-/// Full-image category card with a bottom gradient scrim. A quick tap
-/// navigates immediately; holding a long-press expands the card and reveals
-/// a "SHOP NOW" caption, mirroring the web "Shop by Occasion" hover effect.
-class _OverlayCategoryCard extends StatefulWidget {
+/// Full-image category card with a plum-tinted bottom scrim, serif name and an
+/// "Explore" caption. Tall in horizontal lists, a full-width banner in vertical
+/// ones; grids size it to the cell.
+class _OverlayCategoryCard extends StatelessWidget {
+  static const double tallWidth = 220;
+  static const double tallHeight = 280;
+  static const double bannerHeight = 150;
+
   final dynamic category;
   final _CategoryImageBuilder categoryImage;
+  final bool isBanner;
   final VoidCallback onTap;
 
   const _OverlayCategoryCard({
     required this.category,
     required this.categoryImage,
+    required this.isBanner,
     required this.onTap,
   });
 
   @override
-  State<_OverlayCategoryCard> createState() => _OverlayCategoryCardState();
-}
-
-class _OverlayCategoryCardState extends State<_OverlayCategoryCard> {
-  bool _expanded = false;
-
-  void _setExpanded(bool value) {
-    if (_expanded != value) setState(() => _expanded = value);
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Darkened primary stays a deep plum in both light and dark themes.
+    final Color plum =
+        Color.lerp(theme.colorScheme.primary, Colors.black, 0.6)!;
+
     return GestureDetector(
-      onTap: widget.onTap,
-      onLongPressStart: (_) => _setExpanded(true),
-      onLongPressEnd: (_) => _setExpanded(false),
-      onLongPressCancel: () => _setExpanded(false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        width: _expanded ? 220 : 150,
-        height: 140,
+      onTap: onTap,
+      child: Container(
+        width: isBanner ? double.infinity : tallWidth,
+        height: isBanner ? bannerHeight : tallHeight,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          color: plum,
         ),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            widget.categoryImage(
+            categoryImage(
               context: context,
               width: double.infinity,
               height: double.infinity,
               fit: BoxFit.cover,
               icon: Icons.category,
+              fallback: _buildPlaceholder(theme, plum),
             ),
-            Container(
-              alignment: Alignment.bottomLeft,
-              padding: const EdgeInsets.all(12),
+            DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withValues(alpha: 0),
-                    Colors.black.withValues(alpha: 0.6),
+                    plum.withValues(alpha: 0),
+                    plum.withValues(alpha: 0.9),
                   ],
-                  stops: const [0.5, 1.0],
+                  stops: const [0.35, 1.0],
                 ),
               ),
+            ),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 12,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    widget.category['name'].toString(),
-                    style: const TextStyle(
+                    category['name'].toString(),
+                    style: theme.textTheme.headlineSmall?.copyWith(
                       color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      height: 1.15,
                     ),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  AnimatedOpacity(
-                    duration: const Duration(milliseconds: 180),
-                    opacity: _expanded ? 1 : 0,
-                    child: const Padding(
-                      padding: EdgeInsets.only(top: 4),
-                      child: Text(
-                        'SHOP NOW',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.5,
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      children: [
+                        Text(
+                          'EXPLORE',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 1.6,
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.arrow_forward,
+                            size: 14, color: Colors.white),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Shown when a category has no image (or it fails to load).
+  Widget _buildPlaceholder(ThemeData theme, Color plum) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.lerp(theme.colorScheme.primary, Colors.black, 0.2)!,
+            plum,
+          ],
+        ),
+      ),
+      child: Align(
+        alignment:
+            isBanner ? const Alignment(0.75, -0.2) : const Alignment(0, -0.3),
+        child: Icon(
+          Icons.diamond_outlined,
+          size: isBanner ? 56 : 64,
+          color: AppAccents.gold.withValues(alpha: 0.55),
         ),
       ),
     );

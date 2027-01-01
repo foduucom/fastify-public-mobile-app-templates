@@ -370,8 +370,8 @@ class HelperFunctions {
     if (featuredImage is Map) {
       // First try to use download_url if present (e.g. for customer avatars)
       final downloadUrl = featuredImage['download_url'] ?? featuredImage['downloadUrl'];
-      if (downloadUrl != null && downloadUrl.toString().isNotEmpty) {
-        final fixedUrl = _fixImageUrl(downloadUrl.toString());
+      if (downloadUrl != null && downloadUrl.toString().trim().isNotEmpty) {
+        final fixedUrl = _fixImageUrl(downloadUrl.toString().trim());
         if (isLog == true) {
           print('Resolved image from download_url $moduleName => $fixedUrl');
         }
@@ -382,28 +382,35 @@ class HelperFunctions {
           featuredImage['filepath'] ??
           featuredImage['filename'];
 
-      if (path != null && path.toString().isNotEmpty) {
-        final imageUrl = '${url}images/$path';
+      if (path != null && path.toString().trim().isNotEmpty) {
+        final rawPath = path.toString().trim();
+        if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
+          return _fixImageUrl(rawPath);
+        }
+        final normalizedPath = _normalizeRelativeImagePath(rawPath);
+        final imageUrl = '${url}images/$normalizedPath';
 
         if (isLog == true) {
           print('swapnil path $moduleName => $imageUrl');
-          print("Path image from module $moduleName => ${path}");
+          print("Path image from module $moduleName => $normalizedPath");
         }
         return imageUrl;
       }
     }
 
-    if (featuredImage is String && featuredImage.isNotEmpty) {
-      if (featuredImage.startsWith('http://') || featuredImage.startsWith('https://')) {
-        return _fixImageUrl(featuredImage);
+    if (featuredImage is String && featuredImage.trim().isNotEmpty) {
+      final raw = featuredImage.trim();
+      if (raw.startsWith('http://') || raw.startsWith('https://')) {
+        return _fixImageUrl(raw);
       }
 
       // A bare MongoDB ObjectId (24 hex chars, no path separators) is not a
       // valid image path — guard against the cart/manage response inconsistency.
-      final isRawId = RegExp(r'^[a-f0-9]{24}$').hasMatch(featuredImage);
+      final isRawId = RegExp(r'^[a-f0-9]{24}$').hasMatch(raw);
       if (isRawId) return HelperFunctions.getNoImage();
 
-      final imageUrl = '${url}images/$featuredImage';
+      final normalizedPath = _normalizeRelativeImagePath(raw);
+      final imageUrl = '${url}images/$normalizedPath';
 
       if (isLog == true) {
         print('swapnil path $moduleName => $imageUrl');
@@ -416,16 +423,35 @@ class HelperFunctions {
     return HelperFunctions.getNoImage();
   }
 
+  /// Strips leading slashes and accidental duplicate `images/` prefixes from
+  /// relative media paths before joining them onto `${url}images/`.
+  String _normalizeRelativeImagePath(String path) {
+    var normalized = path.trim();
+    while (normalized.startsWith('/')) {
+      normalized = normalized.substring(1);
+    }
+    if (normalized.startsWith('images/')) {
+      normalized = normalized.substring('images/'.length);
+    }
+    return normalized;
+  }
+
   String _fixImageUrl(String imageUrl) {
-    if (imageUrl.isEmpty) return imageUrl;
-    final uri = Uri.tryParse(imageUrl);
-    if (uri == null) return imageUrl;
+    final trimmed = imageUrl.trim();
+    if (trimmed.isEmpty) return trimmed;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null) return trimmed;
 
     // If it's a vbought.com domain, replace host with websiteDomain to match constants.dart setup
-    if (uri.host.endsWith('.vbought.com') && uri.host != websiteDomain) {
-      return imageUrl.replaceFirst(uri.host, websiteDomain);
+    // The same applies to per-website subdomains (`<website id>.foduu.store`),
+    // which the API puts in `download_url` but which answer 404 for the file.
+    final isWebsiteIdHost =
+        RegExp(r'^[a-f0-9]{24}\.foduu\.store$').hasMatch(uri.host);
+    if ((uri.host.endsWith('.vbought.com') || isWebsiteIdHost) &&
+        uri.host != websiteDomain) {
+      return trimmed.replaceFirst(uri.host, websiteDomain);
     }
-    return imageUrl;
+    return trimmed;
   }
 
   /// Resolves a product's display image from any of the shapes the API

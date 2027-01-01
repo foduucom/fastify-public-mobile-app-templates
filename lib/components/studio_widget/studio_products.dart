@@ -17,6 +17,7 @@ import 'package:foduu_ecommerce/app/modules/bottomar/controllers/bottombar_contr
 import 'package:foduu_ecommerce/app/modules/shop/controllers/shop_controller.dart';
 import 'package:get/get.dart';
 import 'package:shimmer/shimmer.dart';
+import 'product_grid_card.dart';
 import 'studio_common_widgets.dart';
 
 class TrendingProductSection extends StatefulWidget {
@@ -189,6 +190,7 @@ class _TrendingProductCardState extends State<TrendingProductSection>
 
   /// Fires for parent-scrolling layouts (grid / vertical / horizontal-style).
   void _onParentScroll() {
+    if (!_hasMoreValue || _isLoadingMoreValue) return;
     if (_parentScrollPosition == null || !_parentScrollPosition!.hasPixels)
       return;
     final pos = _parentScrollPosition!;
@@ -197,6 +199,12 @@ class _TrendingProductCardState extends State<TrendingProductSection>
 
     if (pos.pixels >= pos.maxScrollExtent - 200) {
       _triggerLoadMore();
+    }
+  }
+
+  void _detachParentScrollIfDone() {
+    if (!_isExternal && !_hasMore.value) {
+      _parentScrollPosition?.removeListener(_onParentScroll);
     }
   }
 
@@ -299,10 +307,12 @@ class _TrendingProductCardState extends State<TrendingProductSection>
           print("🛑 No more products (fallback check)");
         }
       }
+      _detachParentScrollIfDone();
     } catch (e) {
       print("🔥 Error fetching products: $e");
       _isLoadingMore.value = false;
       _hasMore.value = false;
+      _detachParentScrollIfDone();
     }
 
     print("🏁 Fetch completed\n");
@@ -341,9 +351,6 @@ class _TrendingProductCardState extends State<TrendingProductSection>
     // 'style': 'standard' (default), 'horizontal', or 'overlay'
     String style = widget.contentJson?['layout'] ?? 'standard';
 
-    debugPrint(
-        'DEBUG PRODUCTS SECTION: heading=$heading, layout=$style, infiniteScroll=$_infiniteScroll, contentJson=${widget.contentJson}');
-
     return Obx(() => Stack(
           children: [
             Column(
@@ -355,8 +362,12 @@ class _TrendingProductCardState extends State<TrendingProductSection>
                     child: StudioSectionHeader(
                       title: heading,
                       subtitle: subheading,
+                      // A grid shows `count` items, which can be everything
+                      // the section was sent; keep the link to the full list.
                       onSeeAll: _infiniteScroll ||
-                              (trendingList.length <= displayedProducts.length)
+                              (widget.contentJson?['view'] != 'grid' &&
+                                  trendingList.length <=
+                                      displayedProducts.length)
                           ? null
                           : () {
                               final args = {
@@ -415,6 +426,9 @@ class _TrendingProductCardState extends State<TrendingProductSection>
   }
 
   int _getDisplayLimit() {
+    if (widget.contentJson?['view'] == 'grid') {
+      return int.tryParse(widget.contentJson?['count']?.toString() ?? '') ?? 4;
+    }
     final style = widget.contentJson?['layout'] ?? 'standard';
     final listViewType = widget.contentJson?['list_view_type'] ?? 'horizontal';
     if (style == 'horizontal' || listViewType == 'vertical') {
@@ -463,19 +477,21 @@ class _TrendingProductCardState extends State<TrendingProductSection>
   // GRID VIEW
   // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildGridView(String style) {
+    if (style != 'overlay' && style != 'horizontal') {
+      return _buildStandardGrid();
+    }
+
     final columns =
         int.tryParse(widget.contentJson?['columns']?.toString() ?? '1') ?? 1;
     double defaultAspectRatio = 2.4;
-    if (style == 'standard') {
-      defaultAspectRatio = 0.6;
-    } else if (style == 'overlay') {
+    if (style == 'overlay') {
       defaultAspectRatio = 0.7;
     }
     double aspectRatio = double.tryParse(
             widget.contentJson?['aspect_ratio']?.toString() ?? '') ??
         defaultAspectRatio;
 
-    if (style == 'standard' || style == 'overlay') {
+    if (style == 'overlay') {
       final screenWidth = MediaQuery.of(context).size.width;
       final paddingX = pageSurroundingPadding.horizontal;
       final spacingVal =
@@ -483,7 +499,7 @@ class _TrendingProductCardState extends State<TrendingProductSection>
               21;
       final cellWidth =
           (screenWidth - paddingX - (columns - 1) * spacingVal) / columns;
-      final minHeight = style == 'standard' ? 245.0 : 255.0;
+      const minHeight = 255.0;
       final maxAspectRatio = cellWidth / minHeight;
       if (aspectRatio > maxAspectRatio) {
         aspectRatio = maxAspectRatio;
@@ -533,8 +549,47 @@ class _TrendingProductCardState extends State<TrendingProductSection>
     if (style == 'horizontal') {
       return _buildHorizontalItem(product, priceInfo);
     }
-    // default: standard card style for grid
-    return _buildStandardItem(product, priceInfo);
+    return _buildStandardItem(product);
+  }
+
+  /// Standard-card grid. Built from rows instead of a [GridView] so each card
+  /// takes its natural height, whatever the screen width or text scale.
+  Widget _buildStandardGrid() {
+    final columns =
+        (int.tryParse(widget.contentJson?['columns']?.toString() ?? '') ?? 2)
+            .clamp(1, 3);
+    final spacing =
+        double.tryParse(widget.contentJson?['spacing']?.toString() ?? '') ?? 12;
+    final products = displayedProducts
+        .cast<Map<String, dynamic>>()
+        .where((p) => ProductHelper.calculatePriceInfo(p)['hasValidVariants'])
+        .toList();
+
+    return Padding(
+      padding: pageSurroundingPadding,
+      child: Column(
+        children: [
+          for (var start = 0; start < products.length; start += columns)
+            Padding(
+              padding: EdgeInsets.only(top: start == 0 ? 0 : spacing + 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < columns; i++) ...[
+                    if (i > 0) SizedBox(width: spacing),
+                    Expanded(
+                      child: start + i < products.length
+                          ? _buildStandardItem(products[start + i])
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          if (_infiniteScroll) _buildLoadingIndicatorVertical(),
+        ],
+      ),
+    );
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -570,165 +625,45 @@ class _TrendingProductCardState extends State<TrendingProductSection>
   // STYLE 1 — STANDARD (Vertical Card, Image on Top)
   // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildStandardStyleList() {
-    final itemCount = _infiniteScroll
-        ? displayedProducts.length + 1
-        : displayedProducts.length;
+    final products = displayedProducts
+        .cast<Map<String, dynamic>>()
+        .where((p) => ProductHelper.calculatePriceInfo(p)['hasValidVariants'])
+        .toList();
 
-    return Padding(
-      padding: const EdgeInsets.only(left: 6.0),
-      child: SizedBox(
-        height: 270,
-        child: ScrollConfiguration(
-          behavior: ScrollConfiguration.of(context).copyWith(
-            dragDevices: {
-              PointerDeviceKind.touch,
-              PointerDeviceKind.mouse,
-              PointerDeviceKind.trackpad,
-            },
-          ),
-          child: ListView.separated(
-            controller: _scrollController,
-            separatorBuilder: (context, index) => const SizedBox(width: 10),
-            shrinkWrap: false,
-            cacheExtent: 9999,
-            physics: const AlwaysScrollableScrollPhysics(),
-            scrollDirection: Axis.horizontal,
-            itemCount: itemCount,
-            itemBuilder: (context, index) {
-              if (index >= displayedProducts.length) {
-                return _buildLoadingIndicator();
-              }
-              final product = displayedProducts[index];
-              final priceInfo = ProductHelper.calculatePriceInfo(product);
-              if (!priceInfo['hasValidVariants'])
-                return const SizedBox.shrink();
-              return _buildStandardItem(product, priceInfo);
-            },
-          ),
+    // A Row rather than a fixed-height ListView, so the list is as tall as
+    // its tallest card even with large text.
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(
+        dragDevices: {
+          PointerDeviceKind.touch,
+          PointerDeviceKind.mouse,
+          PointerDeviceKind.trackpad,
+        },
+      ),
+      child: SingleChildScrollView(
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        scrollDirection: Axis.horizontal,
+        padding: pageSurroundingPadding,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < products.length; i++) ...[
+              if (i > 0) const SizedBox(width: 12),
+              SizedBox(width: 160, child: _buildStandardItem(products[i])),
+            ],
+            if (_infiniteScroll) _buildLoadingIndicator(),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildStandardItem(
-      Map<String, dynamic> product, Map<String, dynamic> priceInfo) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final productName = ProductHelper.getProductName(product);
-    final imageUrl = ProductHelper.getProductImage(product);
-    final productType = priceInfo['productType'];
-    final inStock = ProductHelper.isInStock(product);
-    print('For Product $productName and inStock $inStock');
-    return GestureDetector(
-      onTap: inStock ? () => _navigateToProduct(product) : null,
-      child: Opacity(
-        opacity: inStock ? 1.0 : 0.5,
-        child: SizedBox(
-          width: 160,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Product Image
-              Expanded(
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: (imageUrl.isNotEmpty &&
-                                imageUrl != HelperFunctions.getNoImage())
-                            ? CachedNetworkImage(
-                                imageUrl: imageUrl,
-                                fit: BoxFit.cover,
-                                progressIndicatorBuilder: (_, __, ___) =>
-                                    HelperFunctions().loadingIndicator(),
-                                errorWidget: (_, __, ___) =>
-                                    const AppImagePlaceholder(radius: 10),
-                              )
-                            : const AppImagePlaceholder(radius: 10),
-                      ),
-                    ),
-                    // Wishlist Button
-                    _buildWishlistButton(product),
-                    // Add to Cart Control
-                    if (inStock)
-                      Positioned(
-                        right: 6,
-                        bottom: 6,
-                        child: _buildCartControl(product),
-                      ),
-                    // Discount Badge
-                    if (inStock &&
-                        priceInfo['discountRate'] != null &&
-                        priceInfo['discountRate'].toString().isNotEmpty)
-                      Positioned(
-                        right: 6,
-                        top: 6,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: colorScheme.error,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            priceInfo['discountRate'],
-                            style: textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onError,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    // Out of Stock Badge
-                    if (!inStock)
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 5),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.6),
-                            borderRadius: const BorderRadius.only(
-                              bottomLeft: Radius.circular(10),
-                              bottomRight: Radius.circular(10),
-                            ),
-                          ),
-                          child: Text(
-                            'Out of Stock',
-                            textAlign: TextAlign.center,
-                            style: textTheme.labelSmall?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              // Product Name
-              Text(
-                productName,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 2,
-                style: textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              ProductHelper.buildRatingWidget(product, textTheme, colorScheme),
-              const SizedBox(height: 4),
-              // Price
-              if (productType == 'variable')
-                _buildVariablePrice(priceInfo)
-              else
-                _buildSimplePrice(priceInfo),
-            ],
-          ),
-        ),
-      ),
+  Widget _buildStandardItem(Map<String, dynamic> product) {
+    return ProductGridCard(
+      product: product,
+      onTap: () => _navigateToProduct(product),
+      imageOverlay: _buildCartControl(product),
     );
   }
 

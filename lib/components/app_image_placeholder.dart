@@ -2,14 +2,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 /// Shown in place of a photo when there is none or when it fails to load:
-/// the app launcher icon watermarked on a theme-aware tile.
+/// the brand emblem watermarked on a theme-aware tile.
 class AppImagePlaceholder extends StatelessWidget {
   const AppImagePlaceholder({
     super.key,
     this.radius = 8.0,
     this.shape = BoxShape.rectangle,
     this.padding,
-    this.opacity = 0.38,
+    this.opacity = 0.55,
     this.backgroundColor,
     this.fit = BoxFit.contain,
     this.width,
@@ -22,7 +22,7 @@ class AppImagePlaceholder extends StatelessWidget {
     super.key,
     double? size,
     this.padding,
-    this.opacity = 0.38,
+    this.opacity = 0.55,
     this.backgroundColor,
     this.fit = BoxFit.contain,
     double? width,
@@ -38,6 +38,8 @@ class AppImagePlaceholder extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final double opacity;
   final Color? backgroundColor;
+  /// Accepted so callers can pass the fit of the photo being replaced. The
+  /// emblem is always contained, because cropping or stretching a logo is wrong.
   final BoxFit fit;
   final double? width;
   final double? height;
@@ -85,8 +87,8 @@ class AppImagePlaceholder extends StatelessWidget {
               child: Padding(
                 padding: effectivePadding,
                 child: Image.asset(
-                  'assets/images/app_logo.png',
-                  fit: fit,
+                  'assets/images/brand/emblem.png',
+                  fit: BoxFit.contain,
                 ),
               ),
             ),

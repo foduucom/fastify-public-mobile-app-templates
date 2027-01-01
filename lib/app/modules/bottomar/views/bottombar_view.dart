@@ -8,7 +8,6 @@ import 'package:foduu_ecommerce/app/modules/cart/views/cart_view.dart';
 import 'package:foduu_ecommerce/app/modules/category/controllers/category_search_filter_controller.dart';
 import 'package:foduu_ecommerce/app/modules/category/views/category_search_filter_view.dart';
 import 'package:foduu_ecommerce/app/modules/Profie/profile/views/profile_view.dart';
-import 'package:foduu_ecommerce/app/modules/notification/controller/notification_controller.dart';
 import 'package:foduu_ecommerce/app/modules/shop/controllers/shop_controller.dart';
 import 'package:foduu_ecommerce/app/modules/shop/views/shop_view.dart';
 import 'package:get/get.dart';
@@ -23,9 +22,6 @@ class BottombarView extends GetView<BottombarController> {
   final cartController = Get.isRegistered<CartController>()
       ? Get.find<CartController>()
       : Get.put(CartController());
-  final notifcationController = Get.isRegistered<NotificationsController>()
-      ? Get.find<NotificationsController>()
-      : Get.put(NotificationsController());
   final categorySearchFilterController =
       Get.isRegistered<CategorySearchFilterController>()
           ? Get.find<CategorySearchFilterController>()
@@ -99,12 +95,10 @@ class BottombarView extends GetView<BottombarController> {
               showSelectedLabels: true,
               showUnselectedLabels: true,
               unselectedLabelStyle: const TextStyle(
-                fontFamily: 'Lato',
                 fontSize: 10,
                 height: 1.4,
               ),
               selectedLabelStyle: const TextStyle(
-                fontFamily: 'Lato',
                 fontSize: 10,
                 height: 1.4,
               ),

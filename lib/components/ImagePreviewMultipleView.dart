@@ -1,3 +1,4 @@
+import 'package:foduu_ecommerce/components/app_image_placeholder.dart';
 import 'dart:async';
 import 'dart:ui';
 
@@ -120,17 +121,11 @@ class ImagePreviewMultipleView extends GetView {
                                   ),
                                 ),
                               ),
-                              errorWidget: (context, url, error) => Container(
+                              errorWidget: (context, url, error) => AppImagePlaceholder(
+                                radius: 20,
                                 width: MediaQuery.of(context).size.width,
                                 height:
                                     MediaQuery.of(context).size.height * 0.5,
-                                decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(20),
-                                    color:
-                                        const Color.fromARGB(255, 26, 26, 26)),
-                                child: const Center(
-                                  child: Icon(Icons.error),
-                                ),
                               ),
                             ),
                           ),

@@ -1,3 +1,4 @@
+import 'package:foduu_ecommerce/components/brand_logo.dart';
 // import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -15,11 +16,11 @@ class IntroView extends GetView<IntroController> {
     return SafeArea(
         child: Scaffold(
       appBar: AppBar(
-        leading: Transform.translate(
-          offset: const Offset(15, 0),
-          child: Image.asset('assets/images/logo.png'),
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 12),
+          child: BrandLogo(),
         ),
-        leadingWidth: 77,
+        leadingWidth: 120,
         actions: [
           Padding(
             padding: const EdgeInsetsDirectional.only(top: 12, end: 10),

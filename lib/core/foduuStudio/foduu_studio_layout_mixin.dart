@@ -100,11 +100,19 @@ mixin FoduuStudioLayoutMixin on GetxController {
     sectionTypes.assignAll(normalizedSections
         .map((section) => section['type'])
         .whereType<String>());
-    for (final section in normalizedSections) {
+    for (var i = 0; i < normalizedSections.length; i++) {
+      final section = normalizedSections[i];
       if (excludeSectionTypes.contains(section['type'])) continue;
       try {
         final widget = _registry.build(section);
-        if (widget != null) widgetList.add(widget);
+        if (widget != null) {
+          final id = section['id'] ?? section['_id'] ?? section['type'];
+          final type = section['type'];
+          widgetList.add(KeyedSubtree(
+            key: ValueKey('${id}_${type}_$i'),
+            child: widget,
+          ));
+        }
       } catch (e) {
         print('DynamicLayoutMixin buildLayout: failed to build section '
             '"${section['type']}": $e');

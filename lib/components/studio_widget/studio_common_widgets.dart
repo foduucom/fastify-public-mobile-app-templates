@@ -90,6 +90,55 @@ class TextBlockComponent extends StatelessWidget {
   }
 }
 
+/// Admins type "_" to blank out a field, so treat it as empty.
+String studioText(dynamic value) {
+  final text = (value ?? '').toString().trim();
+  return text == '_' ? '' : text;
+}
+
+/// Small uppercase, letter-spaced label between two fading side rules.
+class StudioEyebrow extends StatelessWidget {
+  final String text;
+
+  const StudioEyebrow({super.key, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final color = colorScheme.primary;
+
+    Widget rule(List<Color> colors) => Container(
+          width: 28,
+          height: 1,
+          decoration:
+              BoxDecoration(gradient: LinearGradient(colors: colors)),
+        );
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        rule([color.withValues(alpha: 0), color]),
+        Flexible(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              text.toUpperCase(),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 11,
+                    letterSpacing: 2.8,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+            ),
+          ),
+        ),
+        rule([color, color.withValues(alpha: 0)]),
+      ],
+    );
+  }
+}
+
 class StudioSectionHeader extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -105,50 +154,65 @@ class StudioSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Condition: Only show if title exists and is non-empty
-    if (title.isEmpty) {
+    final titleText = studioText(title);
+    if (titleText.isEmpty) {
       return const SizedBox.shrink();
     }
+    final subtitleText = studioText(subtitle);
 
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              if (subtitle.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: textTheme.titleSmall!.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (onSeeAll != null)
-          GestureDetector(
-            onTap: onSeeAll,
-            child: Text(
-              'See all',
-              style: textTheme.labelMedium?.copyWith(
-                color: colorScheme.primary,
-              ),
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            titleText,
+            textAlign: TextAlign.center,
+            style: textTheme.headlineMedium?.copyWith(
+              fontSize: 28,
+              height: 1.15,
+              fontWeight: FontWeight.w600,
             ),
           ),
-      ],
+          if (subtitleText.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              subtitleText,
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                height: 1.5,
+              ),
+            ),
+          ],
+          if (onSeeAll != null)
+            InkWell(
+              onTap: onSeeAll,
+              borderRadius: BorderRadius.circular(4),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'View all',
+                      style: textTheme.labelLarge?.copyWith(
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(Icons.arrow_forward,
+                        size: 16, color: colorScheme.primary),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

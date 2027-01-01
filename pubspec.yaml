@@ -44,7 +44,7 @@ dependencies:
   flutter_rating_bar: ^4.0.1
   flutter_html: ^3.0.0-alpha.2
   dotted_border: ^2.0.0+3
-  google_fonts: ^4.0.4
+  google_fonts: ^6.1.0
   dio: ^5.9.2
   path_provider: ^2.0.2
   cached_network_image: ^3.3.1
@@ -72,29 +72,46 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_launcher_icons: ^0.13.1
+  image: ^4.3.0
 
 # dependency_overrides:
 #   font_awesome_flutter:
 #     path: font_awesome_flutter
 
+# Brand images come from `dart run tool/generate_brand_assets.dart`.
 flutter_native_splash:
-  image: assets/images/app_logo.png
+  color: "#ffffff"
+  color_dark: "#121212"
+  image: assets/images/brand/splash.png
+  image_dark: assets/images/brand/splash_dark.png
   android_12:
-    image: assets/images/app_logo.png
+    image: assets/images/brand/splash_android12.png
     color: "#ffffff"
-  fullscreen: true
+    image_dark: assets/images/brand/splash_android12.png
+    color_dark: "#121212"
 
 flutter_launcher_icons:
   android: "launcher_icon"
-  ios: false
-  image_path: "assets/images/appIconlogo.png"
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/images/brand/icon_1024.png"
   adaptive_icon_background: "#ffffff"
-  adaptive_icon_foreground: "assets/images/appIconlogo.png"
+  adaptive_icon_foreground: "assets/images/brand/icon_foreground.png"
+  web:
+    generate: true
+    image_path: "assets/images/brand/icon_1024.png"
+    background_color: "#ffffff"
+    theme_color: "#3D1452"
 
 flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    - assets/images/brand/emblem.png
+    - assets/images/brand/logo_full.png
+    - assets/images/brand/logo_full_dark.png
+    - assets/images/brand/auth_hero.jpg
+    - assets/images/brand/auth_register_hero.jpg
     - assets/lotti/
     - assets/icon/
     - app_config.json

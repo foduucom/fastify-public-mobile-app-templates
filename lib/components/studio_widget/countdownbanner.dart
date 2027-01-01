@@ -1,3 +1,4 @@
+import 'package:foduu_ecommerce/components/app_image_placeholder.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -164,10 +165,10 @@ class countDownBanner extends StatelessWidget {
         ),
         Positioned(
             right: 0,
-            child: Image.asset(
-              'assets/images/6-2-shopping-transparent.png',
+            child: const AppImagePlaceholder(
+              width: 180,
               height: 180,
-              fit: BoxFit.contain,
+              backgroundColor: Colors.transparent,
             )),
       ],
     );

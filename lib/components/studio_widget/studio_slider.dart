@@ -3,14 +3,16 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:foduu_ecommerce/components/app_image_placeholder.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/app/controllers/api_exception_handle_controller.dart';
-import 'package:foduu_ecommerce/app/modules/homepage/controllers/homepage_controller.dart';
+import 'package:foduu_ecommerce/app/modules/bottomar/controllers/bottombar_controller.dart';
 import 'package:foduu_ecommerce/app/routes/app_pages.dart';
 import 'package:foduu_ecommerce/constants/constants.dart';
+import 'package:foduu_ecommerce/constants/dynamic_theme.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 import 'package:get/get.dart';
 import 'package:shimmer/shimmer.dart';
@@ -25,9 +27,6 @@ class FoduuSlider extends StatefulWidget {
 
 class _FoduuSliderState extends State<FoduuSlider>
     with AutomaticKeepAliveClientMixin, BaseController {
-  late HomepageController homeController;
-  // var sliderImage = [];
-
   int _currentPage = 0;
   final PageController _pageController = PageController(
     initialPage: 0,
@@ -44,21 +43,50 @@ class _FoduuSliderState extends State<FoduuSlider>
     } else {
       // Use the height from content_json, default to 200 if not provided
       final dynamic height = widget.sliderData['height'];
-      return height != null ? height.toDouble() : 200.0;
+      return double.tryParse('$height') ?? 200.0;
     }
   }
 
-  void _resolveImageUrls() {
-    _imageUrls.clear();
+  final Set<String> _loggedImageErrors = {};
+
+  /// Slides from `slider.content`; empty when the map or list is missing.
+  List get _slides {
     final slider = widget.sliderData['slider'];
-    if (slider != null) {
-      final content = slider['content'];
-      if (content is List) {
-        for (var item in content) {
-          _imageUrls.add(HelperFunctions().getImage(item));
-        }
+    final content = slider is Map ? slider['content'] : null;
+    return content is List ? content : const [];
+  }
+
+  String _resolveSlideImage(dynamic item) {
+    final helper = HelperFunctions();
+    final noImage = HelperFunctions.getNoImage();
+    final direct = helper.getImage(item);
+    if (direct.isNotEmpty && direct != noImage) return direct;
+    if (item is Map) {
+      final fallback = item['image'] ?? item['featured_image'];
+      if (fallback != null) {
+        final resolved = helper.getImage(fallback);
+        if (resolved.isNotEmpty && resolved != noImage) return resolved;
       }
     }
+    return noImage;
+  }
+
+  void _logImageIssueOnce(int index, String key, String reason) {
+    if (!kDebugMode) return;
+    final token = '$index|$key|$reason';
+    if (!_loggedImageErrors.add(token)) return;
+    final slides = _slides;
+    final heading = (index < slides.length && slides[index] is Map)
+        ? slides[index]['heading']?.toString() ?? ''
+        : '';
+    debugPrint(
+        'FoduuSlider: image fallback on slide #$index ("$heading") url="$key" ($reason)');
+  }
+
+  void _resolveImageUrls() {
+    _imageUrls = [
+      for (final item in _slides) _resolveSlideImage(item),
+    ];
   }
 
   List<Widget> _buildPageIndicator() {
@@ -72,8 +100,6 @@ class _FoduuSliderState extends State<FoduuSlider>
   @override
   void initState() {
     super.initState();
-    homeController = Get.find<HomepageController>();
-
     _resolveImageUrls();
 
     _timer = Timer.periodic(const Duration(seconds: 8), (Timer timer) {
@@ -107,27 +133,242 @@ class _FoduuSliderState extends State<FoduuSlider>
     super.dispose();
   }
 
+  void _openShopTab() {
+    if (Get.isRegistered<BottombarController>()) {
+      Get.find<BottombarController>().onTabChange(3);
+      Get.until(
+          (route) => route.settings.name == Routes.BOTTOMBAR || route.isFirst);
+    } else {
+      Get.offAllNamed(Routes.BOTTOMBAR, arguments: {'index': 3});
+    }
+  }
+
+  Future<void> _openExternal(String link) async {
+    final Uri? url = Uri.tryParse(link);
+    if (url != null && await canLaunchUrl(url)) {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    } else {
+      HelperFunctions().showSnackBarError("Could not launch the link.");
+    }
+  }
+
+  /// Web page links such as `shop.html?collection=x` open the Shop tab.
+  void _openButton(_HeroButton button) {
+    if (button.href.startsWith('http')) {
+      _openExternal(button.href);
+    } else {
+      _openShopTab();
+    }
+  }
+
+  void _onSlideTap(dynamic sliderItem) {
+    final String title = sliderItem['heading']?.toString() ?? '';
+    final String link = sliderItem['link']?.toString() ?? '';
+    final String? sliderType = sliderItem['sliderType'];
+    final buttons = _parseButtons(link);
+
+    if (buttons.isNotEmpty) {
+      _openButton(buttons.first);
+    } else if (sliderType == 'categories') {
+      Get.toNamed(Routes.SHOPPRODUCTLISTVIEW, arguments: {
+        'source': 'category',
+        'productId': sliderItem['link'],
+        'name': title
+      });
+    } else if (sliderType == 'blog') {
+      Get.toNamed(Routes.BLOG_DETAILS, arguments: {
+        'id': sliderItem['link'],
+      });
+    } else if (link.isEmpty) {
+      HelperFunctions().showSnackBarError("No link associated with this slide.");
+    } else if (link.startsWith('http')) {
+      _openExternal(link);
+    } else {
+      // If it's not a URL, it might be an internal page or invalid
+      HelperFunctions()
+          .showSnackBarError("Invalid link or unsupported slider type.");
+    }
+  }
+
+  Widget _buildImage(int index, double height) {
+    final url = index < _imageUrls.length ? _imageUrls[index] : '';
+    final placeholder = AppImagePlaceholder(
+      radius: 12,
+      height: height,
+      width: double.infinity,
+      fit: BoxFit.cover,
+    );
+    if (url.isEmpty || url == HelperFunctions.getNoImage()) {
+      _logImageIssueOnce(index, url, 'missing or unresolved image URL');
+      return placeholder;
+    }
+    return CachedNetworkImage(
+      imageUrl: url,
+      fit: BoxFit.cover,
+      errorWidget: (context, failedUrl, error) {
+        _logImageIssueOnce(index, failedUrl, error.toString());
+        return placeholder;
+      },
+      progressIndicatorBuilder: (context, url, progress) => ColoredBox(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        child: Center(child: HelperFunctions().loadingIndicator()),
+      ),
+    );
+  }
+
+  Widget _buildCaption(dynamic sliderItem, bool compact) {
+    final textTheme = Theme.of(context).textTheme;
+    final String eyebrow = _plainText(sliderItem['heading']?.toString() ?? '');
+    final String heading = sliderItem['sub_heading']?.toString() ?? '';
+    final String description =
+        _plainText(sliderItem['description']?.toString() ?? '');
+    final buttons = _parseButtons(sliderItem['link']?.toString() ?? '');
+    final double titleSize = compact ? 26 : 36;
+
+    // Without a sub_heading the heading is the title, not an eyebrow.
+    final bool hasTitle = _plainText(heading).isNotEmpty;
+    final List<InlineSpan> titleSpans = _titleSpans(
+        hasTitle ? heading : (sliderItem['heading']?.toString() ?? ''),
+        titleSize);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hasTitle && eyebrow.isNotEmpty) ...[
+          Text(
+            eyebrow.toUpperCase(),
+            style: textTheme.labelSmall?.copyWith(
+              color: AppAccents.gold,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 2.4,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+        ],
+        if (titleSpans.isNotEmpty)
+          Text.rich(
+            TextSpan(children: titleSpans),
+            style: textTheme.headlineMedium?.copyWith(
+              color: Colors.white,
+              fontSize: titleSize,
+              fontWeight: FontWeight.w600,
+              height: 1.15,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        if (description.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            description,
+            style: textTheme.bodyMedium?.copyWith(
+              color: Colors.white.withValues(alpha: 0.9),
+              fontSize: 13,
+              height: 1.35,
+            ),
+            maxLines: compact ? 1 : 3,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+        if (buttons.isNotEmpty) ...[
+          SizedBox(height: compact ? 10 : 16),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [for (final button in buttons) _buildButton(button)],
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<InlineSpan> _titleSpans(String html, double fontSize) {
+    final spans = <InlineSpan>[];
+    void add(String raw, {TextStyle? style}) {
+      final text = _decode(raw);
+      if (text.trim().isNotEmpty) {
+        spans.add(TextSpan(text: text, style: style));
+      } else if (text.isNotEmpty && spans.isNotEmpty) {
+        spans.add(const TextSpan(text: ' '));
+      }
+    }
+
+    var start = 0;
+    for (final match in _scriptSpan.allMatches(html)) {
+      add(html.substring(start, match.start));
+      add(match.group(1)!,
+          style: AppAccents.script(
+              fontSize: fontSize * 1.15, color: AppAccents.gold));
+      start = match.end;
+    }
+    add(html.substring(start));
+    return spans;
+  }
+
+  Widget _buildButton(_HeroButton button) {
+    final Color plum = Color.lerp(
+        Theme.of(context).colorScheme.primary, Colors.black, 0.5)!;
+    return Material(
+      color: button.solid ? AppAccents.gold : Colors.transparent,
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: button.solid
+              ? AppAccents.gold
+              : Colors.white.withValues(alpha: 0.7),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openButton(button),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                button.label,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: button.solid ? plum : Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+              if (button.solid) ...[
+                const SizedBox(width: 6),
+                Icon(Icons.arrow_forward, size: 14, color: plum),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(
         context); // Call to the super method for AutomaticKeepAliveClientMixin
+    if (widget.sliderData['slider'] is! Map) return const SizedBox.shrink();
+
     final double sliderHeight = _getSliderHeight();
+    final slides = _slides;
+    final bool compact = sliderHeight < 300;
+    final Color scrim = Color.lerp(
+        Theme.of(context).colorScheme.primary, Colors.black, 0.75)!;
 
     return Stack(
       alignment: Alignment.bottomCenter,
       children: [
-        Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            color: Colors.transparent,
-          ),
+        SizedBox(
           height: sliderHeight,
-          child: widget.sliderData['slider']['content'].isEmpty
+          child: slides.isEmpty
               ? Shimmer.fromColors(
                   child: Padding(
                     padding: pageSurroundingPadding,
                     child: Container(
-                      padding: pageSurroundingPadding,
                       width: Get.width,
                       height: sliderHeight,
                       decoration: BoxDecoration(
@@ -154,206 +395,128 @@ class _FoduuSliderState extends State<FoduuSlider>
                           _currentPage = page;
                         });
                       },
-                      itemCount: widget.sliderData['slider']['content'].length,
+                      itemCount: slides.length,
                       itemBuilder: (context, index) {
-                        final sliderItem =
-                            widget.sliderData['slider']['content'][index];
-
-                        // Extract title and content
-                        final String title = sliderItem['heading'] ?? '';
-                        final String description =
-                            sliderItem['description'] ?? '';
-                        // final String buttonText =
-                        //     sliderItem['button_text'] ?? 'Shop Now';
-                        final String? link = sliderItem['link'];
-                        final String? sliderType = sliderItem['sliderType'];
-
-                        // Determine text color based on background (you can customize this)
-                        final bool isDarkBackground =
-                            sliderItem['dark_background'] ?? false;
-                        final Color textColor =
-                            isDarkBackground ? Colors.white : Colors.black;
-                        final Color buttonColor =
-                            Theme.of(context).primaryColor;
+                        final sliderItem = slides[index];
 
                         return GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: () async {
-                            if (sliderType == 'categories') {
-                              Get.toNamed(Routes.SHOPPRODUCTLISTVIEW,
-                                  arguments: {
-                                    'source': 'category',
-                                    'productId': link,
-                                    'name': title
-                                  });
-                            } else if (sliderType == 'blog') {
-                              Get.toNamed(Routes.BLOG_DETAILS, arguments: {
-                                'id': link,
-                              });
-                            } else if (link != null && link.isNotEmpty) {
-                              if (link.startsWith('http')) {
-                                final Uri url = Uri.parse(link);
-                                if (await canLaunchUrl(url)) {
-                                  await launchUrl(url,
-                                      mode: LaunchMode.externalApplication);
-                                } else {
-                                  HelperFunctions().showSnackBarError(
-                                      "Could not launch the link.");
-                                }
-                              } else {
-                                // If it's not a URL, it might be an internal page or invalid
-                                HelperFunctions().showSnackBarError(
-                                    "Invalid link or unsupported slider type.");
-                              }
-                            } else {
-                              HelperFunctions().showSnackBarError(
-                                  "No link associated with this slide.");
-                            }
-                          },
-                          child: Container(
-                            child: Stack(
-                              children: [
-                                // Background Image
-                                Padding(
-                                  padding: pageSurroundingPadding,
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12.0),
-                                    child: (index < _imageUrls.length &&
-                                            _imageUrls[index].isNotEmpty &&
-                                            _imageUrls[index] != HelperFunctions.getNoImage())
-                                        ? CachedNetworkImage(
-                                            height: sliderHeight,
-                                            imageUrl: _imageUrls[index],
-                                            fit: BoxFit.cover,
-                                            width: Get.width,
-                                            errorWidget: ((context, url, error) =>
-                                                AppImagePlaceholder(
-                                                  radius: 12,
-                                                  height: sliderHeight,
-                                                  width: double.infinity,
-                                                  fit: BoxFit.cover,
-                                                )),
-                                            progressIndicatorBuilder:
-                                                ((context, url, progress) =>
-                                                    Container(
-                                                      width: MediaQuery.of(context)
-                                                          .size
-                                                          .width,
-                                                      height: sliderHeight,
-                                                      decoration: BoxDecoration(
-                                                          color: Theme.of(context)
-                                                              .colorScheme
-                                                              .surfaceContainerHighest),
-                                                      child: Center(
-                                                        child: HelperFunctions()
-                                                            .loadingIndicator(),
-                                                      ),
-                                                    )),
-                                          )
-                                        : AppImagePlaceholder(
-                                            radius: 12,
-                                            height: sliderHeight,
-                                            width: double.infinity,
-                                            fit: BoxFit.cover,
-                                          ),
-                                  ),
-                                ),
-
-                                // Gradient Overlay for better text visibility
-                                Positioned.fill(
-                                  child: Container(
+                          onTap: () => _onSlideTap(sliderItem),
+                          child: Padding(
+                            padding: pageSurroundingPadding,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  _buildImage(index, sliderHeight),
+                                  // Scrim for text visibility
+                                  DecoratedBox(
                                     decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(12.0),
                                       gradient: LinearGradient(
                                         begin: Alignment.topCenter,
                                         end: Alignment.bottomCenter,
                                         colors: [
-                                          Colors.transparent,
-                                          Colors.black.withOpacity(0.5),
-                                          Colors.black.withOpacity(0.8),
+                                          scrim.withValues(alpha: 0.1),
+                                          scrim.withValues(alpha: 0.65),
+                                          scrim.withValues(alpha: 0.92),
                                         ],
-                                        stops: [0.3, 0.6, 1.0],
+                                        stops: const [0.1, 0.55, 1.0],
                                       ),
                                     ),
                                   ),
-                                ),
-
-                                // Title and Content
-                                Positioned(
-                                  left: 20,
-                                  right: 20,
-                                  bottom: sliderHeight *
-                                      0.25, // Position from bottom
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      if (title.isNotEmpty)
-                                        Text(
-                                          title,
-                                          style: TextStyle(
-                                            fontFamily: 'Lato',
-                                            fontSize: 24,
-                                            fontWeight: FontWeight.w700,
-                                            color: textColor,
-                                            height: 1.2,
-                                            shadows: [
-                                              Shadow(
-                                                blurRadius: 4.0,
-                                                color: Colors.black
-                                                    .withOpacity(0.5),
-                                                offset: Offset(1.0, 1.0),
-                                              ),
-                                            ],
-                                          ),
+                                  // Caption scales down rather than overflow
+                                  Positioned(
+                                    left: 18,
+                                    right: 18,
+                                    top: 8,
+                                    bottom: 24,
+                                    child: LayoutBuilder(
+                                      builder: (context, constraints) =>
+                                          FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.bottomLeft,
+                                        child: SizedBox(
+                                          width: constraints.maxWidth,
+                                          child: _buildCaption(
+                                              sliderItem, compact),
                                         ),
-                                      if (title.isNotEmpty &&
-                                          description.isNotEmpty)
-                                        SizedBox(height: 8),
-                                      if (description.isNotEmpty)
-                                        Text(
-                                          description,
-                                          style: TextStyle(
-                                            fontFamily: 'Lato',
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w400,
-                                            color: textColor,
-                                            shadows: [
-                                              Shadow(
-                                                blurRadius: 3.0,
-                                                color: Colors.black
-                                                    .withOpacity(0.5),
-                                                offset: Offset(1.0, 1.0),
-                                              ),
-                                            ],
-                                          ),
-                                          maxLines: 3,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                    ],
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         );
                       }),
                 ),
         ),
-        Positioned(
-          bottom: 10,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [..._buildPageIndicator()],
-          ),
-        )
+        if (slides.length > 1)
+          Positioned(
+            bottom: 12,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [..._buildPageIndicator()],
+            ),
+          )
       ],
     );
   }
 
   @override
   bool get wantKeepAlive => true;
+}
+
+class _HeroButton {
+  final String label;
+  final String href;
+  final bool solid;
+
+  const _HeroButton(this.label, this.href, this.solid);
+}
+
+final RegExp _scriptSpan = RegExp(
+  r'''<span[^>]*class=["'][^"']*kv-script[^"']*["'][^>]*>(.*?)</span>''',
+  caseSensitive: false,
+  dotAll: true,
+);
+
+final RegExp _anchor = RegExp(
+  r'<a\b([^>]*)>(.*?)</a>',
+  caseSensitive: false,
+  dotAll: true,
+);
+
+final RegExp _href = RegExp(r'''href=["']([^"']*)["']''');
+
+/// Strips tags (including inline SVG icons) and decodes common entities.
+String _decode(String html) => html
+    .replaceAll(RegExp(r'<[^>]*>'), ' ')
+    .replaceAll('&nbsp;', ' ')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&amp;', '&')
+    .replaceAll(RegExp(r'\s+'), ' ');
+
+String _plainText(String html) => _decode(html).trim();
+
+/// The `link` field may hold web markup with one or more button anchors.
+List<_HeroButton> _parseButtons(String html) {
+  final buttons = <_HeroButton>[];
+  for (final match in _anchor.allMatches(html)) {
+    final attributes = match.group(1)!;
+    final label = _plainText(match.group(2)!);
+    if (label.isEmpty) continue;
+    buttons.add(_HeroButton(
+      label,
+      _decode(_href.firstMatch(attributes)?.group(1) ?? ''),
+      attributes.contains('kv-hero-btn-solid'),
+    ));
+  }
+  return buttons;
 }
 
 Widget _indicator(bool isActive) {
@@ -365,8 +528,8 @@ Widget _indicator(bool isActive) {
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(50),
       color: isActive
-          ? Theme.of(Get.context!).primaryColor
-          : Colors.white.withOpacity(0.6),
+          ? AppAccents.gold
+          : Colors.white.withValues(alpha: 0.6),
     ),
   );
 }

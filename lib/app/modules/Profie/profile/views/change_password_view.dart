@@ -1,3 +1,4 @@
+import 'package:foduu_ecommerce/components/brand_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:foduu_ecommerce/app/modules/Profie/profile/controllers/profile_controller.dart';
 import 'package:foduu_ecommerce/components/foduuformtextfield.dart';
@@ -22,12 +23,12 @@ class ChangePasswordView extends GetView<ProfileController> {
         },
         child: Scaffold(
             appBar: AppBar(
-              leading: Transform.translate(
-                offset: const Offset(15, 0),
-                child: Image.asset('assets/images/logo.png', width: 77),
-              ),
+              leading: const Padding(
+          padding: EdgeInsets.only(left: 12),
+          child: BrandLogo(),
+        ),
               automaticallyImplyLeading: true,
-              leadingWidth: 77,
+              leadingWidth: 120,
               backgroundColor: Colors.transparent,
               elevation: 0,
             ),

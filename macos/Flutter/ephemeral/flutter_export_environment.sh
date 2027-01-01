@@ -1,6 +1,6 @@
 #!/bin/sh
 # This is a generated file; do not edit or check into version control.
-export "FLUTTER_ROOT=/Users/flutterdev/Developer/flutter"
+export "FLUTTER_ROOT=/opt/homebrew/share/flutter"
 export "FLUTTER_APPLICATION_PATH=/Users/flutterdev/Desktop/fastify-public-mobile-app-templates"
 export "FLUTTER_FRAMEWORK_SWIFT_PACKAGE_PATH=/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/macos/Flutter/ephemeral/Packages/.packages/FlutterFramework"
 export "COCOAPODS_PARALLEL_CODE_SIGN=true"

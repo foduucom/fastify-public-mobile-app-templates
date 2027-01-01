@@ -87,10 +87,7 @@ class ProductGallery extends StatelessWidget {
             isLog: false,
             moduleName: 'products details',
           ),
-          errorWidget: (_, __, ___) => Container(
-            color: Colors.grey.shade300,
-            child: const Center(child: Icon(Icons.error)),
-          ),
+          errorWidget: (_, __, ___) => const AppImagePlaceholder(),
           progressIndicatorBuilder: (_, __, ___) => Container(
             color: Colors.grey.shade300,
             child: Center(
@@ -127,10 +124,7 @@ class ProductGallery extends StatelessWidget {
               child: CachedNetworkImage(
                 fit: BoxFit.cover,
                 imageUrl: HelperFunctions().getImage(productGallery[index]),
-                errorWidget: (_, __, ___) => Container(
-                  color: Colors.grey.shade300,
-                  child: const Center(child: Icon(Icons.error)),
-                ),
+                errorWidget: (_, __, ___) => const AppImagePlaceholder(),
                 progressIndicatorBuilder: (_, __, ___) => Container(
                   color: Colors.grey.shade300,
                   child: Center(

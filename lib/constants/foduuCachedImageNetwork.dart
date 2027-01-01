@@ -1,7 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:foduu_ecommerce/components/app_image_placeholder.dart';
+import 'package:foduu_ecommerce/components/safe_network_svg.dart';
 import 'package:foduu_ecommerce/constants/helper_functions.dart';
 
 class FoduuCachedNetworkImage extends StatelessWidget {
@@ -24,8 +24,22 @@ class FoduuCachedNetworkImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (image != null && image != "" && image!.contains(".svg")) {
-      return SvgPicture.network(image!, height: height, width: width, fit: fit);
+    if (image != null && image != "" && image!.toLowerCase().contains(".svg")) {
+      return SafeNetworkSvg(
+        url: image!,
+        height: height,
+        width: width,
+        fit: fit,
+        fallback: GestureDetector(
+          onTap: onTap,
+          child: AppImagePlaceholder(
+            radius: radius,
+            height: height,
+            width: width,
+            fit: fit,
+          ),
+        ),
+      );
     } else if (image == null ||
         image == "" ||
         !image!.contains("http") ||

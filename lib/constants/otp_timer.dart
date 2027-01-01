@@ -50,14 +50,23 @@ class _OtpTimerState extends State<OtpTimer> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        const Icon(Icons.timer),
-        const SizedBox(
-          width: 5,
+        Icon(
+          Icons.timer_outlined,
+          size: 16,
+          color: colorScheme.primary,
         ),
-        Text(timerText, style: const TextStyle(color: Color(0xFFeb323a)))
+        const SizedBox(width: 4),
+        Text(
+          timerText,
+          style: TextStyle(
+            color: colorScheme.primary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ],
     );
   }

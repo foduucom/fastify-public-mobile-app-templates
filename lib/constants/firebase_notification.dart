@@ -63,7 +63,7 @@ class FirebaseHelpers {
 
   static Future<void> _initLocalNotifications() async {
     const androidSettings =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+        AndroidInitializationSettings('@drawable/ic_stat_notification');
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
@@ -143,7 +143,10 @@ class FirebaseHelpers {
     await syncTopics();
 
     // Handle notification that launched app from terminated state
-    final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
+    final initialMessage = await FirebaseMessaging.instance
+        .getInitialMessage()
+        // Can stay pending forever on iOS; don't block the listeners below.
+        .timeout(const Duration(seconds: 3), onTimeout: () => null);
     if (initialMessage != null) {
       Future.delayed(const Duration(seconds: 2), () {
         openAppFromNotification(initialMessage);

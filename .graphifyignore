@@ -1,0 +1,5 @@
+# third-party and generated code
+ios/Pods/
+macos/Pods/
+build/
+**/ephemeral/

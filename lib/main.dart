@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:foduu_ecommerce/constants/firebase_notification.dart';
 
@@ -43,11 +45,16 @@ Future<void> main() async {
     Get.put(StudioSocketRouting(initialSlug: appConfig.initialSlug));
   }
 
-  // Initialize Firebase and push notifications
+  // Initialize Firebase. Push is optional: a missing or broken config must
+  // not keep the app on the splash screen.
+  var firebaseReady = false;
   if (!kIsWeb) {
-    await Firebase.initializeApp();
-    await FirebaseHelpers.firebaseInitialise();
-    await FirebaseHelpers.getFCMToken();
+    try {
+      await Firebase.initializeApp();
+      firebaseReady = true;
+    } catch (e) {
+      debugPrint('Firebase unavailable, push disabled: $e');
+    }
   }
 
   // Initialize dynamic theme from storage
@@ -72,6 +79,19 @@ Future<void> main() async {
 
   // Remove splash screen after app is ready
   FlutterNativeSplash.remove();
+
+  // Not awaited before the first screen: it waits on the permission dialog
+  // and the network.
+  if (firebaseReady) unawaited(_initPush());
+}
+
+Future<void> _initPush() async {
+  try {
+    await FirebaseHelpers.firebaseInitialise();
+    await FirebaseHelpers.getFCMToken();
+  } catch (e) {
+    debugPrint('Push setup failed: $e');
+  }
 }
 
 Future<String> _initApp() async {
@@ -128,7 +148,7 @@ class MyApp extends StatelessWidget {
       builder: (themeController) {
         return GetMaterialApp(
           debugShowCheckedModeBanner: false,
-          title: "My App",
+          title: appName,
           initialRoute: initialRoute,
           getPages: AppPages.routes,
           theme: themeController.lightTheme,

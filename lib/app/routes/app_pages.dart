@@ -29,6 +29,7 @@ import 'package:foduu_ecommerce/app/modules/auth/forgotepassword/views/forgotepa
 import 'package:foduu_ecommerce/app/modules/auth/login/bindings/login_binding.dart';
 
 import 'package:foduu_ecommerce/app/modules/auth/login/views/login_view.dart';
+import 'package:foduu_ecommerce/app/modules/auth/widgets/auth_route_transition.dart';
 import 'package:foduu_ecommerce/app/modules/auth/register/bindings/register_binding.dart';
 import 'package:foduu_ecommerce/app/modules/auth/register/views/register_view.dart';
 import 'package:foduu_ecommerce/app/modules/blog/binding.dart/blog_binding.dart';
@@ -91,22 +92,26 @@ class AppPages {
     ),
     GetPage(
       name: _Paths.LOGIN,
-      page: () => LoginView(),
+      page: () => const LoginView(),
       binding: LoginBinding(),
-      transition: Transition.fadeIn,
-      transitionDuration: const Duration(milliseconds: 300),
+      customTransition: AuthRouteTransition(),
+      transitionDuration: AuthRouteTransition.duration,
     ),
     // Compatibility route for older callers; all auth modes share LoginView.
     GetPage(
       name: _Paths.MOBILELOGIN,
-      page: () => LoginView(),
+      page: () => const LoginView(),
       binding: LoginBinding(),
+      customTransition: AuthRouteTransition(),
+      transitionDuration: AuthRouteTransition.duration,
     ),
 
     GetPage(
       name: _Paths.OTP,
-      page: () => OTPView(),
+      page: () => const OTPView(),
       binding: OtpBinding(),
+      customTransition: AuthRouteTransition(),
+      transitionDuration: AuthRouteTransition.duration,
     ),
 
     // GetPage(
@@ -123,12 +128,16 @@ class AppPages {
       name: _Paths.REGISTER,
       page: () => const RegisterView(),
       binding: RegisterBinding(),
+      customTransition: AuthRouteTransition(),
+      transitionDuration: AuthRouteTransition.duration,
     ),
 
     GetPage(
       name: _Paths.FOREGETPASSWORD,
       page: () => const ForgotepasswordView(),
       binding: ForgotepasswordBinding(),
+      customTransition: AuthRouteTransition(),
+      transitionDuration: AuthRouteTransition.duration,
     ),
     GetPage(
       name: _Paths.HOME,

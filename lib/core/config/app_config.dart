@@ -2,8 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:get_storage/get_storage.dart';
 
 /// Runtime tenant configuration shared by native builds and the web emulator.
-/// Web query parameters take priority, then build-time defines, then the saved
-/// tenant snapshot, then the target app's existing defaults.
+/// Web query parameters take priority, then build-time defines, then (web only)
+/// the saved tenant snapshot, then the target app's existing defaults. Native
+/// builds never take the domain, access key or socket URL from storage, so a changed default
+/// reaches installed apps.
 class AppConfig {
   AppConfig._();
 
@@ -19,8 +21,8 @@ class AppConfig {
       String.fromEnvironment('SUPPORT_CONTACT');
   static const _defaultDomain = 'jewel-ecomm.foduu.store';
   static const _defaultAccessKey =
-      'cd5c79b39997c9de07304c615aaf30a4cfacf4a1dc27b88b';
-  static const _defaultSocketUrl = 'https://studio.vbought.com/';
+      '6e47b6eac8cef5eb41ed04c194762f4da3edc0d0aaee79fc';
+  static const _defaultSocketUrl = 'https://studio.foduu.store/';
   static const _storageKey = 'tenant_config';
 
   String websiteDomain = _defaultDomain;
@@ -28,7 +30,7 @@ class AppConfig {
   String socketUrl = _defaultSocketUrl;
   String initialSlug = 'home';
   String appMode = _appModeDefine.isNotEmpty ? _appModeDefine : 'test';
-  String appName = _appNameDefine.isNotEmpty ? _appNameDefine : 'Store';
+  String appName = _appNameDefine.isNotEmpty ? _appNameDefine : 'JewelCraft';
   String supportEmail = _supportEmailDefine.isNotEmpty
       ? _supportEmailDefine
       : 'support@vbought.com';
@@ -54,7 +56,7 @@ class AppConfig {
       web['domain_name'],
       web['domain'],
       _domainDefine,
-      savedDomain,
+      if (kIsWeb) savedDomain,
       _defaultDomain,
     ])!);
     final savedTenantMatches = savedDomain == selectedDomain;
@@ -63,7 +65,7 @@ class AppConfig {
           web['api_key'],
           web['access_key'],
           _keyDefine,
-          if (savedTenantMatches) savedMap['accessKey'],
+          if (kIsWeb && savedTenantMatches) savedMap['accessKey'],
           if (selectedDomain == _defaultDomain) _defaultAccessKey,
         ]) ??
         '';
@@ -71,7 +73,7 @@ class AppConfig {
       web['socket_url'],
       web['studio_url'],
       _socketDefine,
-      if (savedTenantMatches) savedMap['socketUrl'],
+      if (kIsWeb && savedTenantMatches) savedMap['socketUrl'],
       _defaultSocketUrl,
     ])!);
     config.initialSlug = _firstNonEmpty([
@@ -87,8 +89,9 @@ class AppConfig {
     ])!;
     config.appName = _firstNonEmpty([
       _appNameDefine,
-      savedMap['appName'],
-      'Store',
+      // 'Store' was the old built-in default that installs have saved.
+      if (savedMap['appName'] != 'Store') savedMap['appName'],
+      'JewelCraft',
     ])!;
     config.supportEmail = _firstNonEmpty([
       _supportEmailDefine,

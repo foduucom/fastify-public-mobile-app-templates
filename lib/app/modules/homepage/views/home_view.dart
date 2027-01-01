@@ -1,3 +1,4 @@
+import 'package:foduu_ecommerce/components/brand_logo.dart';
 import 'package:foduu_ecommerce/services/api_health_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -31,10 +32,7 @@ class Testinghome extends GetView<HomepageController> {
       key: scaffoldKey,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: Image.asset(
-          'assets/images/logo.png',
-          width: 77,
-        ),
+        title: const BrandLogo(),
         titleSpacing: 0,
         elevation: 0,
         leading: IconButton(

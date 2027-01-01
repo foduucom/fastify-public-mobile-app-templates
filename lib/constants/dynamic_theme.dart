@@ -2,6 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+/// Brand accents that the admin `theme_color` payload does not carry.
+class AppAccents {
+  AppAccents._();
+
+  static const Color gold = Color(0xFFC9A227);
+
+  /// Cursive accent used for highlighted words in hero and banner titles.
+  static TextStyle script({double? fontSize, Color? color}) =>
+      GoogleFonts.greatVibes(fontSize: fontSize, color: color);
+}
+
+/// Serif used for headings; [_sans] is used for everything else.
+TextStyle _serif(TextStyle style) => GoogleFonts.cormorantGaramond(
+    textStyle: style.copyWith(fontWeight: FontWeight.w600));
+
+TextStyle _sans(TextStyle style) => GoogleFonts.jost(textStyle: style);
 
 class DefaultThemeColors {
   DefaultThemeColors._(); // Private constructor - prevents instantiation
@@ -170,7 +188,16 @@ class AppThemeColors {
       brightness: isDark ? Brightness.dark : Brightness.light,
     );
 
-    // 3️⃣ Override generated colors with API if available
+    // 3️⃣ Derive crisp neutral defaults for outlines/input surfaces so
+    //    `ColorScheme.fromSeed` does not wash form fields in the primary hue.
+    final fallbackOutline =
+        isDark ? const Color(0xFF33323A) : const Color(0xFFE4DFE7);
+    final fallbackSurfaceVariant =
+        isDark ? const Color(0xFF1F1E24) : const Color(0xFFF6F5F7);
+    final fallbackOnSurfaceVariant =
+        isDark ? const Color(0xFFA8A3B0) : const Color(0xFF6B6573);
+
+    // 4️⃣ Override generated colors with API if available
     return AppThemeColors._(
       primary: primary,
       secondary: secondary,
@@ -186,11 +213,11 @@ class AppThemeColors {
       onSurface:
           _hexToColor(themeMap['onSurface']) ?? generatedScheme.onSurface,
       onError: _hexToColor(themeMap['onError']) ?? generatedScheme.onError,
-      outline: _hexToColor(themeMap['outline']) ?? generatedScheme.outline,
-      surfaceVariant: _hexToColor(themeMap['surfaceVariant']) ??
-          generatedScheme.surfaceVariant,
-      onSurfaceVariant: _hexToColor(themeMap['onSurfaceVariant']) ??
-          generatedScheme.onSurfaceVariant,
+      outline: _hexToColor(themeMap['outline']) ?? fallbackOutline,
+      surfaceVariant:
+          _hexToColor(themeMap['surfaceVariant']) ?? fallbackSurfaceVariant,
+      onSurfaceVariant:
+          _hexToColor(themeMap['onSurfaceVariant']) ?? fallbackOnSurfaceVariant,
     );
   }
 
@@ -216,13 +243,19 @@ class AppThemeColors {
     }
   }
 
-  /// Convert to JSON for storage (only store core colors)
+  /// Convert to JSON for storage so cached themes remain accurate on restart.
   Map<String, dynamic> toJson() {
     return {
       'primary': _colorToHex(primary),
+      'onPrimary': _colorToHex(onPrimary),
       'secondary': _colorToHex(secondary),
+      'onSecondary': _colorToHex(onSecondary),
       'background': _colorToHex(background),
+      'onBackground': _colorToHex(onBackground),
+      'surface': _colorToHex(surface),
+      'onSurface': _colorToHex(onSurface),
       'error': _colorToHex(error),
+      'onError': _colorToHex(onError),
     };
   }
 
@@ -343,22 +376,21 @@ class DynamicThemeManager {
       appBarTheme: AppBarTheme(
         systemOverlayStyle:
             isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-        toolbarTextStyle: TextStyle(
+        toolbarTextStyle: _sans(TextStyle(
           color: colors.onSurface,
           fontWeight: FontWeight.w500,
-        ),
-        titleTextStyle: TextStyle(
+        )),
+        titleTextStyle: _serif(TextStyle(
           color: colors.onSurface,
-          fontWeight: FontWeight.w500,
-          fontSize: 16.0,
-        ),
+          fontSize: 20.0,
+        )),
         iconTheme: IconThemeData(
           color: colors.onSurface,
         ),
         backgroundColor: colors.surface,
         elevation: 0,
       ),
-      fontFamily: 'Lato',
+      fontFamily: GoogleFonts.jost().fontFamily,
       scaffoldBackgroundColor: colors.background,
       colorScheme: ColorScheme(
         brightness: brightness,
@@ -409,8 +441,8 @@ class DynamicThemeManager {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colors.surfaceVariant,
-        hintStyle: TextStyle(color: colors.onSurfaceVariant),
-        labelStyle: TextStyle(color: colors.onSurface),
+        hintStyle: _sans(TextStyle(color: colors.onSurfaceVariant)),
+        labelStyle: _sans(TextStyle(color: colors.onSurface)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: colors.outline),
@@ -443,27 +475,26 @@ class DynamicThemeManager {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: colors.surfaceVariant,
-        labelStyle: TextStyle(color: colors.onSurface),
+        labelStyle: _sans(TextStyle(color: colors.onSurface)),
         selectedColor: colors.primary,
         secondarySelectedColor: colors.secondary,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: colors.surface,
-        titleTextStyle: TextStyle(
+        titleTextStyle: _serif(TextStyle(
           color: colors.onSurface,
           fontSize: 20,
-          fontWeight: FontWeight.w600,
-        ),
-        contentTextStyle: TextStyle(color: colors.onSurface),
+        )),
+        contentTextStyle: _sans(TextStyle(color: colors.onSurface)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colors.surface,
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: isDark ? colors.surface : colors.onBackground,
-        contentTextStyle: TextStyle(
+        contentTextStyle: _sans(TextStyle(
           color: isDark ? colors.onSurface : colors.background,
-        ),
+        )),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: colors.primary,
@@ -504,74 +535,67 @@ class DynamicThemeManager {
 
   TextTheme _buildTextTheme(AppThemeColors colors) {
     return TextTheme(
-      displayLarge: TextStyle(
+      displayLarge: _serif(TextStyle(
         fontSize: 32,
-        fontWeight: FontWeight.w600,
         color: colors.onSurface,
-      ),
-      displayMedium: TextStyle(
+      )),
+      displayMedium: _serif(TextStyle(
         fontSize: 24,
-        fontWeight: FontWeight.w600,
         color: colors.onSurface,
-      ),
-      displaySmall: TextStyle(
-          fontSize: 20, fontWeight: FontWeight.w500, color: colors.onSurface),
-      headlineLarge: TextStyle(
+      )),
+      displaySmall: _serif(TextStyle(fontSize: 20, color: colors.onSurface)),
+      headlineLarge: _serif(TextStyle(
         fontSize: 24,
-        fontWeight: FontWeight.w600,
         color: colors.onSurface,
-      ),
-      headlineMedium: TextStyle(
+      )),
+      headlineMedium: _serif(TextStyle(
         fontSize: 20,
-        fontWeight: FontWeight.w500,
         color: colors.onSurface,
-      ),
-      headlineSmall: TextStyle(
+      )),
+      headlineSmall: _serif(TextStyle(
         fontSize: 18,
-        fontWeight: FontWeight.w500,
         color: colors.onSurface,
-      ),
-      titleLarge: TextStyle(
+      )),
+      titleLarge: _serif(TextStyle(
         fontSize: 18,
-        fontWeight: FontWeight.w600,
         color: colors.onSurface,
-      ),
-      titleMedium: TextStyle(
+      )),
+      titleMedium: _sans(TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.w500,
         color: colors.onSurface,
-      ),
-      titleSmall: TextStyle(
+      )),
+      titleSmall: _sans(TextStyle(
         fontSize: 14,
         fontWeight: FontWeight.w500,
         color: colors.onSurface,
-      ),
-      bodyLarge: TextStyle(
+      )),
+      bodyLarge: _sans(TextStyle(
         fontSize: 16,
         color: colors.onSurface,
-      ),
-      bodyMedium: TextStyle(
+      )),
+      bodyMedium: _sans(TextStyle(
         fontSize: 14,
         color: colors.onSurface,
-      ),
-      bodySmall: TextStyle(
+      )),
+      bodySmall: _sans(TextStyle(
         fontSize: 12,
         color: colors.onSurfaceVariant,
-      ),
-      labelLarge: TextStyle(
+      )),
+      labelLarge: _sans(TextStyle(
         fontSize: 14,
         fontWeight: FontWeight.w500,
         color: colors.onSurface,
-      ),
-      labelMedium: TextStyle(
+      )),
+      labelMedium: _sans(TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w500,
         color: colors.onSurface,
-      ),
-      labelSmall: TextStyle(
+      )),
+      labelSmall: _sans(TextStyle(
         fontSize: 10,
         color: colors.onSurfaceVariant,
-      ),
+      )),
     );
   }
 }
