@@ -1,0 +1,1165 @@
+{
+ "nodes": [
+  {
+   "id": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "label": "Customer Support Ticket API (Mobile)",
+   "file_type": "document",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L1-L16",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null,
+   "rationale": "Mobile JSON mirror of the storefront flow; preferred over /api/v1 because it is fully ownership-scoped"
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_storefront_support_ticket_flow",
+   "label": "Storefront support ticket flow (/account/support-ticket)",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L3",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_owner_support_inbox",
+   "label": "Owner support ticket inbox (/owner/support-tickets/:id)",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L4",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_customersupportticketcontroller",
+   "label": "CustomerSupportTicketController",
+   "file_type": "code",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L6",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_supportticketcontroller",
+   "label": "SupportTicketController (legacy /api/v1)",
+   "file_type": "code",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L1976",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null,
+   "rationale": "Kept untouched for backwards compatibility; not for new mobile features"
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_apikeycheckcontext",
+   "label": "apiKeyCheckContext middleware",
+   "file_type": "code",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L139",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null,
+   "rationale": "Checks exact Accept header, 48-character key and key/website match; cached 60s"
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_authcontroller",
+   "label": "AuthController (customer login)",
+   "file_type": "code",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L146",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_post_api_auth_login",
+   "label": "POST /api/auth/login",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L145",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_access_key_header",
+   "label": "access-key store API key header",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L140",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null,
+   "rationale": "Identifies and authorises the store, separately from the customer credential"
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_bearer_token",
+   "label": "Customer bearer token (Authorization)",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L144",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null,
+   "rationale": "Identifies the customer; same token as orders, cart and addresses, so no separate login"
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_require_customer_guard",
+   "label": "requireCustomer guard",
+   "file_type": "code",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L145",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_list_tickets",
+   "label": "GET /api/customer/support-tickets (list tickets)",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L680",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_create_ticket",
+   "label": "POST /api/customer/support-tickets (create ticket)",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L816",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_ticket_meta",
+   "label": "GET /api/customer/support-tickets/meta",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L1133",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null,
+   "rationale": "Lets the app avoid hardcoding enums"
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_ticket_detail",
+   "label": "GET /api/customer/support-tickets/:id (ticket and thread)",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L1176",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_edit_ticket",
+   "label": "PUT/PATCH /api/customer/support-tickets/:id (edit)",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L1254",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_close_ticket",
+   "label": "POST /api/customer/support-tickets/:id/close",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L1348",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null,
+   "rationale": "One-way: no customer re-open, a new ticket is raised instead"
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_list_replies",
+   "label": "GET /api/customer/support-tickets/:id/replies",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L1414",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_post_reply",
+   "label": "POST /api/customer/support-tickets/:id/replies",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L1496",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_ticket_object",
+   "label": "Ticket object",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L396",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_reply_object",
+   "label": "Reply object",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L576",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_pagination_object",
+   "label": "Pagination object",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L654",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_ticket_status_lifecycle",
+   "label": "Ticket status lifecycle (new, viewed, pending, resolved, closed)",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L1164",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_attachment_rules",
+   "label": "Attachment rules (one image, video or PDF)",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L965",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null,
+   "rationale": "Single file per ticket and reply; images converted to WebP"
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_owner_notifications",
+   "label": "Owner and customer notifications (WhatsApp, Telegram, email)",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L1035",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null,
+   "rationale": "Notification failure is logged and never fails the request"
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_error_shapes",
+   "label": "Three error response shapes",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L1639",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null,
+   "rationale": "Each rejecting layer differs; clients must read message, error or data"
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_ownership_scoping",
+   "label": "Ownership scoping (_id + customer + website_id)",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L2063",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null,
+   "rationale": "All not-found cases return the same 404 so probes cannot confirm a ticket exists"
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_v1_support_tickets_api",
+   "label": "/api/v1/support-tickets API (legacy)",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L12",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_v1_ownership_gap",
+   "label": "Ownership gap in /api/v1 (guest tickets readable and repliable by anyone)",
+   "file_type": "rationale",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L2057",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null,
+   "rationale": "Check is skipped when ticket.customer is null; patch or retire is still undecided"
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_mobile_app_flow",
+   "label": "Typical mobile app flow",
+   "file_type": "concept",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L1885",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null
+  },
+  {
+   "id": "backend_given_information_about_support_ticket_polling_for_replies",
+   "label": "Polling for owner replies (no push or websocket)",
+   "file_type": "rationale",
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": "L1915",
+   "source_url": null,
+   "captured_at": null,
+   "author": null,
+   "contributor": null,
+   "rationale": "No push events, so poll or pull-to-refresh; updated_at on the list signals owner replies"
+  }
+ ],
+ "edges": [
+  {
+   "source": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "target": "backend_given_information_about_support_ticket_customersupportticketcontroller",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customersupportticketcontroller",
+   "target": "backend_given_information_about_support_ticket_storefront_support_ticket_flow",
+   "relation": "semantically_similar_to",
+   "confidence": "INFERRED",
+   "confidence_score": 0.85,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "target": "backend_given_information_about_support_ticket_storefront_support_ticket_flow",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "target": "backend_given_information_about_support_ticket_owner_support_inbox",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "target": "backend_given_information_about_support_ticket_v1_support_tickets_api",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_supportticketcontroller",
+   "target": "backend_given_information_about_support_ticket_v1_support_tickets_api",
+   "relation": "implements",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_supportticketcontroller",
+   "target": "backend_given_information_about_support_ticket_v1_ownership_gap",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_v1_ownership_gap",
+   "target": "backend_given_information_about_support_ticket_ownership_scoping",
+   "relation": "conceptually_related_to",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "target": "backend_given_information_about_support_ticket_ownership_scoping",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_apikeycheckcontext",
+   "target": "backend_given_information_about_support_ticket_access_key_header",
+   "relation": "implements",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_authcontroller",
+   "target": "backend_given_information_about_support_ticket_post_api_auth_login",
+   "relation": "implements",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_post_api_auth_login",
+   "target": "backend_given_information_about_support_ticket_bearer_token",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_require_customer_guard",
+   "target": "backend_given_information_about_support_ticket_bearer_token",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customersupportticketcontroller",
+   "target": "backend_given_information_about_support_ticket_require_customer_guard",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customersupportticketcontroller",
+   "target": "backend_given_information_about_support_ticket_list_tickets",
+   "relation": "implements",
+   "confidence": "INFERRED",
+   "confidence_score": 0.95,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "target": "backend_given_information_about_support_ticket_list_tickets",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_list_tickets",
+   "target": "backend_given_information_about_support_ticket_require_customer_guard",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_list_tickets",
+   "target": "backend_given_information_about_support_ticket_apikeycheckcontext",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customersupportticketcontroller",
+   "target": "backend_given_information_about_support_ticket_create_ticket",
+   "relation": "implements",
+   "confidence": "INFERRED",
+   "confidence_score": 0.95,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "target": "backend_given_information_about_support_ticket_create_ticket",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_create_ticket",
+   "target": "backend_given_information_about_support_ticket_require_customer_guard",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_create_ticket",
+   "target": "backend_given_information_about_support_ticket_apikeycheckcontext",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customersupportticketcontroller",
+   "target": "backend_given_information_about_support_ticket_ticket_meta",
+   "relation": "implements",
+   "confidence": "INFERRED",
+   "confidence_score": 0.95,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "target": "backend_given_information_about_support_ticket_ticket_meta",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_ticket_meta",
+   "target": "backend_given_information_about_support_ticket_require_customer_guard",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_ticket_meta",
+   "target": "backend_given_information_about_support_ticket_apikeycheckcontext",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customersupportticketcontroller",
+   "target": "backend_given_information_about_support_ticket_ticket_detail",
+   "relation": "implements",
+   "confidence": "INFERRED",
+   "confidence_score": 0.95,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "target": "backend_given_information_about_support_ticket_ticket_detail",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_ticket_detail",
+   "target": "backend_given_information_about_support_ticket_require_customer_guard",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_ticket_detail",
+   "target": "backend_given_information_about_support_ticket_apikeycheckcontext",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customersupportticketcontroller",
+   "target": "backend_given_information_about_support_ticket_edit_ticket",
+   "relation": "implements",
+   "confidence": "INFERRED",
+   "confidence_score": 0.95,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "target": "backend_given_information_about_support_ticket_edit_ticket",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_edit_ticket",
+   "target": "backend_given_information_about_support_ticket_require_customer_guard",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_edit_ticket",
+   "target": "backend_given_information_about_support_ticket_apikeycheckcontext",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customersupportticketcontroller",
+   "target": "backend_given_information_about_support_ticket_close_ticket",
+   "relation": "implements",
+   "confidence": "INFERRED",
+   "confidence_score": 0.95,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "target": "backend_given_information_about_support_ticket_close_ticket",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_close_ticket",
+   "target": "backend_given_information_about_support_ticket_require_customer_guard",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_close_ticket",
+   "target": "backend_given_information_about_support_ticket_apikeycheckcontext",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customersupportticketcontroller",
+   "target": "backend_given_information_about_support_ticket_list_replies",
+   "relation": "implements",
+   "confidence": "INFERRED",
+   "confidence_score": 0.95,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "target": "backend_given_information_about_support_ticket_list_replies",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_list_replies",
+   "target": "backend_given_information_about_support_ticket_require_customer_guard",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_list_replies",
+   "target": "backend_given_information_about_support_ticket_apikeycheckcontext",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customersupportticketcontroller",
+   "target": "backend_given_information_about_support_ticket_post_reply",
+   "relation": "implements",
+   "confidence": "INFERRED",
+   "confidence_score": 0.95,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_customer_support_ticket_api",
+   "target": "backend_given_information_about_support_ticket_post_reply",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_post_reply",
+   "target": "backend_given_information_about_support_ticket_require_customer_guard",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_post_reply",
+   "target": "backend_given_information_about_support_ticket_apikeycheckcontext",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_list_tickets",
+   "target": "backend_given_information_about_support_ticket_ticket_object",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_create_ticket",
+   "target": "backend_given_information_about_support_ticket_ticket_object",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_ticket_detail",
+   "target": "backend_given_information_about_support_ticket_ticket_object",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_edit_ticket",
+   "target": "backend_given_information_about_support_ticket_ticket_object",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_close_ticket",
+   "target": "backend_given_information_about_support_ticket_ticket_object",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_ticket_detail",
+   "target": "backend_given_information_about_support_ticket_reply_object",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_list_replies",
+   "target": "backend_given_information_about_support_ticket_reply_object",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_post_reply",
+   "target": "backend_given_information_about_support_ticket_reply_object",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_list_tickets",
+   "target": "backend_given_information_about_support_ticket_pagination_object",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_list_replies",
+   "target": "backend_given_information_about_support_ticket_pagination_object",
+   "relation": "shares_data_with",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_create_ticket",
+   "target": "backend_given_information_about_support_ticket_attachment_rules",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_edit_ticket",
+   "target": "backend_given_information_about_support_ticket_attachment_rules",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_post_reply",
+   "target": "backend_given_information_about_support_ticket_attachment_rules",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_ticket_meta",
+   "target": "backend_given_information_about_support_ticket_attachment_rules",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_ticket_meta",
+   "target": "backend_given_information_about_support_ticket_ticket_status_lifecycle",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_close_ticket",
+   "target": "backend_given_information_about_support_ticket_ticket_status_lifecycle",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_post_reply",
+   "target": "backend_given_information_about_support_ticket_ticket_status_lifecycle",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_create_ticket",
+   "target": "backend_given_information_about_support_ticket_owner_notifications",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_post_reply",
+   "target": "backend_given_information_about_support_ticket_owner_notifications",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_ticket_detail",
+   "target": "backend_given_information_about_support_ticket_ownership_scoping",
+   "relation": "conceptually_related_to",
+   "confidence": "INFERRED",
+   "confidence_score": 0.95,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_error_shapes",
+   "target": "backend_given_information_about_support_ticket_apikeycheckcontext",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_error_shapes",
+   "target": "backend_given_information_about_support_ticket_require_customer_guard",
+   "relation": "references",
+   "confidence": "INFERRED",
+   "confidence_score": 0.75,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_mobile_app_flow",
+   "target": "backend_given_information_about_support_ticket_post_api_auth_login",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_mobile_app_flow",
+   "target": "backend_given_information_about_support_ticket_ticket_meta",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_mobile_app_flow",
+   "target": "backend_given_information_about_support_ticket_list_tickets",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_mobile_app_flow",
+   "target": "backend_given_information_about_support_ticket_create_ticket",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_mobile_app_flow",
+   "target": "backend_given_information_about_support_ticket_ticket_detail",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_mobile_app_flow",
+   "target": "backend_given_information_about_support_ticket_post_reply",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_mobile_app_flow",
+   "target": "backend_given_information_about_support_ticket_close_ticket",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_polling_for_replies",
+   "target": "backend_given_information_about_support_ticket_ticket_detail",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  },
+  {
+   "source": "backend_given_information_about_support_ticket_polling_for_replies",
+   "target": "backend_given_information_about_support_ticket_list_tickets",
+   "relation": "references",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt",
+   "source_location": null,
+   "weight": 1.0
+  }
+ ],
+ "hyperedges": [
+  {
+   "id": "support_ticket_request_auth",
+   "label": "Two-credential request authentication",
+   "nodes": [
+    "backend_given_information_about_support_ticket_access_key_header",
+    "backend_given_information_about_support_ticket_bearer_token",
+    "backend_given_information_about_support_ticket_apikeycheckcontext",
+    "backend_given_information_about_support_ticket_require_customer_guard"
+   ],
+   "relation": "participate_in",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt"
+  },
+  {
+   "id": "support_ticket_layered_errors",
+   "label": "Layered error handling",
+   "nodes": [
+    "backend_given_information_about_support_ticket_error_shapes",
+    "backend_given_information_about_support_ticket_apikeycheckcontext",
+    "backend_given_information_about_support_ticket_require_customer_guard",
+    "backend_given_information_about_support_ticket_customersupportticketcontroller"
+   ],
+   "relation": "participate_in",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt"
+  }
+ ],
+ "input_tokens": 0,
+ "output_tokens": 0,
+ "coverage": {
+  "/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt": 2110
+ }
+}

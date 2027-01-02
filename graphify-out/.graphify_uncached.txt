@@ -1,0 +1,6 @@
+/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/README.md
+/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/TEMPLATE_FEATURE_PORTING_HANDOFF.MD
+/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about MyReviews.txt
+/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/backend given information about Support ticket.txt
+/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/lib/app/modules/Profie/orders/view/sample.txt
+/Users/flutterdev/Desktop/fastify-public-mobile-app-templates/web/index.html
